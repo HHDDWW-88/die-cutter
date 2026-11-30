@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="14.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{B7C1E2A4-6D31-4F80-9A52-3E8F1C7D4B60}</ProjectGuid>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>RoiGeometryHarness</RootNamespace>
+    <AssemblyName>RoiGeometryHarness</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="halcondotnetxl">
+      <HintPath>..\..\..\dll\HalconDLL\halcondotnetxl.dll</HintPath>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\ui\ViewROI\ViewROI.csproj">
+      <Project>{F4CE0BCA-BD30-45EE-9685-6731B3E958C5}</Project>
+      <Name>ViewROI</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <Target Name="CopyHalconNative" AfterTargets="Build">
+    <ItemGroup>
+      <_HalconNative Include="..\..\frame\Mef_VisionFrame\bin\$(Configuration)\halcon.dll" Condition="Exists('..\..\frame\Mef_VisionFrame\bin\$(Configuration)\halcon.dll')" />
+      <_HalconNative Include="..\..\frame\Mef_VisionFrame\bin\$(Configuration)\halconxl.dll" Condition="Exists('..\..\frame\Mef_VisionFrame\bin\$(Configuration)\halconxl.dll')" />
+      <_HalconNative Include="..\..\frame\Mef_VisionFrame\bin\$(Configuration)\halconc.dll" Condition="Exists('..\..\frame\Mef_VisionFrame\bin\$(Configuration)\halconc.dll')" />
+      <_HalconNative Include="..\..\frame\Mef_VisionFrame\bin\$(Configuration)\hcanvas.dll" Condition="Exists('..\..\frame\Mef_VisionFrame\bin\$(Configuration)\hcanvas.dll')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_HalconNative)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

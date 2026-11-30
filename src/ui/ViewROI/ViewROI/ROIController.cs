@@ -66,14 +66,6 @@ namespace ViewROI
 
 
         public ROI roiMode;
-
-        /// <summary>
-        /// 点击空白处是否新建 ROI。
-        /// false（默认）：复刻旧行为，无待建 ROI 时忽略点击；
-        /// true：存在待建 ROI 时点击创建，否则选择/拖动。
-        /// P1 迁移开关，P2 统一后删除。
-        /// </summary>
-        public bool EnableClickToCreate = false;
         private int stateROI;
         private double currX, currY;
 
@@ -281,6 +273,12 @@ namespace ViewROI
             roiMode = null;
         }
 
+        /// <summary>结束“待建 ROI”状态：只清空 roiMode，不影响 activeROIidx。</summary>
+        public void EndCreateRoi()
+        {
+            roiMode = null;
+        }
+
         /// <summary>Defines the colors for the ROI objects</summary>
         /// <param name="aColor">Color for the active ROI object</param>
         /// <param name="inaColor">Color for the inactive ROI objects</param>
@@ -345,25 +343,20 @@ namespace ViewROI
             double epsilon = 11 * size;    //到一个handles的最大直线距离
 
 
-            bool createRequested = EnableClickToCreate ? (roiMode != null) : (roiMode == null);
-            if (createRequested)
+            if (roiMode != null)
             {
-                // 开关为 false 时复刻旧版对 null 的空操作，避免改变现有插件行为。
-                if (EnableClickToCreate)
+                try
                 {
-                    try
-                    {
-                        roiMode.createROI(imgX, imgY);
-                        ROIList.Add(roiMode);
-                        roiMode = null;
-                        activeROIidx = ROIList.Count - 1;
-                        viewController.repaint();
+                    roiMode.createROI(imgX, imgY);
+                    ROIList.Add(roiMode);
+                    roiMode = null;
+                    activeROIidx = ROIList.Count - 1;
+                    viewController.repaint();
 
-                        NotifyRCObserver(ROIController.EVENT_CREATED_ROI);
-                    }
-                    catch (Exception)
-                    { }
+                    NotifyRCObserver(ROIController.EVENT_CREATED_ROI);
                 }
+                catch (Exception)
+                { }
             }
             else if (ROIList.Count > 0)
             {

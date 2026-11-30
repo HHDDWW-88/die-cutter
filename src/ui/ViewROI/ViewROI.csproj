@@ -56,6 +56,9 @@
     <Compile Include="ViewROI\ROILine.cs" />
     <Compile Include="ViewROI\ROIRectangle1.cs" />
     <Compile Include="ViewROI\ROIRectangle2.cs" />
+    <Compile Include="ViewROI\RoiViewSession.cs" />
+    <Compile Include="ViewROI\RoiBinding.cs" />
+    <Compile Include="ViewROI\RoiGeometry.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
