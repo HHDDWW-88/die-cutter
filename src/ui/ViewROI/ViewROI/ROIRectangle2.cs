@@ -89,10 +89,18 @@ namespace ViewROI
                             midR + (Math.Sin(phi) * (length1 * 1.3 - 3 * size)),
                             midC + (Math.Cos(phi) * (length1 * 1.3 - 3 * size)));
 
-            for (int i = 0; i < PointNum; i++)
+            int displayCount = Math.Max(1, PointNum);
+            for (int i = 0; i < displayCount; i++)
             {
-                window.DispRectangle2(midR + (-length1 + length1 / PointNum + length1 * 2 / PointNum * i) * Math.Sin(phi),
-                    midC + (-length1 + length1 / PointNum + length1 * 2 / PointNum * i) * Math.Cos(phi), -phi, length1 / PointNum, length2);
+                if (displayCount == 1)
+                {
+                    window.DispRectangle2(midR, midC, -phi, length1, length2);
+                }
+                else
+                {
+                    window.DispRectangle2(midR + (-length1 + length1 / displayCount + length1 * 2 / displayCount * i) * Math.Sin(phi),
+                        midC + (-length1 + length1 / displayCount + length1 * 2 / displayCount * i) * Math.Cos(phi), -phi, length1 / displayCount, length2);
+                }
             }
             window.SetDraw("fill");
             for (int i = 0; i < NumHandles - 1; i++)

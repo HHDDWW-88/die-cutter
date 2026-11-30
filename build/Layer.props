@@ -31,6 +31,7 @@
     <HostExclusiveAssembly Include="Frame_UI" />
     <HostExclusiveAssembly Include="Frame_UI.WinForms" />
     <HostExclusiveAssembly Include="Frame_UI.Wpf" />
+    <HostExclusiveAssembly Include="ViewROI" />
   </ItemGroup>
 
   <!-- 渲染适配器：核心与令牌层都不得反向依赖。 -->

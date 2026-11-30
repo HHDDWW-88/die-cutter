@@ -635,6 +635,10 @@
       <Project>{A1B2C3D4-0001-4E00-9000-000000000001}</Project>
       <Name>Frame_UI</Name>
     </ProjectReference>
+    <ProjectReference Include="..\..\ui\ViewROI\ViewROI.csproj">
+      <Project>{F4CE0BCA-BD30-45EE-9685-6731B3E958C5}</Project>
+      <Name>ViewROI</Name>
+    </ProjectReference>
     <ProjectReference Include="..\..\ui\Frame_UI.Wpf\Frame_UI.Wpf.csproj">
       <Project>{A1B2C3D4-0002-4E00-9000-000000000002}</Project>
       <Name>Frame_UI.Wpf</Name>
