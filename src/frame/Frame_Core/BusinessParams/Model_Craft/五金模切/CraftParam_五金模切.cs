@@ -355,6 +355,19 @@ namespace Frame_Core
             }
         }
 
+        /// <summary>V角 或 AT 关闭时，对应模块在调试界面显示未启用、预热点不执行。</summary>
+        public override bool IsModuleDisabledByCraft(string moduleName)
+        {
+            if (string.IsNullOrEmpty(moduleName)) return false;
+            if (!V角检测启用
+                && (Array.IndexOf(V角凸点模块名, moduleName) >= 0
+                    || Array.IndexOf(V角检测模块名, moduleName) >= 0))
+            {
+                return true;
+            }
+            return base.IsModuleDisabledByCraft(moduleName);
+        }
+
         /// <summary>尺寸项是否依赖 V角凸点：DataSource1/2 任一端含“V角凸点”即算。</summary>
         public static bool IsV角测量项(SizeCraftStation_DieCuttingCut item)
         {
@@ -389,8 +402,8 @@ namespace Frame_Core
 
         /// <summary>
         /// 保存后必须重启软件才能生效的全局变量：
-        ///   极耳在左侧 / 带AT：决定流程模块与尺寸槽位装配，Init 之后不再重算；
-        ///   是否启用V角检测：执行开关每帧可读，但右侧表/曲线和插件启用位要重建才生效。
+        ///   极耳在左侧：决定 Init 时的尺寸槽位装配，之后不再重算；
+        ///   带AT / 是否启用V角检测：插件已常驻且运行期门禁即时，但尺寸项装配和右侧表/曲线仍按加载时配方构建。
         /// </summary>
         public static readonly string[] 需重启全局变量名 =
         {

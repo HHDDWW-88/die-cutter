@@ -35,6 +35,12 @@ namespace Frame_Core
         public string InstancePath { get; private set; }
 
         /// <summary>
+        /// 宿主注入的“模块是否被配方开关禁用”判断。
+        /// 预热门禁用它，同时避免 ProcessManager 反向依赖 Project。
+        /// </summary>
+        public Func<string, bool> ModuleDisabledPredicate { get; set; }
+
+        /// <summary>
         /// 最近一次流程管理失败的详细错误。
         /// Project 层读取该字段后负责写 Fatal 或交给界面展示，Proc 内部不弹窗。
         /// </summary>
@@ -934,13 +940,12 @@ namespace Frame_Core
                         throw;
                     }
                 }
-                //模块统一运行一遍
+                //模块统一运行一遍；配方明确关闭的模块（AT/V角）跳过，避免关闭状态下仍被预热执行
                 foreach (var item in process.m_ModuleObjList)
                 {
-                    if (item != null)
-                    {
-                        item.ExecuteObj();
-                    }
+                    if (item == null) continue;
+                    if (ModuleDisabledPredicate != null && ModuleDisabledPredicate(item.moduleInfo?.ModuleName)) continue;
+                    item.ExecuteObj();
                 }
             }
         }

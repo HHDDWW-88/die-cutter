@@ -337,7 +337,8 @@ namespace Frame_Core
         }
 
         /// <summary>
-        /// 保存后必须重启才能生效的全局变量：`带AT` 决定流程模块装配，Init 之后不再重算。
+        /// 保存后必须重启才能生效的全局变量：`带AT` 已不再决定插件装配（AT 插件常驻），
+        /// 但尺寸项装配和右侧表/曲线仍按加载时配方构建。
         /// </summary>
         public override IReadOnlyList<string> GetRestartRequiredGlobalVariableNames()
         {

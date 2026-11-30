@@ -54,6 +54,22 @@ namespace Frame_Core
             get { return GetGlobalVariableValue("带AT").ToTryBool(false); }
         }
 
+        /// <summary>流程中属于 AT 功能的模块名（五金/裁片/激光共用）。新增 AT 模块必须同步加到这里。</summary>
+        public static readonly string[] AT模块名 =
+        {
+            "AT抓边定位", "AT漏金属检测模块", "极片AT抓边",
+        };
+
+        /// <summary>
+        /// 模块是否被配方开关禁用。派生值，不落盘、不改 ModuleInfo.IsUse：
+        /// 调试界面据此灰显，ProcessManager 预热据此跳过；运行期仍由流程里的 if(isAT) 拦截。
+        /// </summary>
+        public virtual bool IsModuleDisabledByCraft(string moduleName)
+        {
+            if (string.IsNullOrEmpty(moduleName)) return false;
+            return !IsAT && Array.IndexOf(AT模块名, moduleName) >= 0;
+        }
+
         /// <summary>
         /// 把 Bool 全局变量的值统一为 "1"/"0"（1=启用，0=禁用），兼容旧配方的 true/false。
         /// 配方读取后调用一次，只改内存；保存配方时落盘。

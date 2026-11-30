@@ -117,7 +117,6 @@ namespace Frame_Core.业务类
             process.m_ModuleObjList.Clear();
             int ProcessID = process.processInfo.ProcessID;
             int tabISLeft = m_craft.Get_GlobalVariableItem("极耳在左侧").Value.ToInt();
-            bool isAT = m_craft.Get_GlobalVariableItem("带AT").Value.ToBool();
 
             try
             {
@@ -147,22 +146,20 @@ namespace Frame_Core.业务类
                 //Params = Plugin.PluginParams as ParamsMeasureLine; //里氏转换
                 //process.AddModuleObj(Plugin);
 
-                if(isAT)
-                {
-                    pluginName = "直线抓边工具";
-                    Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
-                    Plugin.moduleInfo.ModuleName = "AT抓边定位";
-                    Plugin.moduleInfo.PluginName = pluginName;
-                    Params = Plugin.PluginParams as ParamsMeasureLine; //里氏转换
-                    process.AddModuleObj(Plugin);
+                // AT 插件常驻创建：关闭时由 IsModuleDisabledByCraft 灰显，并由运行期 if(isAT) 跳过执行
+                pluginName = "直线抓边工具";
+                Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
+                Plugin.moduleInfo.ModuleName = "AT抓边定位";
+                Plugin.moduleInfo.PluginName = pluginName;
+                Params = Plugin.PluginParams as ParamsMeasureLine; //里氏转换
+                process.AddModuleObj(Plugin);
 
-                    pluginName = "Blob分析工具";
-                    Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
-                    Plugin.moduleInfo.ModuleName = "AT漏金属检测模块";
-                    Plugin.moduleInfo.PluginName = pluginName;
-                    ParamsBlobAnalysis paramsATBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
-                    process.AddModuleObj(Plugin);
-                }
+                pluginName = "Blob分析工具";
+                Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
+                Plugin.moduleInfo.ModuleName = "AT漏金属检测模块";
+                Plugin.moduleInfo.PluginName = pluginName;
+                ParamsBlobAnalysis paramsATBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
+                process.AddModuleObj(Plugin);
 
  
 
@@ -270,7 +267,6 @@ namespace Frame_Core.业务类
             process.m_ModuleObjList.Clear();
             int ProcessID = process.processInfo.ProcessID;
             int tabISLeft = m_craft.Get_GlobalVariableItem("极耳在左侧").Value.ToInt();
-            bool isAT = m_craft.Get_GlobalVariableItem("带AT").Value.ToBool();
 
             try
             {
@@ -317,16 +313,13 @@ namespace Frame_Core.业务类
                 process.AddModuleObj(Plugin);
 
 
-                if(isAT)
-                {
-                    pluginName = "直线抓边工具";
-                    Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
-                    Plugin.moduleInfo.ModuleName = "极片AT抓边";
-                    Plugin.moduleInfo.PluginName = pluginName;
-                    Params = Plugin.PluginParams as ParamsMeasureLine; //里氏转换
-                    process.AddModuleObj(Plugin);
-
-                }
+                // AT 插件常驻创建：关闭时由 IsModuleDisabledByCraft 灰显，并由运行期 if(isAT) 跳过执行
+                pluginName = "直线抓边工具";
+                Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
+                Plugin.moduleInfo.ModuleName = "极片AT抓边";
+                Plugin.moduleInfo.PluginName = pluginName;
+                Params = Plugin.PluginParams as ParamsMeasureLine; //里氏转换
+                process.AddModuleObj(Plugin);
 
 
 
@@ -2933,8 +2926,8 @@ namespace Frame_Core.业务类
 
         /// <summary>
         /// 只改插件参数 m_bIsEnable，不改 moduleInfo.IsUse。
-        /// IsUse=false 会让 WPFDebugProcessView 直接跳过该模块，调试时看不到也打不开参数；
-        /// m_bIsEnable 才是插件 ExecuteObj 的实际门禁，界面上显示为“模块启用/启用插件”。
+        /// 配方开关禁用由 CraftParam_DieCutBase.IsModuleDisabledByCraft 派生：调试界面据此灰显，不隐藏模块；
+        /// m_bIsEnable 是插件 ExecuteObj 的实际门禁，界面上显示为“模块启用/启用插件”。
         /// </summary>
         private static void SyncV角模块启用(Process process, string[] moduleNames, bool enabled)
         {
