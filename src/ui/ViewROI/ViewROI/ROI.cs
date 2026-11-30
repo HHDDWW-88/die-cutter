@@ -42,6 +42,17 @@ namespace ViewROI
 		protected HTuple  posOperation = new HTuple();
 		protected HTuple  negOperation = new HTuple(new int[] { 2, 2 });
 
+        /// <summary>手柄半边长（图像单位）。所有形状统一，随图像一起缩放。</summary>
+        public const double HandleHalfImageSize = 12;
+
+        /// <summary>按统一图像尺寸绘制方形手柄。</summary>
+        protected void DispHandle(HWindow window, double row, double col, double phi = 0,
+                                  double halfRow = HandleHalfImageSize,
+                                  double halfCol = HandleHalfImageSize)
+        {
+            window.DispRectangle2(row, col, phi, halfRow, halfCol);
+        }
+
 		/// <summary>构造函数  ROI class.</summary>
 		public ROI() { }
 

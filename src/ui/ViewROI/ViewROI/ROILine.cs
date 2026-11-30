@@ -63,9 +63,10 @@ namespace ViewROI
 
 			window.DispLine(row1, col1, row2, col2);
 
-			window.DispRectangle2(row1, col1, 0, 5, 5);
-			window.DispObj(arrowHandleXLD);  //window.DispRectangle2( row2, col2, 0, 5, 5);
-			window.DispRectangle2(midR, midC, 0, 5, 5);
+			// 手柄与箭头按图像单位绘制，随图像一起缩放
+			DispHandle(window, row1, col1);
+			window.DispObj(arrowHandleXLD);
+			DispHandle(window, midR, midC);
 		}
 
 		/// <summary> 
@@ -103,13 +104,13 @@ namespace ViewROI
 			switch (activeHandleIdx)
 			{
 				case 0:
-					window.DispRectangle2(row1, col1, 0, 5, 5);
+					DispHandle(window, row1, col1);
 					break;
 				case 1:
-					window.DispObj(arrowHandleXLD); //window.DispRectangle2(row2, col2, 0, 5, 5);
+					window.DispObj(arrowHandleXLD);
 					break;
 				case 2:
-					window.DispRectangle2(midR, midC, 0, 5, 5);
+					DispHandle(window, midR, midC);
 					break;
 			}
 		}
@@ -184,6 +185,7 @@ namespace ViewROI
 			double length,dr,dc, halfHW;
 			double rrow1, ccol1,rowP1, colP1, rowP2, colP2;
 
+			// 箭头尺寸按图像单位，随图像一起缩放
 			double headLength = 15;
 			double headWidth  = 15;
 

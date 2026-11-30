@@ -298,6 +298,9 @@ namespace ViewROI
         }
 
 
+        /// <summary>命中手柄所需的图像单位半径，与手柄尺寸一起随图像缩放。</summary>
+        private const double HandleHitImageRadius = 18;
+
         /// <summary>
         /// 将ROIList中的所有对象绘制到HALCON窗口
         /// </summary>
@@ -340,7 +343,8 @@ namespace ViewROI
         {
             int idxROI = -1;
             double max = 10000, dist = 0;
-            double epsilon = 11 * size;    //到一个handles的最大直线距离
+            // 命中半径与手柄同用图像单位，随图像缩放
+            double epsilon = HandleHitImageRadius * size;
 
 
             if (roiMode != null)
