@@ -20,6 +20,7 @@ namespace Plugin.FindIntersectionAngle
     [Serializable]
     public class FindIntersectionAngleObj : IPlugin
     {
+        public event EventHandler<PluginExecuteCompletedEventArgs> ExecuteCompleted;
         public PluginParamsBase PluginParams { get; set; } = new ParamsFindIntersectionAngle();
         FittingLine fittingLine = new FittingLine();
         ParamsFindIntersectionAngle findParams;

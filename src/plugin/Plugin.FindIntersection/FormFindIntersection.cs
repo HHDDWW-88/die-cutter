@@ -41,6 +41,7 @@ namespace Plugin.FindIntersection
         private bool crosshairEnabled = false;
 
         public HWndCtrl hWndCtrl_Display;
+        // A 类插件沿用旧版 != null 语义：有待建 ROI 时点击创建，否则选择/拖动。
         public ROIController roiController = new ROIController();
         public ROIRectangle2 roiRectangle2_Line1 = new ROIRectangle2();
         public ROIRectangle2 roiRectangle2_Line2 = new ROIRectangle2();
@@ -447,6 +448,7 @@ namespace Plugin.FindIntersection
                     ctrl.setROIShape(roi);
                     ctrl.roiMode.createROI(roi.midC, roi.midR);
                     ctrl.ROIList.Add(ctrl.roiMode);
+                    ctrl.EndCreateRoi();
                 }
                 ctrl.activeROIidx = -1;
                 roi.updateHandlePos();
@@ -484,6 +486,7 @@ namespace Plugin.FindIntersection
                     ctrl.setROIShape(roi);
                     ctrl.roiMode.createROI(roi.midC, roi.midR);
                     ctrl.ROIList.Add(ctrl.roiMode);
+                    ctrl.EndCreateRoi();
                 }
                 ctrl.activeROIidx = -1;
                 roi.updateHandlePos();

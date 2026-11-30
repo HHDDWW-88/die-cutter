@@ -17,17 +17,16 @@ namespace Plugin.DefectCoat.Services
         /// <summary>主图 HALCON 控件，由 WPF WindowsFormsHost 承载。</summary>
         private readonly HWindowControl window;
 
+        /// <summary>ROI 视图会话，统一窗口/控制器接线与释放。</summary>
+        private readonly RoiViewSession session;
+
         /// <summary>ViewROI 窗口控制器，负责缩放、平移、ROI 绘制和重绘事件。</summary>
         private readonly HWndCtrl viewCtrl;
 
         /// <summary>ViewROI ROI 控制器，内部维护 ROIList 和当前活动 ROI。</summary>
         private readonly ROIController roiController;
 
-        /// <summary>重绘事件委托，保存字段用于 Dispose 时退订。</summary>
-        private readonly HWndCtrl.ReDrawDelegate redrawHandler;
 
-        /// <summary>ROI 变化事件委托，保存字段用于 Dispose 时退订。</summary>
-        private readonly IconicDelegate roiChangedHandler;
 
         /// <summary>鼠标移动事件委托，保存字段用于 Dispose 时退订。</summary>
         private readonly HMouseEventHandler mouseMoveHandler;
@@ -56,24 +55,15 @@ namespace Plugin.DefectCoat.Services
         /// </summary>
         public HalconViewRoiAdapter(HWindowControl windowControl)
         {
-            window = windowControl ?? throw new ArgumentNullException(nameof(windowControl));
-            roiController = new ROIController();
-            viewCtrl = new HWndCtrl(window);
-            viewCtrl.ho_Image?.Dispose();
-            viewCtrl.ho_Image_Changed?.Dispose();
-            viewCtrl.ho_Image = null;
-            viewCtrl.ho_Image_Changed = null;
-            viewCtrl.useROIController(roiController);
-            viewCtrl.setDispLevel(HWndCtrl.MODE_INCLUDE_ROI);
-            viewCtrl.setViewState(HWndCtrl.MODE_VIEW_MOVE);
-            viewCtrl.bl_RoiOperateFlag = true;
-            roiController.setDrawColor("yellow", "red", "gray");
+            // RoiViewSession 负责窗口与控制器接线；本适配器保留图像、ROI 读写与叠加逻辑。
+            session = new RoiViewSession(windowControl, true);
+            window = session.WindowControl;
+            viewCtrl = session.ViewCtrl;
+            roiController = session.RoiController;
 
-            redrawHandler = OnRedraw;
-            roiChangedHandler = OnRoiChanged;
             mouseMoveHandler = OnMouseMove;
-            viewCtrl.ReDrawEvent += redrawHandler;
-            roiController.NotifyRCObserver += roiChangedHandler;
+            session.Redraw += OnRedraw;
+            session.RoiChanged += OnRoiChanged;
             window.HMouseMove += mouseMoveHandler;
         }
 
@@ -171,10 +161,17 @@ namespace Plugin.DefectCoat.Services
             if (roi == null)
             {
                 roiController.reset();
-                roi = new ROIRectangle1();
-                roi.createROI((col1 + col2) / 2.0, (row1 + row2) / 2.0);
+                roi = (ROIRectangle1)RoiBinding.CreateRoi(new RoiGeometry
+                {
+                    Shape = RoiShapeKind.Rectangle1,
+                    Row1 = row1,
+                    Col1 = col1,
+                    Row2 = row2,
+                    Col2 = col2
+                });
                 roiController.setROIShape(roi);
                 roiController.ROIList.Add(roi);
+                roiController.EndCreateRoi();
                 roiController.activeROIidx = 0;
             }
 
@@ -192,13 +189,13 @@ namespace Plugin.DefectCoat.Services
             ROIRectangle1 roi = GetActiveRectangle();
             if (roi == null) return false;
 
-            HTuple data = roi.getModelData();
-            if (data == null || data.Length < 4) return false;
+            RoiGeometry geometry = RoiBinding.ReadRoi(roi);
+            if (geometry == null || geometry.Shape != RoiShapeKind.Rectangle1) return false;
 
-            row1 = data[0].D;
-            col1 = data[1].D;
-            row2 = data[2].D;
-            col2 = data[3].D;
+            row1 = geometry.Row1;
+            col1 = geometry.Col1;
+            row2 = geometry.Row2;
+            col2 = geometry.Col2;
             return true;
         }
 
@@ -225,16 +222,16 @@ namespace Plugin.DefectCoat.Services
             disposed = true;
             try
             {
-                viewCtrl.ReDrawEvent -= redrawHandler;
-                roiController.NotifyRCObserver -= roiChangedHandler;
                 window.HMouseMove -= mouseMoveHandler;
+                session.Redraw -= OnRedraw;
+                session.RoiChanged -= OnRoiChanged;
+                session.Dispose();
             }
             catch
             {
             }
         }
 
-        /// <summary>确保主窗口存在一个 Rectangle1 ROI，并用参数中的四坐标刷新它。</summary>
         private void EnsureRectangle(ParamsDefectCoat parameters)
         {
             CoatRoiParam localRoi = parameters.LocalRoi ?? new CoatRoiParam { Row1 = 140, Col1 = 90, Row2 = 460, Col2 = 510 };
@@ -251,6 +248,7 @@ namespace Plugin.DefectCoat.Services
                 roi.createROI((col1 + col2) / 2.0, (row1 + row2) / 2.0);
                 roiController.setROIShape(roi);
                 roiController.ROIList.Add(roi);
+                roiController.EndCreateRoi();
                 roiController.activeROIidx = 0;
             }
 
@@ -388,25 +386,15 @@ namespace Plugin.DefectCoat.Services
         /// </summary>
         private static void SetRectangle1Data(ROIRectangle1 roi, double row1, double col1, double row2, double col2)
         {
-            if (roi == null) return;
-            double minRow = Math.Min(row1, row2);
-            double maxRow = Math.Max(row1, row2);
-            double minCol = Math.Min(col1, col2);
-            double maxCol = Math.Max(col1, col2);
-            SetPrivateDouble(roi, "row1", minRow);
-            SetPrivateDouble(roi, "col1", minCol);
-            SetPrivateDouble(roi, "row2", maxRow);
-            SetPrivateDouble(roi, "col2", maxCol);
-            SetPrivateDouble(roi, "midR", (minRow + maxRow) / 2.0);
-            SetPrivateDouble(roi, "midC", (minCol + maxCol) / 2.0);
+            RoiBinding.ApplyRoi(roi, new RoiGeometry
+            {
+                Shape = RoiShapeKind.Rectangle1,
+                Row1 = row1,
+                Col1 = col1,
+                Row2 = row2,
+                Col2 = col2
+            });
         }
 
-        /// <summary>反射设置 ViewROI 对象的 private double 字段；字段不存在时静默跳过。</summary>
-        private static void SetPrivateDouble(object target, string fieldName, double value)
-        {
-            FieldInfo field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-            if (field != null)
-                field.SetValue(target, value);
-        }
     }
 }

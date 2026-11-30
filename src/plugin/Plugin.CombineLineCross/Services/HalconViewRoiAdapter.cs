@@ -15,10 +15,9 @@ namespace Plugin.CombineLineCross.Services
     {
         public readonly HWindowControl window;
 
+        private readonly RoiViewSession session;
         private readonly HWndCtrl viewCtrl;
         private readonly ROIController roiController;
-        private readonly IconicDelegate roiChangedHandler;
-        private readonly HWndCtrl.ReDrawDelegate redrawHandler;
         private readonly HMouseEventHandler mouseMoveHandler;
 
         private ParamsCombPoint parameters;
@@ -36,25 +35,17 @@ namespace Plugin.CombineLineCross.Services
 
         public HalconViewRoiAdapter(HWindowControl windowControl, bool enableRoi)
         {
-            window = windowControl ?? throw new ArgumentNullException(nameof(windowControl));
-            roiController = new ROIController();
-            viewCtrl = new HWndCtrl(window);
-            // HWndCtrl 可能携带旧的显示缓存，初始化时先彻底清空。
-            viewCtrl.ho_Image?.Dispose();
-            viewCtrl.ho_Image_Changed?.Dispose();
-            viewCtrl.ho_Image_Changed = null;
-            viewCtrl.ho_Image = null;
-            viewCtrl.useROIController(roiController);
-            viewCtrl.setDispLevel(HWndCtrl.MODE_INCLUDE_ROI);
-            viewCtrl.setViewState(HWndCtrl.MODE_VIEW_MOVE);
-            viewCtrl.bl_RoiOperateFlag = enableRoi;
-            roiController.setDrawColor("yellow", "red", "gray");
+            // RoiViewSession 负责窗口与控制器接线；本适配器保留双线与自定义绘制逻辑。
+            session = new RoiViewSession(windowControl, enableRoi);
+            window = session.WindowControl;
+            viewCtrl = session.ViewCtrl;
+            roiController = session.RoiController;
+            // 复刻 CombineLineCross 旧版无条件绘制 ROI 的行为。
+            viewCtrl.bl_RoiAlwaysPaintRoi = true;
 
-            roiChangedHandler = OnViewRoiChanged;
-            redrawHandler = OnViewRedraw;
             mouseMoveHandler = OnMouseMove;
-            roiController.NotifyRCObserver += roiChangedHandler;
-            viewCtrl.ReDrawEvent += redrawHandler;
+            session.RoiChanged += OnViewRoiChanged;
+            session.Redraw += OnViewRedraw;
             window.HMouseMove += mouseMoveHandler;
         }
 
@@ -195,7 +186,9 @@ namespace Plugin.CombineLineCross.Services
             ROILine1 = new ROILine();
             ROILine2 = new ROILine();
             roiController.ROIList.Add(ROILine1);
+            roiController.EndCreateRoi();
             roiController.ROIList.Add(ROILine2);
+            roiController.EndCreateRoi();
         }
 
         private void OnViewRoiChanged(int eventCode)
@@ -328,15 +321,18 @@ namespace Plugin.CombineLineCross.Services
             disposed = true;
 
             // 对称解绑构造函数中注册的所有事件。
-            roiController.NotifyRCObserver -= roiChangedHandler;
-            viewCtrl.ReDrawEvent -= redrawHandler;
+            session.RoiChanged -= OnViewRoiChanged;
+            session.Redraw -= OnViewRedraw;
             window.HMouseMove -= mouseMoveHandler;
+
+            session.Dispose();
+            // 复刻旧版：释放 HWndCtrl 的缩放窗口与鼠标订阅。
+            viewCtrl.Dispose();
 
             DisposeLines();
             DisposeModelRegion();
             roiController.ROIList.Clear();
             roiController.resetROI();
-            viewCtrl.Dispose();
 
             ROILine1 = null;
             ROILine2 = null;
@@ -344,5 +340,6 @@ namespace Plugin.CombineLineCross.Services
             RoiChanged = null;
             MouseMoved = null;
         }
+
     }
 }

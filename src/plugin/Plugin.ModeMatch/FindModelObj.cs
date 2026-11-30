@@ -24,6 +24,7 @@ namespace Plugin.FindModel
     [Serializable]
     public class FindModelObj : IPlugin
     {
+        public event EventHandler<PluginExecuteCompletedEventArgs> ExecuteCompleted;
         public ModuleInfo moduleInfo { get; set; } = new ModuleInfo();
         public PluginParamsBase PluginParams { get; set; } = new ParamsFindModel();
 

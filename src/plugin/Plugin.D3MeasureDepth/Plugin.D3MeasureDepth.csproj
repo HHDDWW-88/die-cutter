@@ -99,16 +99,6 @@
       <DesignTime>True</DesignTime>
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
-    <Compile Include="ViewROI\GraphicsContext.cs" />
-    <Compile Include="ViewROI\HObjectEntry.cs" />
-    <Compile Include="ViewROI\HWndCtrl.cs" />
-    <Compile Include="ViewROI\ROI.cs" />
-    <Compile Include="ViewROI\ROICircle.cs" />
-    <Compile Include="ViewROI\ROICircularArc.cs" />
-    <Compile Include="ViewROI\ROIController.cs" />
-    <Compile Include="ViewROI\ROILine.cs" />
-    <Compile Include="ViewROI\ROIRectangle1.cs" />
-    <Compile Include="ViewROI\ROIRectangle2.cs" />
     <Compile Include="工具类\Filter.cs" />
     <Compile Include="工具类\FittingLine.cs" />
     <Compile Include="工具类\窗体绘制算子.cs" />
@@ -118,6 +108,11 @@
     <ProjectReference Include="..\..\frame\Frame_Core\Frame_Core.csproj">
       <Project>{01127398-2CC7-4124-B966-FBFF69A7A0E5}</Project>
       <Name>Frame_Core</Name>
+      <Private>False</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\..\ui\ViewROI\ViewROI.csproj">
+      <Project>{F4CE0BCA-BD30-45EE-9685-6731B3E958C5}</Project>
+      <Name>ViewROI</Name>
       <Private>False</Private>
     </ProjectReference>
   </ItemGroup>

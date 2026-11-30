@@ -644,6 +644,7 @@ namespace Plugin.MQDefects
                         roiController.setROIShape(roiRectangle2);
                         roiController.roiMode.createROI(roiRectangle2.midC, roiRectangle2.midR);
                         roiController.ROIList.Add(roiController.roiMode);
+                        roiController.EndCreateRoi();
                         roiController.activeROIidx = -1;
                         roiRectangle2.updateHandlePos();
                     }

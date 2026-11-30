@@ -14,11 +14,10 @@ namespace Plugin.ReusableMeasureDetect.Services
     /// </summary>
     public sealed class HalconViewRoiAdapter : IDisposable
     {
+        private readonly RoiViewSession session;
         private readonly HWindowControl window;
         private readonly HWndCtrl viewController;
         private readonly ROIController roiController;
-        private readonly HWndCtrl.ReDrawDelegate redrawHandler;
-        private readonly IconicDelegate roiChangedHandler;
         private HObject image;
         private HObject displayImage;
         private ParamsReusableMeasureDetect parameters;
@@ -31,23 +30,14 @@ namespace Plugin.ReusableMeasureDetect.Services
         /// <param name="windowControl">界面宿主中的 HALCON 窗口控件。</param>
         public HalconViewRoiAdapter(HWindowControl windowControl)
         {
-            window = windowControl ?? throw new ArgumentNullException(nameof(windowControl));
-            roiController = new ROIController();
-            viewController = new HWndCtrl(window);
-            viewController.useROIController(roiController);
-            viewController.setDispLevel(HWndCtrl.MODE_INCLUDE_ROI);
-            viewController.setViewState(HWndCtrl.MODE_VIEW_MOVE);
-            viewController.bl_RoiOperateFlag = false;
-            viewController.ho_Image?.Dispose();
-            viewController.ho_Image_Changed?.Dispose();
-            viewController.ho_Image = null;
-            viewController.ho_Image_Changed = null;
-            roiController.setDrawColor("yellow", "red", "gray");
+            // RoiViewSession 负责窗口与控制器接线；本适配器保留图像显示与 ROI 参数同步逻辑。
+            session = new RoiViewSession(windowControl, false);
+            window = session.WindowControl;
+            viewController = session.ViewCtrl;
+            roiController = session.RoiController;
 
-            redrawHandler = OnViewRedraw;
-            roiChangedHandler = OnRoiChanged;
-            viewController.ReDrawEvent += redrawHandler;
-            roiController.NotifyRCObserver += roiChangedHandler;
+            session.Redraw += OnViewRedraw;
+            session.RoiChanged += OnRoiChanged;
             window.HMouseMove += OnMouseMove;
             window.HMouseDown += OnMouseDown;
             window.HMouseUp += OnMouseUp;
@@ -161,12 +151,12 @@ namespace Plugin.ReusableMeasureDetect.Services
             disposed = true;
             try
             {
-                viewController.ReDrawEvent -= redrawHandler;
-                roiController.NotifyRCObserver -= roiChangedHandler;
                 window.HMouseMove -= OnMouseMove;
                 window.HMouseDown -= OnMouseDown;
                 window.HMouseUp -= OnMouseUp;
-                roiController.reset();
+                session.Redraw -= OnViewRedraw;
+                session.RoiChanged -= OnRoiChanged;
+                session.Dispose();
             }
             catch
             {
@@ -176,9 +166,6 @@ namespace Plugin.ReusableMeasureDetect.Services
             parameters = null;
         }
 
-        /// <summary>
-        /// 确保 ViewROI 中存在一个旋转矩形 ROI，并用参数值刷新其中心、角度、半长、半宽和点数。
-        /// </summary>
         private void EnsureRectangleRoi(ParamsReusableMeasureDetect source)
         {
             ROIRectangle2 roi = GetActiveRectangleRoi();
@@ -190,17 +177,20 @@ namespace Plugin.ReusableMeasureDetect.Services
                 roi.createROI(source.RoiCenterCol, source.RoiCenterRow);
                 roiController.setROIShape(roi);
                 roiController.ROIList.Add(roi);
+                roiController.EndCreateRoi();
                 roiController.activeROIidx = 0;
             }
 
-            HOperatorSet.TupleRad(source.RoiAngleDeg, out HTuple angleRad);
-            roi.midR = source.RoiCenterRow;
-            roi.midC = source.RoiCenterCol;
-            roi.phi = angleRad.D;
-            roi.length1 = Math.Max(0.001, Math.Abs(source.RoiHalfLength1));
-            roi.length2 = Math.Max(0.001, Math.Abs(source.RoiHalfLength2));
-            roi.PointNum = Math.Max(2, source.RoiPointNum);
-            roi.updateHandlePos();
+            RoiBinding.ApplyRoi(roi, new RoiGeometry
+            {
+                Shape = RoiShapeKind.Rectangle2,
+                CenterRow = source.RoiCenterRow,
+                CenterCol = source.RoiCenterCol,
+                AngleDeg = source.RoiAngleDeg,
+                Length1 = Math.Max(0.001, Math.Abs(source.RoiHalfLength1)),
+                Length2 = Math.Max(0.001, Math.Abs(source.RoiHalfLength2)),
+                PointCount = Math.Max(2, source.RoiPointNum)
+            });
         }
 
         /// <summary>
