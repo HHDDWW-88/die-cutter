@@ -21,7 +21,7 @@ extract_api() {
     /^[[:space:]]*\.field / { print; next }
     /^[[:space:]]*extends / { print; next }
     /^[[:space:]]*implements / { print; next }
-  ' "$1" | sed -E 's/[[:space:]]+/ /g; s/^ //'
+  ' "$1" | sed -E 's#/\*[^*]*\*/##g; s/\[[^]]*\]//g; s/[[:space:]]+/ /g; s/^ //'
 }
 
 summary="$REPORT/api-diff-summary.tsv"
