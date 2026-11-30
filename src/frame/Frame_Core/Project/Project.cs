@@ -111,7 +111,7 @@ namespace Frame_Core
 
 
         //状态
-        public bool Is_MojuanStart = false;//膜卷开始标志
+        public volatile bool Is_MojuanStart = false;//膜卷开始标志（跨相机/流程/排空线程读写）
         /// <summary>
         /// 是否仿真模式。派生自启动期读取的运行模式配置，运行期不可修改。
         /// 旧的 Is_simulation 字段可写，是"运行中切换模式"那一套的残留。

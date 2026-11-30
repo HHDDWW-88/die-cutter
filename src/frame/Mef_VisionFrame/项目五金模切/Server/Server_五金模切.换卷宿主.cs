@@ -33,26 +33,31 @@ namespace Mef_VisionFrame
             string oldName = Project.Instance.systemInfo.currentMojuanhao;
 
             // ── 阶段 1：旧卷收尾（任何一步失败都可原样恢复）
-            五金模切帧门控.Accepting = false;   // 先断新帧：期间拒绝不计数、不告警
+            五金模切帧门控.CloseIntake();   // 先断新帧：期间拒绝不计数、不告警
 
             try
             {
-                if (!WaitAllIdle(3000))
+                if (!WaitAllIdle(GetProcessQuiesceTimeoutMs()))
                 {
                     reason = "流程仍在处理当前帧，换卷已中止。";
-                    五金模切帧门控.Accepting = true;
+                    五金模切帧门控.OpenIntake(true);
                     return SwitchRollResult.Failed;
                 }
 
                 // 换卷不停线程：缺一条线程就是脏数据，必须拒绝
                 if (!AllThreadsAlive(out reason))
                 {
-                    五金模切帧门控.Accepting = true;
+                    五金模切帧门控.OpenIntake(true);
                     return SwitchRollResult.Failed;
                 }
 
                 // 停发布器：保证写 0 是终值；只停线程，不动 PLC 会话
-                StopResultPublisher();
+                if (!StopResultPublisher())
+                {
+                    reason = "PLC 结果发布线程未在超时内退出，换卷已中止。";
+                    五金模切帧门控.OpenIntake(true);
+                    return SwitchRollResult.Failed;
+                }
 
                 // Is_MojuanStart 仍为 true，统计落旧卷路径
                 DrainStatsOfCurrentRoll();
@@ -84,10 +89,13 @@ namespace Mef_VisionFrame
             }
 
             // ResetForRun 会清 Paused，必须补回；顺序见设计 6.4
-            五金模切帧门控.SetPaused(true);
-            五金模切帧门控.Accepting = true;
+            五金模切帧门控.OpenIntake(true);
             Project.Instance.Is_MojuanStart = true;
-            StartResultPublisher();
+            if (!StartResultPublisher())
+            {
+                reason = "换卷后 PLC 结果发布线程启动失败，请重启软件。";
+                return SwitchRollResult.DegradeFailed;
+            }
             return SwitchRollResult.Completed;
         }
 
@@ -101,8 +109,12 @@ namespace Mef_VisionFrame
             }
 
             Project.Instance.Is_MojuanStart = true;
-            五金模切帧门控.Accepting = true;
-            StartResultPublisher();   // 旧队列照常继续发
+            五金模切帧门控.OpenIntake(true);
+            if (!StartResultPublisher())
+            {
+                reason = cause + "；恢复 PLC 结果发布线程失败，请重启软件。";
+                return SwitchRollResult.DegradeFailed;
+            }
             reason = cause;
             return SwitchRollResult.Failed;
         }
@@ -146,7 +158,7 @@ namespace Mef_VisionFrame
             }
 
             // 状态不确定时先关帧准入，避免新帧落进半清空的队列
-            五金模切帧门控.Accepting = false;
+            五金模切帧门控.CloseIntake();
             reason = cause + "；降级结束也失败：" +
                      (string.IsNullOrEmpty(stopReason) ? "未知原因" : stopReason) +
                      "。请重启软件后再生产。";
@@ -195,7 +207,12 @@ namespace Mef_VisionFrame
                 五金模切帧门控.ResetForRun();   // 清 Paused/丢弃计数（Paused=false 是已知副作用）
                 Frame_Core.业务类.五金模切告警.Dismiss("暂停积压已满");
 
-                Data.Init();                    // 按新卷重建 CSV 路径、清显示/统计/保存队列
+                // 清 A/B 前先停合片消费，避免后台线程与 Data.Init 并发 Dequeue
+                _mergeConsumersStopped = true;
+                lock (_mergeLock)
+                {
+                    Data.Init();                // 按新卷重建 CSV 路径、清显示/统计/保存队列
+                }
                 ClearConsecutiveCounts();
                 ClearCumulativeNgCounts();
                 ResetAllResults();              // 三路写 0（发布器已停，0 是终值）+ 清多次NG
@@ -227,6 +244,7 @@ namespace Mef_VisionFrame
                     Simulation.SimBootstrap.Runtime.Orchestrator.ClearProducts();
                 }
 
+                _mergeConsumersStopped = false;
                 return true;
             }
             catch (Exception ex)

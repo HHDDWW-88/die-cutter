@@ -200,6 +200,7 @@ namespace Mef_VisionFrame
 
             ProjectFactory.Load();
             uC_StateView1.LoadItems(ProjectFactory.F_Server?.WorkServerBase?.GetStatusBarInfo());
+            SubscribeRunStateChanged();
             RefreshRunStateChip();
 
             panel_Main.SuspendLayout();
@@ -248,12 +249,42 @@ namespace Mef_VisionFrame
         {
             try
             {
-                if (Project.Instance.Is_MojuanStart)
+                MetalRunController run = GetMetalRun();
+                if (run != null)
+                {
+                    if (run.State == MetalRunState.Stopping)
+                    {
+                        MessageBox.Show("正在停止膜卷，请等待完成或点击【全部中断】。");
+                        e.Cancel = true;
+                        return;
+                    }
+                    if (run.State == MetalRunState.Faulted)
+                    {
+                        DialogResult force = MessageBox.Show(
+                            "当前为故障态，生产状态不确定。强制退出可能导致 PLC 结果未归零，是否继续？",
+                            "强制退出", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                            MessageBoxDefaultButton.Button2);
+                        if (force != DialogResult.Yes)
+                        {
+                            e.Cancel = true;
+                            return;
+                        }
+                    }
+                    else if (run.State != MetalRunState.Idle)
+                    {
+                        MessageBox.Show("请结束膜卷再关闭软件");
+                        e.Cancel = true;
+                        return;
+                    }
+                }
+                else if (Project.Instance.Is_MojuanStart)
                 {
                     System.Windows.Forms.MessageBox.Show("请结束膜卷再关闭软件");
                     e.Cancel = true;
                     return;
                 }
+
+                UnsubscribeRunStateChanged();
 
                 DialogResult result = System.Windows.Forms.MessageBox.Show("是否关闭软件？", "询问", MessageBoxButtons.YesNo);
                 if (result == DialogResult.No)
@@ -326,9 +357,58 @@ namespace Mef_VisionFrame
         #region 底部状态栏
 
         bool InitStateBar_Flag = false;
+        private Action _runStateChangedHandler;
+
+        private static MetalRunController GetMetalRun()
+        {
+            Server_五金模切 metal = ProjectFactory.F_Server == null
+                ? null
+                : ProjectFactory.F_Server.WorkServerBase as Server_五金模切;
+            return metal == null ? null : metal.RunControl;
+        }
+
+        /// <summary>控制器状态事件来自 UI 或后台排空线程，统一回到 UI 线程刷新。</summary>
+        private void SubscribeRunStateChanged()
+        {
+            MetalRunController run = GetMetalRun();
+            if (run == null) return;
+
+            if (_runStateChangedHandler != null)
+            {
+                run.StateChanged -= _runStateChangedHandler;
+            }
+
+            _runStateChangedHandler = OnRunStateChanged;
+            run.StateChanged += _runStateChangedHandler;
+        }
+
+        private void UnsubscribeRunStateChanged()
+        {
+            MetalRunController run = GetMetalRun();
+            if (run != null && _runStateChangedHandler != null)
+            {
+                run.StateChanged -= _runStateChangedHandler;
+            }
+            _runStateChangedHandler = null;
+        }
+
+        private void OnRunStateChanged()
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+
+            try
+            {
+                if (InvokeRequired) BeginInvoke(new Action(RefreshRunStateChip));
+                else RefreshRunStateChip();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
         /// <summary>
-        /// 五金三态 chip：状态由控制器唯一真源给出；激光不显示。
-        /// 500ms 状态栏定时器调用，暂停/继续最多滞后半秒。
+        /// 五金五态 chip：状态由控制器唯一真源给出；激光不显示。
+        /// 500ms 状态栏定时器兜底，StateChanged 事件负责即时刷新。
         /// </summary>
         private void RefreshRunStateChip()
         {
@@ -350,13 +430,20 @@ namespace Mef_VisionFrame
                 return;
             }
 
-            RunStateChipState state = run.State == MetalRunState.Running ? RunStateChipState.Running
-                : run.State == MetalRunState.Paused ? RunStateChipState.Paused
-                : RunStateChipState.Idle;
+            RunStateChipState state;
+            switch (run.State)
+            {
+                case MetalRunState.Running: state = RunStateChipState.Running; break;
+                case MetalRunState.Paused: state = RunStateChipState.Paused; break;
+                case MetalRunState.Stopping: state = RunStateChipState.Stopping; break;
+                case MetalRunState.Faulted: state = RunStateChipState.Faulted; break;
+                default: state = RunStateChipState.Idle; break;
+            }
             uC_StateView1.SetRunState(state);
 
-            // 运行中禁止进入调试设置/工艺标准；暂停与空闲保持可调参
-            SetCraftMenusEnabled(run.State != MetalRunState.Running);
+            // 运行/停止/故障/结束确认期间禁止进入调试设置/工艺标准；空闲与普通暂停保持可调参
+            SetCraftMenusEnabled(run.State == MetalRunState.Idle ||
+                                 (run.State == MetalRunState.Paused && !run.IsEndPending));
         }
 
         /// <summary>运行中禁止进入调试设置/工艺标准；暂停与空闲保持可调参。</summary>

@@ -365,9 +365,12 @@ namespace Mef_VisionFrame.调试设置.WPF
             if (Project.Instance.Is五金模切)
             {
                 MetalRunController run = MetalRun;
-                if (run != null && run.State == MetalRunState.Running)
+                if (run != null &&
+                    (run.State == MetalRunState.Running ||
+                     run.State == MetalRunState.Stopping ||
+                     run.State == MetalRunState.Faulted))
                 {
-                    MessageBox.Show("生产运行中不能单次执行模块，请先在主工具栏点【暂停】。", "提示");
+                    MessageBox.Show("生产运行/停止/故障状态下不能单次执行模块。", "提示");
                     return;
                 }
             }

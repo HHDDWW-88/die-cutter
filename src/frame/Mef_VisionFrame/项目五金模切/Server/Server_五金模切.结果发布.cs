@@ -35,23 +35,54 @@ namespace Mef_VisionFrame
             }
         }
 
-        public void StartResultPublisher()
-        {
-            if (_resultPublisher != null) return;
+        private readonly object _publisherSync = new object();
 
-            _resultPublisher = new PlcResultPublisher(
-                AllResultChannels,
-                TryWriteResult,
-                (key, title, message) => 五金模切告警.Raise(key, title, message),
-                message => AppLog.Error(message));
-            _resultPublisher.Start();
+        public bool StartResultPublisher()
+        {
+            lock (_publisherSync)
+            {
+                if (_resultPublisher != null)
+                {
+                    // 旧实例还在（停止超时或未停止）：绝不能再起第二条发布线程
+                    return _resultPublisher.IsAlive ? true : false;
+                }
+
+                _resultPublisher = new PlcResultPublisher(
+                    AllResultChannels,
+                    TryWriteResult,
+                    (key, title, message) => 五金模切告警.Raise(key, title, message),
+                    message => AppLog.Error(message));
+                return _resultPublisher.Start();
+            }
         }
 
-        public void StopResultPublisher()
+        /// <summary>停止发布器。返回 false 表示线程仍未退出；此时保留实例，禁止重新启动。</summary>
+        public bool StopResultPublisher()
         {
-            PlcResultPublisher publisher = _resultPublisher;
-            _resultPublisher = null;
-            publisher?.Dispose();
+            lock (_publisherSync)
+            {
+                PlcResultPublisher publisher = _resultPublisher;
+                if (publisher == null) return true;
+
+                if (!publisher.Stop()) return false;
+
+                _resultPublisher = null;
+                return true;
+            }
+        }
+
+        /// <summary>结束排空：发布器切到失败即丢弃模式，并撤掉正常运行留下的通道暂停告警。</summary>
+        public void EnterResultPublisherDrainMode()
+        {
+            lock (_publisherSync)
+            {
+                _resultPublisher?.EnterDrainMode();
+            }
+
+            foreach (PlcResultChannel channel in AllResultChannels)
+            {
+                五金模切告警.Dismiss("PLC发布暂停_" + channel.Name);
+            }
         }
 
         /// <summary>

@@ -4,7 +4,7 @@
 > 适用范围：**仅五金模切**（`MaterialCrafEnum.五金模切`）。激光模切走 `DieCutProDevice` / `Server_DieCuttingCut`，
 > 两条链路不共用序号器、结果队列与点位表，本文所述行为不适用于激光。
 
-> **2026-11-27 运行控制重构**：运行态改为 Idle / Running / Paused 三态，开始/结束膜卷是总开关，
+> **2026-11-27 运行控制重构**：运行态改为 Idle / Running / Paused / Stopping / Faulted 五态，开始/结束膜卷是总开关，
 > 暂停不再走硬停（不清队列、不写 0、不停发布器）。本文 §2.5、§5.8、§7.4、§8.1 已同步；
 > 完整运行控制说明见 `docs/五金模切_运行控制设计.md`。
 
@@ -315,6 +315,11 @@ _sizePendingGroups: 帧号 → SizeStationGroup {
 - 暂停只影响这一条通道，另外两条继续发。
 - 最坏耗时：3 次写 × 300ms + 2 次间隔 × 300ms ≈ 1.5s。30 片/分（2s 节拍）能装下，节拍更短时会跨拍。
 - 发布器不重放历史：失败只重试队首这一条。
+- **结束排空模式**：`EnterDrainMode()` 先解除所有通道暂停；写失败不再 `RecordFailure/Pause/Alert`，
+  首次失败即置 `_plcUnavailable`，后续快速丢弃队首（不再逐条等 300ms），保证 PLC 掉线时队列能归零。
+  正常运行时仍保持上面的 3 次失败暂停与重试窗。
+- 移除队首使用 `Complete(expectedItem)` 引用相等校验；即使期间通道被清空并换了新队首，也不会误删新项。
+- `Stop()` 返回线程是否退出；停止超时后禁止启动第二条发布线程。
 
 ### 5.4 单次写入与超时
 
@@ -362,10 +367,12 @@ PLC 协议没有消费回执。"成功"仅表示写入调用成功返回；"超�
 | 开始膜卷 | 校验配方/膜卷 → 建路径 → 清场（`Data.Init`/`INIProduct`/清结果/尺寸/写 0/统计快照） → 启动发布器 + 7 条流程 → 校验全部线程 |
 | 暂停 | 仿真冻结编排器 → 打开帧准入上限 → `Suspend` 全部流程；**不清队列、不写 0、不停发布器、不 bump 代际** |
 | 继续 | 解除帧准入上限 → `Resume` 全部流程 → 仿真恢复并顺延在途送达 |
-| 结束膜卷 | 先暂停 → `WaitAllIdle` → 检查未处理项 → 确认 → 停流程 → 停发布器 → 三路写 0 → `INIProduct`（唯一一次代际+1/清帧 EA/序号归零） → 清结果队列/尺寸组 → 清仿真在途/显示队列 → 排空 `DataSave` → `Is_MojuanStart=false` |
+| 结束膜卷 | 自动暂停 → 关闭帧触发 → 在途确认 → `Stopping` 后台排空（恢复流程 → 静默复检 → 发布器排空模式） → 停流程/停发布器/写 0 → `INIProduct` → 清结果/尺寸/合片 → 排空 `DataSave` → `Is_MojuanStart=false` |
+| 全部中断 | `Stopping` 下置取消位，后台循环退出后直接 `StopAndClear`，剩余队列随清场丢弃 |
 | 低层 `StopRun` | 停流程 → 停发布器 → 写 0 → `INIProduct` → 清结果队列/尺寸组；只由结束膜卷/回滚调用 |
 
 - 暂停期间发布器继续工作：队列里的结论按 FIFO 发出，PLC 不需要知道视觉已暂停。
+- 结束膜卷先关帧入口，再排空；排空阶段发布器切到排空模式，PLC 掉线也不会卡住结束。
 - 结束膜卷先停发布器再写 0；未发布结论清空，避免 0 之后补出旧值。
 - 心跳不随暂停/结束停止：它只表达"通讯是活的"。
 - **开始/结束都会清空三条结果队列**（与旧版换卷不清结果队列不同），这是总开关语义的要求。
@@ -461,7 +468,7 @@ PLC 协议没有消费回执。"成功"仅表示写入调用成功返回；"超�
 - 左侧相机页签「线扫」（模切主/从 × 大图/EA，2×2）与「尺寸」（尺寸1/2/3，2×2 第四格留空）。
 - 工具栏：五金启动键改文字“继续/暂停”且始终显示；开始/结束膜卷为总开关；上一片/下一片仅仿真暂停可用；
   CCD 软件复位、清除纠偏数据在五金隐藏（激光保留）。
-- 底部状态栏：五金显示 IDLE / PAUSE / RUN 三态 chip（图标+状态色+Tooltip），状态来自 `MetalRunController.State`。
+- 底部状态栏：五金显示 空闲 / 暂停 / 运行 / 停止中 / 故障 五态 chip（图标+状态色+Tooltip，停止中带进度动画），状态来自 `MetalRunController.State`。
 - 右侧数据区可折叠，六个页签：良率统计 / 缺陷过程数据 / 极片过程数据 / 曲线图 / 缺陷图片 / 日志。
 - 日志页是 `UC_Message`（消费 `MessageNotify` 队列，折叠或不在该页时暂停刷新）。
 - 刷新有闸门：数据区展开且页签为当前页才写界面，其余情况只排空队列。
@@ -630,7 +637,7 @@ gantt
 | 五金流程（裁图 / EA / 尺寸） | `src/frame/Frame_Core/流程汇总文件/业务类/五金模切ProDevice.流程内容.cs` |
 | 运行状态机、宿主端口、按钮矩阵、结果通道/发布器 | `src/frame/Frame_MetalRun/` |
 | 运行宿主（开始/暂停/继续/结束/单步） | `src/frame/Mef_VisionFrame/项目五金模切/Server/Server_五金模切.运行宿主.cs` |
-| 三态状态栏 chip | `src/frame/Mef_VisionFrame/项目工厂/View/RunStateChip.cs`、`UC_StateView.cs`、`Form_Main.cs` |
+| 五态状态栏 chip（含停止进度） | `src/frame/Mef_VisionFrame/项目工厂/View/RunStateChip.cs`、`UC_StateView.cs`、`Form_Main.cs` |
 | 暂停/单步原语 | `src/frame/Frame_Core/Process/ProcessServices.cs`、`src/frame/Frame_Simulation/Capture/SimCamera.cs` |
 | 帧准入/暂停上限 | `src/frame/Frame_Core/流程汇总文件/业务参数类/五金模切帧序号.cs`（`五金模切帧门控`）、`BaseProParam.cs` |
 | 结果队列与三条通道 | `src/frame/Frame_MetalRun/PlcResultChannel.cs`；`Server_五金模切.结果队列.cs` 保留三通道实例 |

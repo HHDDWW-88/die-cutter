@@ -30,6 +30,39 @@ namespace Frame_MetalRun
         /// <summary>恢复视觉流程：流程恢复、仿真解除冻结。</summary>
         bool ResumeProduction(out string reason);
 
+        /// <summary>关闭帧触发：Accepting=false，仿真冻结。流程线程不动。</summary>
+        bool CloseFrameTrigger(out string reason);
+
+        /// <summary>
+        /// 重新打开帧触发；paused=true 时保持普通暂停语义（帧准入限 8 帧/相机）。
+        /// 只在取消结束或恢复运行失败回滚时调用。
+        /// </summary>
+        bool OpenFrameTrigger(bool paused, out string reason);
+
+        /// <summary>
+        /// 进入停止排空：确保触发关闭、仿真冻结、发布器进入排空模式、丢弃未验收原始帧。
+        /// 调用后流程线程由 ResumeFlowThreadsForDrain 恢复。
+        /// </summary>
+        bool BeginStopDrain(out string reason);
+
+        /// <summary>只为排空恢复流程线程；不打开触发、不恢复仿真产图。</summary>
+        bool ResumeFlowThreadsForDrain(out string reason);
+
+        /// <summary>
+        /// 静默化：Suspend 全部流程线程并等待当前 ExecuteProcess 结束。
+        /// 成功返回 true；超时返回 false。排空循环用它确认没有在途判定。
+        /// </summary>
+        bool QuiesceForStop(int timeoutMs, out string reason);
+
+        /// <summary>丢弃未验收的原始帧（QueueGrabImage），逐张 Dispose。</summary>
+        void DiscardUnacceptedFrames();
+
+        /// <summary>排空静默后：把没有等待者的尺寸组按 NG 结案并移除，避免结束永远等不齐。</summary>
+        void SettleOrphanSizeGroups();
+
+        /// <summary>排空时 A/B 已无法再配对：停合片消费并清空队列，随结束丢弃。</summary>
+        void ClearMergeQueueForStop();
+
         /// <summary>等待所有流程线程退出当前 ExecuteProcess。超时返回 false。</summary>
         bool WaitAllIdle(int timeoutMs);
 
@@ -37,8 +70,9 @@ namespace Frame_MetalRun
         MetalRunPending InspectPending();
 
         /// <summary>
-        /// 硬停并清场：停流程→停发布器→写0→INIProduct→清结果/尺寸/仿真/显示→排空保存队列。
-        /// StopFailed 时生产可能仍在跑，调用方保持 Paused；DegradedToIdle 时线程已停但复位失败。
+        /// 硬停并清场：停流程→停发布器→写0→INIProduct→清结果/尺寸/合片/显示→排空保存队列。
+        /// 前置：调用方已关闭帧入口。方法内部只关不开。
+        /// StopFailed 时生产可能仍在跑；DegradedToIdle 时线程已停但复位失败。
         /// </summary>
         StopClearResult StopAndClear(out string reason);
 
@@ -51,6 +85,18 @@ namespace Frame_MetalRun
 
         /// <summary>仿真在途产品数（已放行、尚未到尺寸工位）；非仿真返回 0。</summary>
         int GetSimInFlightCount();
+
+        /// <summary>在途产品数：仿真取令牌数，自动模式取上线取号减尺寸帧号。</summary>
+        int GetInFlightProductCount();
+
+        /// <summary>排空静默等待流程空闲的超时；随配方 SizeStationTimeout 放大。</summary>
+        int GetProcessQuiesceTimeoutMs();
+
+        /// <summary>结束排空的总超时；超过后清剩余并结束。</summary>
+        int GetStopDrainTimeoutMs();
+
+        /// <summary>丢弃仿真在途产品令牌；非仿真返回 true。</summary>
+        bool ClearSimInFlight(out string reason);
 
         /// <summary>
         /// 仿真单步：推图/手动帧号/分组 StepOnce。仅控制器在 Paused 且仿真时调用。

@@ -1,4 +1,5 @@
 using Frame_Core;
+using Frame_Core.业务参数类;
 using Frame_Core.流程汇总文件.产品类;
 using HalconDotNet;
 using LogTool;
@@ -410,6 +411,29 @@ namespace Mef_VisionFrame
             {
                 _sizePendingGroups.Remove(key);
                 _abandonedSizeSn[key] = DateTime.Now;
+            }
+        }
+
+        /// <summary>
+        /// 结束膜卷排空：流程已静默时，字典里的组都不再有等待者。
+        /// 按 NG 结案并移除，否则结束会一直等一个永远不会到齐的组。
+        /// </summary>
+        public void SettleOrphanSizeGroups()
+        {
+            List<int> frameIds = new List<int>();
+            lock (SizeSyncLock)
+            {
+                foreach (SizeStationGroup group in _sizePendingGroups.Values)
+                {
+                    frameIds.Add(group.FrameId);
+                }
+            }
+
+            foreach (int frameId in frameIds)
+            {
+                AbandonSizeGroup(frameId);
+                SettleAndEnqueue(frameId, 五金模切帧序号.FrameStation.尺寸, true,
+                    SettlementSource.Route, "结束膜卷：尺寸组未凑齐");
             }
         }
 

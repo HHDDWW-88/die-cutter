@@ -149,6 +149,39 @@ namespace Frame_Core
         }
 
         /// <summary>
+        /// 帧入口是否已经关闭。默认 false，保持激光等机型原行为；
+        /// 五金覆写为“门控不接受新帧”，关闭时一次清空驱动队列，避免只丢一张后继续积压。
+        /// </summary>
+        protected virtual bool ShouldDiscardAllQueuedImages()
+        {
+            return false;
+        }
+
+        /// <summary>相机取图回调进入/退出通知。默认空实现；五金用它统计回调在途数。</summary>
+        protected virtual void OnFrameIntakeEnter()
+        {
+        }
+
+        protected virtual void OnFrameIntakeExit()
+        {
+        }
+
+        /// <summary>一次清空驱动队列中尚未验收的图，逐张释放。</summary>
+        private void DrainQueuedGrabImages()
+        {
+            List<ImageInfo> pending = QueueGrabImage.DequeueAll();
+            if (pending == null || pending.Count == 0) return;
+
+            disposeImageCount += pending.Count;
+            Log4netRecord.RunLog.Debug(strCamreaName + "批量销毁未验收图像 " + pending.Count +
+                                        " 张，累计：" + disposeImageCount);
+            foreach (ImageInfo image in pending)
+            {
+                image?.Dispose();
+            }
+        }
+
+        /// <summary>
         /// 信号量已到上限时静默忽略：消费线程本来就会每 50ms 检查队列，
         /// 不依赖 Release 才能取到帧；抛 SemaphoreFullException 反而会把回调线程打断。
         /// </summary>
@@ -168,59 +201,58 @@ namespace Frame_Core
         /// </summary>
         public virtual void CallBackImgDataDeal()
         {
-
-
-            if (QueueGrabImage.Count > 0)
+            OnFrameIntakeEnter();
+            try
             {
-                if (!Project.Instance.GetStates())
+                // 未运行或五金入口已关：一次清空所有已缓存图，避免只丢一张、残留随触发增长
+                if (!Project.Instance.GetStates() || ShouldDiscardAllQueuedImages())
                 {
-                    ImageInfo imageInfo = QueueGrabImage.Dequeue();
-                    disposeImageCount++;
-                    Log4netRecord.RunLog.Debug(strCamreaName + "销毁回调的图像，图像帧号为:" + imageInfo.image_ID + "\n" + "销毁的图像数：" + disposeImageCount);
-                    imageInfo.Dispose();
-                }
-                else
-                {
-                    disposeImageCount = 0;
-                    ImageInfo InfoImgInfo = QueueGrabImage.Dequeue();
-                    try
-                    {
-                        if (InfoImgInfo != null)
-                        {
-                            // 暂停积压超限/正在清场：在取号前丢弃，避免产生无结论的 Pending
-                            if (!允许接收新帧())
-                            {
-                                InfoImgInfo.Dispose();
-                                return;
-                            }
-
-                            if (TryAssignFrameId(InfoImgInfo))
-                            {
-                                alreadyDealGrabImage.Enqueue(InfoImgInfo);
-                                ReleaseCamSemaphore();
-                            }
-                        }
-                        else
-                        {
-                            MessageBox.Show(strCamreaName + "图像来源为空");
-                        }
-
-                    }
-                    catch (Exception ee)
-                    {
-
-                        MessageBox.Show(strCamreaName + "图像来源为空:" + ee.ToString());
-                    }
-
-
-
+                    DrainQueuedGrabImages();
+                    return;
                 }
 
+                if (QueueGrabImage.Count == 0) return;
+
+                disposeImageCount = 0;
+                ImageInfo InfoImgInfo;
+                try
+                {
+                    if (!QueueGrabImage.TryDequeue(out InfoImgInfo))
+                    {
+                        return;
+                    }
+
+                    if (InfoImgInfo != null)
+                    {
+                        // 暂停积压超限/正在清场：在取号前丢弃，避免产生无结论的 Pending
+                        if (!允许接收新帧())
+                        {
+                            // 这里是“暂停积压上限”的正常拒绝：保留已有积压，只丢当前一张。
+                            // 入口整体关闭的情况已在上面的 ShouldDiscardAllQueuedImages 分支一次清空。
+                            InfoImgInfo.Dispose();
+                            return;
+                        }
+
+                        if (TryAssignFrameId(InfoImgInfo))
+                        {
+                            alreadyDealGrabImage.Enqueue(InfoImgInfo);
+                            ReleaseCamSemaphore();
+                        }
+                    }
+                    else
+                    {
+                        MessageBox.Show(strCamreaName + "图像来源为空");
+                    }
+                }
+                catch (Exception ee)
+                {
+                    MessageBox.Show(strCamreaName + "图像来源为空:" + ee.ToString());
+                }
             }
-
-
-
-
+            finally
+            {
+                OnFrameIntakeExit();
+            }
         }
 
     }

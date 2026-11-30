@@ -5,7 +5,8 @@ namespace Frame_MetalRun
 {
     /// <summary>
     /// 三条结果通道的发布器：单线程串行提交，视觉侧完全不等待它。
-    /// 失败累计到上限只暂停该通道，队首保留；暂停/继续由告警窗触发。
+    /// 正常运行：失败累计到上限只暂停该通道，队首保留，由告警窗重试。
+    /// 排空模式：结束膜卷时不再暂停/告警；PLC 不可用就快速丢弃，保证队列能归零。
     ///
     /// 该类型放在独立模块里，日志与告警通过委托注入，因此可以脱离主界面测试。
     /// </summary>
@@ -14,6 +15,7 @@ namespace Frame_MetalRun
         public const int MaxAttempts = 3;
 
         private const int RetryIntervalMs = 300;
+        private const int StopJoinMs = 5000;
 
         private readonly PlcResultChannel[] _channels;
         private readonly Func<PlcResultChannel, PlcResultItem, bool> _write;
@@ -22,9 +24,12 @@ namespace Frame_MetalRun
         private readonly long[] _retryAfter;
         private readonly AutoResetEvent _wake = new AutoResetEvent(false);
         private readonly ManualResetEvent _exit = new ManualResetEvent(false);
+        private readonly object _startStopSync = new object();
 
         private Thread _thread;
         private int _cursor;
+        private volatile bool _drainMode;
+        private volatile bool _plcUnavailable;
 
         public PlcResultPublisher(
             PlcResultChannel[] channels,
@@ -42,29 +47,75 @@ namespace Frame_MetalRun
             _retryAfter = new long[_channels.Length];
         }
 
-        public void Start()
+        /// <summary>发布线程是否仍存活。停止超时后用于阻止下一次启动再开第二条线程。</summary>
+        public bool IsAlive
         {
-            if (_thread != null) return;
-            _exit.Reset();
-            _thread = new Thread(Loop) { IsBackground = true, Name = "五金PLC结果发布" };
-            _thread.Start();
+            get
+            {
+                lock (_startStopSync)
+                {
+                    return _thread != null && _thread.IsAlive;
+                }
+            }
         }
 
-        public void Stop()
+        public bool Start()
         {
-            _exit.Set();
-            _wake.Set();
-
-            Thread thread = _thread;
-            _thread = null;
-            if (thread != null && thread.IsAlive && !thread.Join(2000))
+            lock (_startStopSync)
             {
-                Log("[五金PLC发布] 线程 2s 内未退出，跳过句柄释放");
-                return;
+                if (_thread != null) return _thread.IsAlive;
+
+                _exit.Reset();
+                _thread = new Thread(Loop) { IsBackground = true, Name = "五金PLC结果发布" };
+                _thread.Start();
+                return true;
+            }
+        }
+
+        /// <summary>停止并等待线程退出。返回 false 表示线程仍在跑，调用方不能清场后继续使用 PLC。</summary>
+        public bool Stop()
+        {
+            Thread thread;
+            lock (_startStopSync)
+            {
+                thread = _thread;
+                if (thread == null) return true;
+
+                _exit.Set();
+                _wake.Set();
+            }
+
+            bool joined = thread.Join(StopJoinMs);
+            if (!joined)
+            {
+                Log("[五金PLC发布] 线程 " + StopJoinMs + "ms 内未退出，禁止重新启动发布器");
+                return false;
+            }
+
+            lock (_startStopSync)
+            {
+                if (ReferenceEquals(_thread, thread)) _thread = null;
             }
 
             try { _wake.Close(); } catch { }
             try { _exit.Close(); } catch { }
+            return true;
+        }
+
+        /// <summary>
+        /// 进入结束排空模式：先解除正常运行时留下的通道暂停，
+        /// 之后写失败不再保留队首/弹窗，直接丢弃并快速排空。
+        /// </summary>
+        public void EnterDrainMode()
+        {
+            _drainMode = true;
+            _plcUnavailable = false;
+
+            for (int i = 0; i < _channels.Length; i++)
+            {
+                _retryAfter[i] = 0;
+                _channels[i].Resume();
+            }
         }
 
         public void Notify()
@@ -92,16 +143,39 @@ namespace Frame_MetalRun
                 int index = (_cursor + i) % _channels.Length;
                 PlcResultChannel channel = _channels[index];
 
-                if (channel.IsPaused) continue;
+                if (channel.IsPaused)
+                {
+                    if (!_drainMode) continue;
+                    channel.Resume();
+                }
                 if (now < _retryAfter[index]) continue;
 
                 PlcResultItem item;
                 if (!channel.TryPeek(out item)) continue;
 
+                // PLC 已判定不可用：不再逐条等写超时，直接把队列丢掉，保证结束能收敛。
+                if (_drainMode && _plcUnavailable)
+                {
+                    channel.Complete(item);
+                    continue;
+                }
+
                 if (_write(channel, item))
                 {
-                    channel.Complete();
+                    channel.Complete(item);
                     _retryAfter[index] = 0;
+                    continue;
+                }
+
+                if (_drainMode)
+                {
+                    _plcUnavailable = true;
+                    _retryAfter[index] = 0;
+                    int remaining = channel.Count;
+                    channel.Complete(item);
+                    Log(string.Format(
+                        "[五金PLC发布] 结束排空中 {0} 写入失败，丢弃剩余 {1} 条结果（帧 {2}）",
+                        channel.Name, remaining, item.FrameId));
                     continue;
                 }
 

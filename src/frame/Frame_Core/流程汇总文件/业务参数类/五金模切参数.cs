@@ -86,6 +86,11 @@ namespace Frame_Core.业务参数类
                 ? 五金模切帧序号.FrameStation.上线扫
                 : 五金模切帧序号.FrameStation.下线扫);
 
+            if (_side == 线扫安装位.上线)
+            {
+                五金模切帧序号.ProductEnteredLineScan();
+            }
+
             // 恢复正常后自动撤销提示，避免操作员对着一条已经不复存在的故障排查
             if (_side == 线扫安装位.下线) 五金模切告警.Dismiss(五金模切告警.线扫帧号错位);
             return true;
@@ -107,6 +112,21 @@ namespace Frame_Core.业务参数类
                         strCamreaName, 五金模切帧门控.Limit));
             }
             return false;
+        }
+
+        protected override bool ShouldDiscardAllQueuedImages()
+        {
+            return !五金模切帧门控.Accepting;
+        }
+
+        protected override void OnFrameIntakeEnter()
+        {
+            五金模切帧门控.EnterCallback();
+        }
+
+        protected override void OnFrameIntakeExit()
+        {
+            五金模切帧门控.ExitCallback();
         }
 
         public override void Dispose()
@@ -155,6 +175,7 @@ namespace Frame_Core.业务参数类
 
             image.image_ID = frameId;
             五金模切帧序号.Register(frameId, 五金模切帧序号.FrameStation.尺寸);
+            五金模切帧序号.ProductReachedSize(frameId);
             return true;
         }
 
@@ -174,6 +195,21 @@ namespace Frame_Core.业务参数类
                         strCamreaName, 五金模切帧门控.Limit));
             }
             return false;
+        }
+
+        protected override bool ShouldDiscardAllQueuedImages()
+        {
+            return !五金模切帧门控.Accepting;
+        }
+
+        protected override void OnFrameIntakeEnter()
+        {
+            五金模切帧门控.EnterCallback();
+        }
+
+        protected override void OnFrameIntakeExit()
+        {
+            五金模切帧门控.ExitCallback();
         }
 
         public override void Dispose()

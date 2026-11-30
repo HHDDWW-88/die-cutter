@@ -4,11 +4,17 @@ namespace Frame_MetalRun
 {
     /// <summary>
     /// 结束膜卷前的未处理项快照。只统计会影响“这一片是否已被检”的数据；
-    /// CSV 保存/统计合片属于统计输出，不纳入这里（见设计文档）。
+    /// CSV 保存/统计合片属于统计输出，不纳入 PLC 未处理项（见设计文档）。
     /// </summary>
     public sealed class MetalRunPending
     {
-        /// <summary>帧队列总帧数（各相机 alreadyDeal + 相机队列）。</summary>
+        /// <summary>已验收帧数（各相机 alreadyDealGrabImage）。排空必须为 0。</summary>
+        public int AcceptedFrameCount { get; set; }
+
+        /// <summary>未验收原始帧数（各相机 QueueGrabImage）。只用于诊断与清理，不参与排空判定。</summary>
+        public int RawFrameCount { get; set; }
+
+        /// <summary>帧队列总帧数（原始 + 已验收），保留给换卷确认与诊断。</summary>
         public int FrameQueueCount { get; set; }
 
         /// <summary>按相机展开的帧队列明细，例如“上线扫 2 / 下线扫 1”。</summary>
@@ -23,8 +29,11 @@ namespace Frame_MetalRun
         /// <summary>三条 PLC 结果队列待发送条数（含待检）。</summary>
         public int PlcResultCount { get; set; }
 
-        /// <summary>仿真在途产品（含尚未送达的令牌）。</summary>
-        public int SimInFlightCount { get; set; }
+        /// <summary>
+        /// 在途产品：已过线扫、尚未产生尺寸帧的产品。
+        /// 仿真取产品令牌数；自动模式取上线取号减尺寸新帧号。只用于结束确认提示。
+        /// </summary>
+        public int InFlightProductCount { get; set; }
 
         /// <summary>A/B 合片在途片数（已判定、等待另一面配对）。</summary>
         public int MergeQueueCount { get; set; }
@@ -32,13 +41,31 @@ namespace Frame_MetalRun
         /// <summary>暂停期间因超过每相机上限被丢弃的帧数（诊断用）。</summary>
         public int DroppedFrameCount { get; set; }
 
-        /// <summary>全部未处理项总数（含暂停期间丢弃的帧）。</summary>
+        /// <summary>正在执行的相机取图回调数。排空静默判定必须为 0。</summary>
+        public int CallbackInFlight { get; set; }
+
+        /// <summary>排空必须归零的核心队列：已验收帧、EA、尺寸组、PLC 结果。</summary>
+        public int DrainCoreRemaining
+        {
+            get
+            {
+                return AcceptedFrameCount + EaQueueCount + SizeGroupCount + PlcResultCount;
+            }
+        }
+
+        /// <summary>排空需要等待归零的队列：核心队列 + 合片队列。</summary>
+        public int DrainRemaining
+        {
+            get { return DrainCoreRemaining + MergeQueueCount; }
+        }
+
+        /// <summary>全部未处理项总数（含原始队列、在途产品与暂停丢弃数）。</summary>
         public int Total
         {
             get
             {
                 return FrameQueueCount + EaQueueCount + SizeGroupCount + PlcResultCount +
-                       SimInFlightCount + MergeQueueCount + DroppedFrameCount;
+                       InFlightProductCount + MergeQueueCount + DroppedFrameCount;
             }
         }
 
@@ -54,7 +81,7 @@ namespace Frame_MetalRun
             if (EaQueueCount > 0) sb.AppendLine("· 极片 EA 待判定：" + EaQueueCount + " 张");
             if (SizeGroupCount > 0) sb.AppendLine("· 尺寸未凑齐组：" + SizeGroupCount + " 组");
             if (PlcResultCount > 0) sb.AppendLine("· PLC 待发送结果：" + PlcResultCount + " 条（含待检）");
-            if (SimInFlightCount > 0) sb.AppendLine("· 仿真在途产品：" + SimInFlightCount + " 片");
+            if (InFlightProductCount > 0) sb.AppendLine("· 在途产品：" + InFlightProductCount + " 片");
             if (MergeQueueCount > 0) sb.AppendLine("· 合片在途：" + MergeQueueCount + " 片");
             if (DroppedFrameCount > 0) sb.AppendLine("· 暂停期间已丢弃：" + DroppedFrameCount + " 帧");
 
