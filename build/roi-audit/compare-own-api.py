@@ -26,9 +26,16 @@ def is_viewroi(name):
 
 
 def is_compiler_generated(name):
-    # <PrivateImplementationDetails>、<>c__DisplayClass 等由编译器生成，不属于插件 API。
+    # 编译器/XAML 生成类型不属于插件 API。
     # ildasm 会给带尖括号的名字加单引号，比较前先去掉。
-    return name.strip("'\"").startswith('<')
+    name = name.strip("'\"")
+    return name.startswith('<') or name.startswith('XamlGeneratedNamespace.')
+
+
+def is_public_member(line):
+    # 只比公开/受保护成员；私有字段是内部实现，重构时允许变化。
+    parts = line.split()
+    return len(parts) >= 2 and parts[1] in ('public', 'family', 'famorassem')
 
 
 def assembly_refs(path):
@@ -61,7 +68,9 @@ def parse(path):
                 continue
             s = line.strip()
             if s.startswith('.field ') or s.startswith('.method '):
-                types[current].append(normalize_line(s))
+                normalized = normalize_line(s)
+                if is_public_member(normalized):
+                    types[current].append(normalized)
     return types
 
 
@@ -92,7 +101,7 @@ def main():
         print(f'[新增类型] {name}')
         problems += 1
     for name in sorted(set(before) & set(after)):
-        b, a = before[name], after[name]
+        b, a = set(before[name]), set(after[name])
         if b != a:
             print(f'[成员差异] {name}')
             for line in sorted(set(b) - set(a)):
