@@ -54,5 +54,14 @@ namespace Mef_VisionFrame
         {
 
         }
+
+        /// <summary>
+        /// 保存前校验：返回 false 时保存按钮中止。
+        /// 工艺窗体可在此检查配方冲突；默认通过。
+        /// </summary>
+        public virtual bool ValidateBeforeSave()
+        {
+            return true;
+        }
     }
 }

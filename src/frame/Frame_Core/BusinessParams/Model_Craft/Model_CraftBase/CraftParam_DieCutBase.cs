@@ -54,6 +54,32 @@ namespace Frame_Core
             get { return GetGlobalVariableValue("带AT").ToTryBool(false); }
         }
 
+        /// <summary>
+        /// 是否支持待检缺陷配置（工位1）。默认不支持，五金模切重写为 true。
+        /// 界面据此决定是否创建/显示“待检缺陷”页，运行期不依赖它。
+        /// </summary>
+        public virtual bool SupportsReviewCraft()
+        {
+            return false;
+        }
+
+        /// <summary>
+        /// 工位1待检缺陷规则；默认 null，五金重写返回实际列表。
+        /// 只用于配方界面，运行期由机型自己的查询方法取。
+        /// </summary>
+        public virtual List<DefectCraft_DieCuttingCut> GetReviewDefectCrafts()
+        {
+            return null;
+        }
+
+        /// <summary>
+        /// 待检缺陷行集跟随“缺陷检测”同步；不支持待检的机型空实现。
+        /// 界面在缺陷项增删/排序后调用，加载时由机型自己的 Init 调用。
+        /// </summary>
+        public virtual void SyncStation1ReviewDefects()
+        {
+        }
+
         /// <summary>流程中属于 AT 功能的模块名（五金/裁片/激光共用）。新增 AT 模块必须同步加到这里。</summary>
         public static readonly string[] AT模块名 =
         {

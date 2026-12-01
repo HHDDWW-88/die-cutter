@@ -20,11 +20,17 @@ namespace Mef_VisionFrame
         ModelEnum currentModel = ModelEnum.编辑;
         List<DefectCraft_DieCuttingCut> defectCrafts = null;
         DefectCraft_DieCuttingCut currentDefectCraft = null;
-        public Form_DefectRules(List<DefectCraft_DieCuttingCut> _defectCrafts, int index)
+
+        /// <summary>待检模式：隐藏条件1，只编辑有无检测与条件2~4。</summary>
+        private readonly bool reviewMode;
+
+        public Form_DefectRules(List<DefectCraft_DieCuttingCut> _defectCrafts, int index, bool reviewMode = false)
         {
             InitializeComponent();
+            this.reviewMode = reviewMode;
             Frame_Core.FormStylingHook.Style(this);
             Init();
+            ApplyReviewMode();
             defectCrafts = _defectCrafts;
             currentModel = ModelEnum.编辑;
             input_detectionItem.Enabled = false;
@@ -40,11 +46,13 @@ namespace Mef_VisionFrame
         }
 
 
-        public Form_DefectRules(DefectCraft_DieCuttingCut _currentDefectCraft)
+        public Form_DefectRules(DefectCraft_DieCuttingCut _currentDefectCraft, bool reviewMode = false)
         {
             InitializeComponent();
+            this.reviewMode = reviewMode;
             Frame_Core.FormStylingHook.Style(this);
             Init();
+            ApplyReviewMode();
             currentDefectCraft = _currentDefectCraft;
             currentModel = ModelEnum.添加;
             select_detectionItem.Enabled = false;
@@ -83,6 +91,19 @@ namespace Mef_VisionFrame
                 }
             }
         }
+        /// <summary>待检模式：待检判定不使用条件1（膜区数量），隐藏并清零。</summary>
+        private void ApplyReviewMode()
+        {
+            if (!reviewMode) return;
+
+            label3.Visible = false;
+            label4.Visible = false;
+            Condition1_En.Visible = false;
+            Condition1_MembraneNum.Visible = false;
+            Condition1AndCondition2_Logic.Visible = false;
+            Condition1_En.Checked = false;
+        }
+
         private void Init()
         {
             Condition1AndCondition2_Logic.Items.Clear();
@@ -110,8 +131,8 @@ namespace Mef_VisionFrame
         {
             if (defectCraft == null) return;
             input_detectionItem.Text = defectCraft.Name;
-            Condition1_En.Checked = defectCraft.Condition1_En;
-            Condition1_MembraneNum.Value = defectCraft.Condition1_MembraneNum;
+            Condition1_En.Checked = reviewMode ? false : defectCraft.Condition1_En;
+            Condition1_MembraneNum.Value = reviewMode ? 0 : defectCraft.Condition1_MembraneNum;
 
             Condition1AndCondition2_Logic.SelectedIndex = (int)defectCraft.Condition1AndCondition2_Logic;
             Condition2_En.Checked = defectCraft.Condition2_En;
@@ -200,7 +221,9 @@ namespace Mef_VisionFrame
             {
                 if (currentDefectCraft != null)
                 {
-                    input_ConditionalFormat.Text = currentDefectCraft.GetConditionalFormat();
+                    input_ConditionalFormat.Text = reviewMode
+                        ? currentDefectCraft.GetReviewConditionalFormat()
+                        : currentDefectCraft.GetConditionalFormat();
                 }
             }
             catch (Exception ex)

@@ -21,7 +21,7 @@ namespace Frame_Core
         public long m_nImageFrameID = 0;
         public bool bIs3D = false;
         public bool m_bIsNG = false;//NG为true
-        /// <summary>待检标志：亮缺陷/暗缺陷兜底类，需要人工复检。与 m_bIsNG 互斥，NG 优先。</summary>
+        /// <summary>待检标志：命中待检公式/区间，需要人工复检。与 m_bIsNG 互斥，NG 优先。</summary>
         public bool m_bIsReview = false;
         public bool m_bIsDispose = false;
 

@@ -139,6 +139,13 @@ namespace Mef_VisionFrame
                 return false;
             }
 
+            // 尺寸工位是最后一道、产品必经：每片结论都在这里结算一次，
+            // 生产总片数 = OK + NG + 待检，补 NG 的异常/超时/清扫/排空路径也自动计入。
+            if (station == Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸)
+            {
+                DieCutJudge.DataStatisticalCount(Data.Station3_StatisticalData, verdict);
+            }
+
             return true;
         }
 

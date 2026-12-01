@@ -703,6 +703,12 @@ namespace MetalRunHarness
                 Check(SettleForTest(channel, 3, LineScan, FrameSettlementState.Review), "场景F 待检认领成功");
                 Check(Sequence(channel).SequenceEqual(new[] { 3 }), "场景F 待检写入 3，且只写一次");
 
+                // 场景 G：尺寸通道同样支持待检 3（接口表 Size 点位定义）
+                channel.Clear();
+                五金模切帧序号.Register(11, Size);
+                Check(SettleForTest(channel, 11, Size, FrameSettlementState.Review), "场景G 尺寸待检认领成功");
+                Check(Sequence(channel).SequenceEqual(new[] { 3 }), "场景G 尺寸通道写入 3");
+
                 // 场景 E：队列满时回滚认领，排空后可以重新结算
                 PlcResultChannel small = new PlcResultChannel("small", 1);
                 FrameSettlement.NewGeneration();

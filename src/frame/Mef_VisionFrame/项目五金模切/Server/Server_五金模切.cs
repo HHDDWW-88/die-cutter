@@ -312,6 +312,8 @@ namespace Mef_VisionFrame
                         Frame_Core.业务参数类.SettlementSource.ServerJudge,
                         "EA 判定异常：" + ex.Message))
                 {
+                    // 异常帧按 NG 结算成功：重置该线连续待检，避免恢复后接上故障前的计数
+                    ClearDefectReviewFrameCountsOnNg(ResolveCamIndex(role, occurrence));
                     Frame_Core.业务类.五金模切告警.Raise(
                         Frame_Core.业务类.五金模切告警.帧结算异常,
                         "帧结算异常",
@@ -375,23 +377,30 @@ namespace Mef_VisionFrame
 
             bool isUp = role == CamRole.模切主相机;
             int frameId = ResolveEaFrameId(product);
+            int camIndex = ResolveCamIndex(role, occurrence);
 
             ShowHalconWindow window = product?.showHalconGroup?.FirstOrDefault();
             if (window == null)
             {
-                // 没有可判定产物也要给结论：少一条结论等于 PLC 少一拍，机构会停在等结果
-                SettleAndEnqueue(frameId, StationOf(isUp), true,
-                    Frame_Core.业务参数类.SettlementSource.ServerJudge,
-                    "EA 产品缺少显示窗口");
+                // 没有可判定产物也要给结论：少一条结论等于 PLC 少一拍，机构会停在等结果。
+                // 本路径把这一帧结成了 NG，按决策还要重置该线连续待检。
+                if (SettleAndEnqueue(frameId, StationOf(isUp), true,
+                        Frame_Core.业务参数类.SettlementSource.ServerJudge,
+                        "EA 产品缺少显示窗口"))
+                {
+                    ClearDefectReviewFrameCountsOnNg(camIndex);
+                }
                 return;
             }
 
-            int camIndex = ResolveCamIndex(role, occurrence);
             if (camIndex < 0)
             {
-                SettleAndEnqueue(frameId, StationOf(isUp), true,
-                    Frame_Core.业务参数类.SettlementSource.ServerJudge,
-                    "EA 相机下标解析失败");
+                if (SettleAndEnqueue(frameId, StationOf(isUp), true,
+                        Frame_Core.业务参数类.SettlementSource.ServerJudge,
+                        "EA 相机下标解析失败"))
+                {
+                    ClearDefectReviewFrameCountsOnNg(camIndex);
+                }
                 return;
             }
 
@@ -418,6 +427,25 @@ namespace Mef_VisionFrame
                 if (EnqueueAppearanceResult(isUp, frameId, verdict))
                 {
                     WriteAppearanceSendLog(isUp, verdict, frameId);
+
+                    // 待检计数只在整片待检且认领成功后执行：NG 片不计数，避免虚增脉冲。
+                    // 计数/报警失败不能影响已入队的本片结论，孤立在 try 里。
+                    if (isReview)
+                    {
+                        try
+                        {
+                            ApplyDefectReviewFrame(camIndex, result.ReviewHits);
+                            product.productDataResult.reviewDefectNames = DistinctReviewNames(result.ReviewHits);
+                        }
+                        catch (Exception reviewEx)
+                        {
+                            AppLog.Error($"五金模切外观待检计数异常，相机：{Service_Camera.GetCam_Name(camIndex)}\r\n{reviewEx}");
+                        }
+                    }
+                    else
+                    {
+                        ClearDefectReviewFrameCounts(camIndex);
+                    }
                 }
 
                 // 明细落盘：这一帧检出的每个缺陷一行（没有缺陷时为空表，与激光一致）
@@ -698,12 +726,21 @@ namespace Mef_VisionFrame
             MessageNotify.AddCommLog(
                 $"缺陷工位——合片完成，上线帧号{frameId}，下线帧号{bLine.m_nImageFrameID}");
 
-            // 统计按“一片”计：总数含待检，良率分母排除待检
+            // 统计按“一片”计：总数是总片数，OK 排除待检，良率分母排除待检
             DieCutJudge.DataStatistical(Data.Station1_StatisticalData, frameId, verdict);
 
             // 分布同样按“一片”计：取 A/B 两面中优先级最高的那一个 NG 项，
             // 不逐缺陷累加——否则一片上有 3 个缺陷就记 3 次，占比会超过 100%。
             CountDefectDistribution(aLine, bLine);
+
+            // 累计待检只在合片结论为待检（A/B 都无 NG）时累计；同名在两面只算一次。
+            if (verdict == Frame_Core.业务参数类.FrameSettlementState.Review)
+            {
+                List<string> reviewNames = new List<string>();
+                if (aLine?.reviewDefectNames != null) reviewNames.AddRange(aLine.reviewDefectNames);
+                if (bLine?.reviewDefectNames != null) reviewNames.AddRange(bLine.reviewDefectNames);
+                CountCumulativeReviewForDefect(reviewNames, "外观工位");
+            }
 
             // 累计 NG 按"片"计：A/B 两面同一类缺陷只算一次
             List<string> ngDefectNames = new List<string>();
@@ -712,7 +749,7 @@ namespace Mef_VisionFrame
             CountCumulativeNgForDefect(_station1DefectCumulativeNgCounts, ngDefectNames, true, "外观工位");
 
             Data.DefectStation_BindingDatasSave.Enqueue(
-                Model_五金模切.Snapshot(Data.DefectCounts, Data.Station1_StatisticalData), 1);
+                Data.Snapshot(Data.DefectCounts, Data.Station1_StatisticalData, false), 1);
 
             return true;
         }

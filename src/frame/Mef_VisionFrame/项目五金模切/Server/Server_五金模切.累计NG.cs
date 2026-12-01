@@ -32,6 +32,14 @@ namespace Mef_VisionFrame
         private readonly Dictionary<string, int> _station3SizeCumulativeNgCounts =
             new Dictionary<string, int>();
 
+        /// <summary>外观待检累计计数：键 = 类名。按合片后的一片去重累计。</summary>
+        private readonly Dictionary<string, int> _station1DefectReviewCumulativeCounts =
+            new Dictionary<string, int>();
+
+        /// <summary>尺寸待检累计计数：键 = 尺寸项名。按片每项 +1。</summary>
+        private readonly Dictionary<string, int> _station3SizeReviewCumulativeCounts =
+            new Dictionary<string, int>();
+
         private readonly object _cumulativeNgLock = new object();
 
         /// <summary>
@@ -133,6 +141,79 @@ namespace Mef_VisionFrame
             }
         }
 
+        /// <summary>
+        /// 外观按片累计待检：只在合片结论为待检（A/B 都无 NG）时调用，
+        /// 传入 A/B 两面去重后的待检类名；每片每类最多 +1。
+        /// </summary>
+        private void CountCumulativeReviewForDefect(List<string> reviewNames, string source)
+        {
+            CraftParam_五金模切 craft = Data.Craft;
+            if (craft == null || reviewNames == null) return;
+
+            lock (_cumulativeNgLock)
+            {
+                foreach (string name in DistinctNgNames(reviewNames))
+                {
+                    DefectCraft_DieCuttingCut item = craft.GetReviewDefectCraft(name);
+                    if (item == null) continue;
+
+                    CountOneCumulativeReview(_station1DefectReviewCumulativeCounts, name,
+                        item.AccumulateCount, item.BJ_Accumulate, item.TJ_Accumulate, source,
+                        Data.DefectReviewCounters);
+                }
+            }
+        }
+
+        /// <summary>尺寸按片累计待检：每片每项最多 +1。</summary>
+        private void CountCumulativeReviewForSize(List<SizeCraftStation_DieCuttingCut> reviewItems, string source)
+        {
+            if (reviewItems == null || reviewItems.Count == 0) return;
+
+            lock (_cumulativeNgLock)
+            {
+                HashSet<string> seen = new HashSet<string>();
+                foreach (SizeCraftStation_DieCuttingCut item in reviewItems)
+                {
+                    if (item == null || string.IsNullOrEmpty(item.Name) || !seen.Add(item.Name)) continue;
+
+                    CountOneCumulativeReview(_station3SizeReviewCumulativeCounts, item.Name,
+                        item.ReviewAccumulateCount, item.ReviewBJ_Accumulate, item.ReviewTJ_Accumulate,
+                        source, Data.SizeReviewCounters);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 计一次累计待检。阈值 ≤ 0 或报警/停机都没勾选时，该项不监视（与累计NG一致）；
+        /// 触发后计数归零，重新累计。
+        /// </summary>
+        private void CountOneCumulativeReview(Dictionary<string, int> counts, string name,
+            int threshold, bool alarmEnabled, bool stopEnabled, string source,
+            ReviewStatCounters statCounters)
+        {
+            if (threshold <= 0 || (!alarmEnabled && !stopEnabled)) return;
+
+            int count;
+            counts.TryGetValue(name, out count);
+            count++;
+            if (count < threshold)
+            {
+                counts[name] = count;
+                return;
+            }
+
+            counts[name] = 0;
+            statCounters?.AddAccumulateTrigger();
+
+            string detail = $"{source}-{name}_累计待检：当前个数{count} > 设定个数{threshold}";
+            if (stopEnabled)
+                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, detail);
+            else if (alarmEnabled)
+                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.报警, detail);
+
+            AppLog.Warn($"五金模切累计待检触发：{detail}");
+        }
+
         /// <summary>换卷 / 复位 / 清数据：累计计数跨卷没有意义。</summary>
         private void ClearCumulativeNgCounts()
         {
@@ -141,6 +222,8 @@ namespace Mef_VisionFrame
                 _station1DefectCumulativeNgCounts.Clear();
                 _station3DefectCumulativeNgCounts.Clear();
                 _station3SizeCumulativeNgCounts.Clear();
+                _station1DefectReviewCumulativeCounts.Clear();
+                _station3SizeReviewCumulativeCounts.Clear();
             }
         }
     }

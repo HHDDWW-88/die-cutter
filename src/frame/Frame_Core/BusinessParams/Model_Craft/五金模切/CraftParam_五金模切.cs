@@ -16,6 +16,36 @@ namespace Frame_Core
     [Serializable]
     public class CraftParam_五金模切 : CraftParam_DieCutBase
     {
+        /// <summary>
+        /// 工位1待检缺陷规则。复用 DefectCraft_DieCuttingCut：
+        /// 只使用 Name/Describe/有无检测/条件2~4 与连续、累计阈值；
+        /// DB/IsSevere/条件1（膜区数量）不参与待检判定。
+        /// shortcut: 待检规则若继续扩展独立字段，再抽取 DefectConditionBase。
+        /// </summary>
+        private List<DefectCraft_DieCuttingCut> _l_ReviewDefectCraftStation_1 = new List<DefectCraft_DieCuttingCut>();
+        public List<DefectCraft_DieCuttingCut> l_ReviewDefectCraftStation_1
+        {
+            get { return _l_ReviewDefectCraftStation_1; }
+            set { _l_ReviewDefectCraftStation_1 = value ?? new List<DefectCraft_DieCuttingCut>(); }
+        }
+
+        public override bool SupportsReviewCraft()
+        {
+            return true;
+        }
+
+        public override List<DefectCraft_DieCuttingCut> GetReviewDefectCrafts()
+        {
+            return _l_ReviewDefectCraftStation_1;
+        }
+
+        /// <summary>按类名取待检规则；未配置返回 null。</summary>
+        public DefectCraft_DieCuttingCut GetReviewDefectCraft(string name)
+        {
+            if (string.IsNullOrEmpty(name) || _l_ReviewDefectCraftStation_1 == null) return null;
+            return _l_ReviewDefectCraftStation_1.Find(p => p != null && p.Name == name);
+        }
+
         public override void Init(int length)
         {
             IDeviceProfile profile = DeviceProfileRegistry.Resolve(CraftType);
@@ -28,6 +58,7 @@ namespace Frame_Core
             if (Crafts.Count > slots.Count) Crafts.RemoveRange(slots.Count, Crafts.Count - slots.Count);
             InitCameraCrafts(slots);
             InitStation1Defects();
+            SyncStation1ReviewDefects();
 
             // 尺寸项按"角色"装，不按第几路：带极耳那一路可能是中间也可是最后一路，
             // 按位置装会把极耳类项指到只建了 V角凸点 的那一路上（恒 -999，不报错）。
@@ -132,6 +163,65 @@ namespace Frame_Core
         #endregion
 
         #region 工位
+
+        /// <summary>
+        /// 待检缺陷行集始终跟随“缺陷检测”：加载时按缺陷列表补齐缺失行、删除多余行并按缺陷顺序重排。
+        /// 行内数值只在补行时从缺陷项复制一份，之后两边各自编辑、互不同步。
+        /// 待检判定不使用条件1（膜区数量），复制时强制关闭。
+        /// </summary>
+        public override void SyncStation1ReviewDefects()
+        {
+            if (l_DefectCraftStation_1 == null) return;
+            if (l_ReviewDefectCraftStation_1 == null)
+                l_ReviewDefectCraftStation_1 = new List<DefectCraft_DieCuttingCut>();
+
+            List<DefectCraft_DieCuttingCut> review = l_ReviewDefectCraftStation_1;
+            List<DefectCraft_DieCuttingCut> defects = l_DefectCraftStation_1;
+
+            HashSet<string> defectNames = new HashSet<string>();
+            foreach (DefectCraft_DieCuttingCut defect in defects)
+            {
+                if (defect != null && !string.IsNullOrEmpty(defect.Name)) defectNames.Add(defect.Name);
+            }
+
+            // 缺陷检测里删掉的类型，待检页同步删掉
+            review.RemoveAll(p => p == null || !defectNames.Contains(p.Name));
+
+            // 按缺陷顺序重排；缺陷检测新增的类型补一份副本，之后数值独立
+            List<DefectCraft_DieCuttingCut> ordered = new List<DefectCraft_DieCuttingCut>(defects.Count);
+            HashSet<string> added = new HashSet<string>();
+            foreach (DefectCraft_DieCuttingCut defect in defects)
+            {
+                if (defect == null || string.IsNullOrEmpty(defect.Name)) continue;
+                if (!added.Add(defect.Name)) continue;
+
+                DefectCraft_DieCuttingCut exist = review.Find(p => p != null && p.Name == defect.Name);
+                ordered.Add(exist ?? CloneReviewDefect(defect));
+            }
+
+            review.Clear();
+            review.AddRange(ordered);
+            Reindex(review);
+        }
+
+        /// <summary>
+        /// 补行时只复制名称/描述：待检公式留空、默认不启用，
+        /// 由工艺人员按“与缺陷检测公式互补”的规则配置待检区间。
+        /// </summary>
+        private static DefectCraft_DieCuttingCut CloneReviewDefect(DefectCraft_DieCuttingCut defect)
+        {
+            return new DefectCraft_DieCuttingCut
+            {
+                Name = defect.Name,
+                Describe = defect.Describe,
+                // 新对象默认“条件1/条件2使能”，必须显式关掉，否则会带出一个默认公式
+                Condition1_En = false,
+                Condition2_En = false,
+                Condition3_En = false,
+                Condition4_En = false,
+                ReviewEnabled = false,
+            };
+        }
 
         /// <summary>TODO：默认缺陷项沿用激光模切，五金件的实际缺陷类型待工艺确认后替换。</summary>
         private void InitStation1Defects()

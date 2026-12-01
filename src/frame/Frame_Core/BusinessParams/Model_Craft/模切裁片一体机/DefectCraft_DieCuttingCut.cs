@@ -271,6 +271,16 @@ namespace Frame_Core
             set { _HaveOrNot = value; }
         }
         #endregion
+
+        #region 待检启用
+        private bool _reviewEnabled = false;
+        /// <summary>启用待检规则；仅“待检缺陷”页使用，缺陷检测忽略本字段。</summary>
+        public bool ReviewEnabled
+        {
+            get => _reviewEnabled;
+            set { _reviewEnabled = value; }
+        }
+        #endregion
         #endregion
 
         #region DB 打标配置
@@ -386,6 +396,40 @@ namespace Frame_Core
                 conditionalFormat += $" {defectCraft.Condition4_Logic1} ";
                 conditionalFormat += $"{defectCraft.Condition4_DataSource2}>{defectCraft.Condition4_Data2}";
                 conditionalFormat += $")";
+            }
+            return conditionalFormat;
+        }
+
+        /// <summary>
+        /// 待检缺陷的公式显示：待检判定不使用条件1（膜区数量），因此不显示它。
+        /// 有无检测优先，“存在即待检”。
+        /// </summary>
+        public static string GetReviewConditionalFormat(this DefectCraft_DieCuttingCut defectCraft)
+        {
+            if (defectCraft.HaveOrNot) return "有无检测";
+
+            string conditionalFormat = "";
+            if (defectCraft.Condition2_En)
+            {
+                conditionalFormat = $"({defectCraft.Condition2_DataSource1}>{defectCraft.Condition2_Data1}"
+                    + $" {defectCraft.Condition2_Logic1} {defectCraft.Condition2_DataSource2}>{defectCraft.Condition2_Data2}"
+                    + $" {defectCraft.Condition2_Logic2} {defectCraft.Condition2_DataSource3}>{defectCraft.Condition2_Data3})";
+            }
+            if (defectCraft.Condition3_En)
+            {
+                string group = $"({defectCraft.Condition3_DataSource1}>{defectCraft.Condition3_Data1}"
+                    + $" {defectCraft.Condition3_Logic1} {defectCraft.Condition3_DataSource2}>{defectCraft.Condition3_Data2})";
+                conditionalFormat = conditionalFormat.Length == 0
+                    ? group
+                    : $"{conditionalFormat} {defectCraft.Condition2AndCondition3_Logic} {group}";
+            }
+            if (defectCraft.Condition4_En)
+            {
+                string group = $"({defectCraft.Condition4_DataSource1}>{defectCraft.Condition4_Data1}"
+                    + $" {defectCraft.Condition4_Logic1} {defectCraft.Condition4_DataSource2}>{defectCraft.Condition4_Data2})";
+                conditionalFormat = conditionalFormat.Length == 0
+                    ? group
+                    : $"{conditionalFormat} {defectCraft.Condition3AndCondition4_Logic} {group}";
             }
             return conditionalFormat;
         }

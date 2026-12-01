@@ -315,6 +315,32 @@ namespace Mef_VisionFrame
                 : 0;
         }
 
+        /// <summary>
+        /// 尺寸工位按生产片数显式累计：每片只记一次，总数 = OK + NG + 待检。
+        /// 尺寸工位是最后一道、产品必经，总数即本次运行的生产总片数。
+        /// </summary>
+        public static void DataStatisticalCount(StatisticalData statisticalData,
+            Frame_Core.业务参数类.FrameSettlementState verdict)
+        {
+            if (statisticalData == null) return;
+
+            if (verdict == Frame_Core.业务参数类.FrameSettlementState.Ng)
+                statisticalData.NGCount++;
+            else if (verdict == Frame_Core.业务参数类.FrameSettlementState.Review)
+                statisticalData.ReviewCount++;
+            else if (verdict == Frame_Core.业务参数类.FrameSettlementState.Ok)
+                statisticalData.OKCount++;
+            else
+                return; // Open 不是结论，不记
+
+            statisticalData.SumupCount = statisticalData.OKCount + statisticalData.NGCount + statisticalData.ReviewCount;
+
+            double judged = statisticalData.OKCount + statisticalData.NGCount;
+            statisticalData.Yield = judged > 0
+                ? Math.Round(statisticalData.OKCount / judged * 100, 2)
+                : 0;
+        }
+
         public static PointInfo GetPointInfo(List<PointInfo> pointInfos, string modelName)
         {
             if (pointInfos == null || pointInfos.Count == 0 || string.IsNullOrEmpty(modelName))

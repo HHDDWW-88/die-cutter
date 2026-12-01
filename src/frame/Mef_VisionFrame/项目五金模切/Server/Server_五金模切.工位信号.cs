@@ -12,7 +12,7 @@ namespace Mef_VisionFrame
     /// 结果一片一写、不需要请求。两边的点位表、日志、状态机都不共用。
     ///
     /// 三条独立的时间线：
-    ///   结果（0/1/2/3）  ：帧开始写 3，判定完写 1 或 2，停机/复位/换卷写 0；
+    ///   结果（0/1/2/3）  ：判定完写 1/2/3，停机/复位/换卷写 0；帧号分配阶段不写结果；
     ///   多次NG（0/1）    ：满阈值写 1，2 秒后写 0，三路各自独立；
     ///   心跳（0/1）      ：通讯连上就每 1 秒翻转，与运行/停机无关。
     /// </summary>
@@ -74,7 +74,7 @@ namespace Mef_VisionFrame
             }
         }
 
-        #region 结果：帧开始写待检，判定完写 OK/NG
+        #region 结果：判定完入队 OK/NG/待检
 
         #region 结果：入队，不直写
 
@@ -85,8 +85,7 @@ namespace Mef_VisionFrame
         /// 1. 停机后不再入队——停机已把点位写回 0，再发一条会把 0 覆盖成 OK/NG；
         /// 2. 代际校验——停机/换卷瞬间已出队、随后才判完的帧属于旧代际，必须丢弃。
         ///
-        /// 待检（Pending）不在这里投递：它在帧号分配时随 FrameAssigned 事件入队，
-        /// 这样被去抖或帧号校验丢弃的帧不会留下多余的 Pending。
+        /// 待检也在判定完成后随结算入队；帧号分配阶段不投递任何结果。
         /// </summary>
         public bool EnqueueAppearanceResult(bool isUp, int frameId,
             Frame_Core.业务参数类.FrameSettlementState verdict)
@@ -105,15 +104,19 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>三路尺寸合成后的本片结论入队。与外观同理，只允许第一路（顺序结算线程）调用。</summary>
-        public bool EnqueueSizeResult(int frameId, bool isNG)
+        public bool EnqueueSizeResult(int frameId, Frame_Core.业务参数类.FrameSettlementState verdict)
         {
-            // 尺寸工位只出 OK/NG，不允许待检：光源与阈值稳定，不需要人工复检分流。
+            // 三态与外观同构：接口表 Size 点位支持 3=待检，不能在这里收窄成两态。
+            string reason =
+                verdict == Frame_Core.业务参数类.FrameSettlementState.Ng ? "尺寸工位 NG" :
+                verdict == Frame_Core.业务参数类.FrameSettlementState.Review ? "尺寸工位 待检" :
+                "尺寸工位 OK";
+
             return SettleAndEnqueue(frameId,
                 Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸,
-                isNG ? Frame_Core.业务参数类.FrameSettlementState.Ng
-                     : Frame_Core.业务参数类.FrameSettlementState.Ok,
+                verdict,
                 Frame_Core.业务参数类.SettlementSource.Group,
-                isNG ? "尺寸工位 NG" : "尺寸工位 OK");
+                reason);
         }
 
         #endregion

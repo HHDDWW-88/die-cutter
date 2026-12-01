@@ -417,6 +417,7 @@ namespace Mef_VisionFrame
                     CaptureRestartRequiredValues(CurrentCraftBase);
 
                 M_FormCraftBase.ViewToParam();
+                if (!M_FormCraftBase.ValidateBeforeSave()) return;
                 List<string> changed = DiffRestartRequiredValues(restartValues, CurrentCraftBase);
 
                 CurrentCraftBase.SaveCraft(VM.CraftBasePath, CurrentCraftBase.CraftType, CurrentCraftBase.RecipeName);

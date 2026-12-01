@@ -121,21 +121,28 @@ namespace Mef_VisionFrame
 
             if (product.showHalconGroup == null || product.showHalconGroup.Count == 0)
             {
-                SettleAndEnqueue(frameId, Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸, true,
-                    Frame_Core.业务参数类.SettlementSource.ServerJudge, "尺寸产品缺少显示窗口");
+                // 本路径补的 NG 也要重置连续待检，避免恢复后接上故障前的计数
+                if (SettleAndEnqueue(frameId, Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸, true,
+                    Frame_Core.业务参数类.SettlementSource.ServerJudge, "尺寸产品缺少显示窗口"))
+                {
+                    ClearSizeReviewFrameCounts();
+                }
                 return;
             }
 
             int camIndex = ResolveCamIndex(role, occurrence);
             if (camIndex < 0)
             {
-                SettleAndEnqueue(frameId, Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸, true,
-                    Frame_Core.业务参数类.SettlementSource.ServerJudge, "尺寸相机下标解析失败");
+                if (SettleAndEnqueue(frameId, Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸, true,
+                    Frame_Core.业务参数类.SettlementSource.ServerJudge, "尺寸相机下标解析失败"))
+                {
+                    ClearSizeReviewFrameCounts();
+                }
                 return;
             }
 
             // 第一路是尺寸工位的顺序结算线程：顺手清掉第一路从未到齐的残留组，
-            // 否则那些帧的待检永远不会再变成 1/2。巡检失败不能影响本帧判定
+            // 否则那些帧的结论永远不会再变成 1/2。巡检失败不能影响本帧判定
             if (occurrence == 0)
             {
                 try { SweepStaleSizes(); }
@@ -187,20 +194,46 @@ namespace Mef_VisionFrame
                 if (result == ProcessExecutionResult.Success)
                 {
                     List<string> ngSizeNames = new List<string>();
-                    bool sizeOk = JudgeStationSize(group, window, ngSizeNames);
+                    List<SizeCraftStation_DieCuttingCut> reviewItems;
+                    bool sizeOk = JudgeStationSize(group, window, ngSizeNames, out reviewItems);
                     // 三路里任何一路在流程层失败都会置 ForceNg：数据不完整不能算合格
-                    bool ok = sizeOk && !group.IsDefectNG && !GroupForceNg(group);
+                    bool forceNg = GroupForceNg(group);
+                    bool ok = sizeOk && !group.IsDefectNG && !forceNg;
+                    bool isReview = ok && reviewItems.Count > 0;
+                    Frame_Core.业务参数类.FrameSettlementState verdict =
+                        Frame_Core.业务参数类.FrameSettlementRules.FromFlags(!ok, isReview);
                     window.m_bIsNG = !ok;
+                    window.m_bIsReview = isReview;
 
                     // 三路到齐即本片成立：结论入队，一个 SN 只入一次。
                     // 与外观不同，尺寸三路共用 Size 一个点位，所以必须等到齐才入队。
                     // 结算被拒说明这一帧已由别的路径结案，统计与日志也不能再记一次
-                    if (EnqueueSizeResult(frameId, !ok))
+                    if (EnqueueSizeResult(frameId, verdict))
                     {
-                        WriteSizeSendLog(frameId, !ok);
+                        WriteSizeSendLog(frameId, verdict);
 
-                        DieCutJudge.DataStatistical(Data.Station3_StatisticalData, (long)window.m_nProductID, !ok);
+                        // 生产总片数在 SettleAndEnqueue 的尺寸出口统一累计，这里只记片分布
                         CountSizeDistribution(group);
+
+                        // 待检计数只在整片待检且认领成功后执行；NG/OK 清连续待检。
+                        // 计数/报警失败不能影响已入队的本片结论，孤立在 try 里。
+                        if (isReview)
+                        {
+                            try
+                            {
+                                Data.SizeReviewCounters.AddHit(reviewItems.Count);
+                                RecordSizeReviewFrame(Data.Craft == null ? null : Data.Craft.Get_Station3_SizeCrafts_Runtime(), reviewItems);
+                                CountCumulativeReviewForSize(reviewItems, "尺寸工位");
+                            }
+                            catch (Exception reviewEx)
+                            {
+                                AppLog.Error($"五金模切尺寸待检计数异常，相机：{product.CamName}\r\n{reviewEx}");
+                            }
+                        }
+                        else
+                        {
+                            ClearSizeReviewFrameCounts();
+                        }
 
                         // 累计 NG 按"片"计：三路里同一检测项只算一次
                         List<string> ngDefectNames = new List<string>();
@@ -213,7 +246,7 @@ namespace Mef_VisionFrame
                         CountCumulativeNgForDefect(_station3DefectCumulativeNgCounts, ngDefectNames, false, "尺寸工位");
 
                         Data.SizeStation_BindingDatasSave.Enqueue(
-                            Model_五金模切.Snapshot(Data.SizeDefectCounts, Data.Station3_StatisticalData), 1);
+                            Data.Snapshot(Data.SizeDefectCounts, Data.Station3_StatisticalData, true), 1);
                     }
                 }
                 else
@@ -232,20 +265,16 @@ namespace Mef_VisionFrame
 
                     // 等不齐也算一片 NG，立即入队，机构不会一直等。
                     // 已经由别的路径结案时不再重复记账
-                    if (EnqueueSizeResult(frameId, true))
+                    if (EnqueueSizeResult(frameId, Frame_Core.业务参数类.FrameSettlementState.Ng))
                     {
-                        WriteSizeSendLog(frameId, true);
+                        WriteSizeSendLog(frameId, Frame_Core.业务参数类.FrameSettlementState.Ng);
+                        ClearSizeReviewFrameCounts();
 
-                        // 界面这一片不能丢：良率、分布、过程数据三处都要留痕，
-                        // 否则 PLC 已经判了这一片 NG，界面良率却比实际高。
-                        // SumupCount 的口径是 productID，超时那路的 ID 可能比已记账的小，
-                        // 直接写会让总数回退，所以取一次单调递增值。
-                        long timeoutProductId = Math.Max((long)window.m_nProductID,
-                            (long)Data.Station3_StatisticalData.SumupCount + 1);
-                        DieCutJudge.DataStatistical(Data.Station3_StatisticalData, timeoutProductId, true);
+                        // 界面这一片不能丢：良率、分布、过程数据三处都要留痕。
+                        // 生产总片数与 NG 数由尺寸结算出口统一累计，这里只补分布与面板行。
                         Data.SizeDefectCounts.AddOrUpdate(SizeAbnormalName, 1, (k, v) => v + 1);
                         Data.SizeStation_BindingDatasSave.Enqueue(
-                            Model_五金模切.Snapshot(Data.SizeDefectCounts, Data.Station3_StatisticalData), 1);
+                            Data.Snapshot(Data.SizeDefectCounts, Data.Station3_StatisticalData, true), 1);
                         EnqueueInvalidSizeRow(window);
                     }
                 }
@@ -260,9 +289,11 @@ namespace Mef_VisionFrame
                 // 由它写保证同一帧只有一条、且不会越过更早的帧
                 if (occurrence == 0)
                 {
-                    SettleAndEnqueue(frameId, Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸, true,
+                    SettleAndEnqueue(frameId, Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸,
+                        Frame_Core.业务参数类.FrameSettlementState.Ng,
                         Frame_Core.业务参数类.SettlementSource.ServerJudge,
                         "尺寸工位异常：" + ex.Message);
+                    ClearSizeReviewFrameCounts();
                 }
                 else
                 {
@@ -317,7 +348,7 @@ namespace Mef_VisionFrame
 
         /// <summary>
         /// 第一路入口的超时清扫：第一路从未到齐的组没有等待者，不会自己超时，
-        /// 不清掉这些帧的待检就永远停在 3。
+        /// 不清掉这些帧就永远停在 Open，PLC 点位保持上一片的结论。
         /// 只由第一路（顺序结算线程）调用，补 NG 不会越过更早的帧。
         /// </summary>
         private void SweepStaleSizes()
@@ -340,8 +371,10 @@ namespace Mef_VisionFrame
             foreach (int frameId in stale)
             {
                 AbandonSizeGroup(frameId);
-                SettleAndEnqueue(frameId, Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸, true,
+                SettleAndEnqueue(frameId, Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸,
+                    Frame_Core.业务参数类.FrameSettlementState.Ng,
                     Frame_Core.业务参数类.SettlementSource.Route, "尺寸组超时未凑齐");
+                ClearSizeReviewFrameCounts();
             }
         }
 
@@ -561,8 +594,11 @@ namespace Mef_VisionFrame
         /// 用三路结果算工位尺寸。每一项的 DataSource1/2 通过 CameraId1/2 落到具体某一路，
         /// 所以三路各测一段、再合成一个整片尺寸，是配方的事，不是代码的事。
         /// </summary>
-        private bool JudgeStationSize(SizeStationGroup group, ShowHalconWindow window, List<string> ngSizeNames)
+        private bool JudgeStationSize(SizeStationGroup group, ShowHalconWindow window, List<string> ngSizeNames,
+            out List<SizeCraftStation_DieCuttingCut> reviewItems)
         {
+            reviewItems = new List<SizeCraftStation_DieCuttingCut>();
+
             CraftParam_五金模切 craft = Data.Craft;
             if (craft == null)
             {
@@ -604,6 +640,7 @@ namespace Mef_VisionFrame
 
                 isNG |= sizeInfo.IsNG;
                 if (sizeInfo.IsNG && ngSizeNames != null) ngSizeNames.Add(sizeInfo.Name);
+                if (!sizeInfo.IsNG && sizeInfo.IsReview) reviewItems.Add(item);
 
                 sizeRow.Add(new RowData { dataStr = sizeInfo.DataResult.ToString(), resultType = sizeInfo.resultType });
             }
@@ -699,6 +736,7 @@ namespace Mef_VisionFrame
                     sizeInfo.DataResult = -999;
                     sizeInfo.IsOverspecification = true;
                     sizeInfo.IsNG = true;
+                    sizeInfo.IsReview = false;
                     sizeInfo.resultType = ResultType.NG;
                     AppLog.Error($"{product?.CamName} 尺寸项[{item.Name}]计算异常:{ex}");
                 }
@@ -749,22 +787,41 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>
-        /// 尺寸项的公共判定：超规格 → DBEnable 决定是否 NG，然后记统计、写图上消息、更新曲线。
+        /// 尺寸项的公共判定：先看是否落在标准范围内；范围外再看“启用待检”的待检区间，
+        /// 待检也不命中则判 NG（剔片开关不参与尺寸判定，计算失败同样按 NG）。
         /// 单路项与跨相机项共用，保证两种项的判定和统计口径完全一样。
         /// </summary>
         private void ApplySizeJudgment(SizeInfo sizeInfo, SizeCraftStation_DieCuttingCut item,
             ExecuteResult<double> executeResult, ShowHalconWindow window)
         {
-            sizeInfo.IsOverspecification =
-                !(sizeInfo.DataResult <= sizeInfo.upperLimitValue && sizeInfo.DataResult >= sizeInfo.lowerLimitValue);
-            sizeInfo.IsNG = sizeInfo.IsOverspecification && item.DBEnable;
+            bool calcOk = executeResult != null && executeResult.IsSuccess && sizeInfo.DataResult > -900;
+
+            // 标准范围内直接判 OK
+            bool inStandard = calcOk
+                && sizeInfo.DataResult <= sizeInfo.upperLimitValue
+                && sizeInfo.DataResult >= sizeInfo.lowerLimitValue;
+
+            // 待检三要素：启用 + 标准值已填 + 上下公差都大于 0；任一缺失视为未配置，跳过待检。
+            bool reviewReady = item.ReviewEnabled
+                && item.ReviewStandardValue != 0
+                && item.ReviewTolLower > 0
+                && item.ReviewTolUpper > 0;
+            bool inReview = reviewReady && calcOk
+                && sizeInfo.DataResult >= item.ReviewStandardValue - item.ReviewTolLower
+                && sizeInfo.DataResult <= item.ReviewStandardValue + item.ReviewTolUpper;
+
+            sizeInfo.IsOverspecification = !inStandard;
+            sizeInfo.IsReview = !inStandard && inReview;
+            sizeInfo.IsNG = !inStandard && !inReview;
+
             sizeInfo.resultType = sizeInfo.IsNG ? ResultType.NG
-                : sizeInfo.IsOverspecification ? ResultType.Warn : ResultType.OK;
+                : sizeInfo.IsReview ? ResultType.Warn : ResultType.OK;
 
             // 逐项连续 NG：按该项工艺里的"连续数量"计数，满阈值立刻置多次NG信号。
             // 单路项每片只判一次（只属于一路相机），跨相机项每片也只判一次（最后到齐的那路），
             // 所以这里累加不会出现同一片同一项被记多次。
-            if (RecordSizeConsecutiveNg(sizeInfo.Name, sizeInfo.IsNG, item.ContinuousCount))
+            // 待检不增不清：既不算连续 NG，也不打断正在累计的连续计数，与外观一致。
+            if (!sizeInfo.IsReview && RecordSizeConsecutiveNg(sizeInfo.Name, sizeInfo.IsNG, item.ContinuousCount))
             {
                 AppLog.Error(
                     $"五金模切尺寸项[{sizeInfo.Name}]连续NG达到阈值{item.ContinuousCount}");
@@ -776,11 +833,16 @@ namespace Mef_VisionFrame
 
             if (window != null)
             {
+                // 非等待路在组结论出来前就出图：本路命中待检先乐观标记，
+                // 让本路截图也进“待检”目录；最终结论仍由第一路汇总。
+                window.m_bIsReview |= sizeInfo.IsReview;
                 window.m_messageShowInfos.Add(new MessageShowInfo()
                 {
-                    m_strMessage = $"{sizeInfo.Name}：{sizeInfo.DataResult:0.000}({sizeInfo.lowerLimitValue}_{sizeInfo.upperLimitValue}) {executeResult?.Message}",
+                    m_strMessage = sizeInfo.IsReview
+                        ? $"{sizeInfo.Name}（待检）：{sizeInfo.DataResult:0.000}({sizeInfo.lowerLimitValue}_{sizeInfo.upperLimitValue}) {executeResult?.Message}"
+                        : $"{sizeInfo.Name}：{sizeInfo.DataResult:0.000}({sizeInfo.lowerLimitValue}_{sizeInfo.upperLimitValue}) {executeResult?.Message}",
                     m_stuGetColor = sizeInfo.IsNG ? HalconColor.red
-                        : sizeInfo.IsOverspecification ? HalconColor.yellow : HalconColor.green,
+                        : (sizeInfo.IsReview || sizeInfo.IsOverspecification) ? HalconColor.yellow : HalconColor.green,
                 });
             }
 

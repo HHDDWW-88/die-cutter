@@ -219,6 +219,9 @@ namespace Frame_Core
 
         public bool IsOverspecification = false;
 
+        /// <summary>是否待检：尺寸落在待检区间且没有 NG。</summary>
+        public bool IsReview = false;
+
         /// <summary>
         /// 检测结果//true为NG
         /// </summary>
