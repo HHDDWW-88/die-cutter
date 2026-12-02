@@ -1,4 +1,4 @@
-# ---- 构建输出（上传时排除）----
+﻿# ---- 构建输出（上传时排除）----
 [Bb]in/
 [Oo]bj/
 [Dd]ebug/
@@ -49,3 +49,6 @@ ehthumbs.db
 Desktop.ini
 .DS_Store
 /.vscode
+
+# ---- 本地临时日志与工具脚本 ----
+.claude/

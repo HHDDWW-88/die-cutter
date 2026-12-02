@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -325,7 +325,7 @@ namespace Frame_Core
         private const string AT尺寸项名 = "带料高";
 
         /// <summary>AT 缺陷项名，必须与流程 emit 的 ClassName 逐字一致。</summary>
-        private const string AT缺陷项名 = "AT漏金属";
+        private const string AT缺陷项名 = DieCutDefectCatalog.AT漏金属;
 
         /// <summary>尺寸项是否依赖 AT 抓边：项名命中，或数据源任一端含 AT 抓边模块。</summary>
         private static bool IsATSizeCraft(SizeCraftStation_DieCuttingCut item)

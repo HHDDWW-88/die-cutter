@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 
 namespace DefectRuleClassifier.Services
@@ -6,6 +6,9 @@ namespace DefectRuleClassifier.Services
     /// <summary>
     /// 统一生成 Demo 和后续插件集成使用的默认参数路径。
     /// 默认放在软件根目录下的 Config\DefectDetectProcessDemo，用户仍可在界面手动改到其他模块路径。
+    ///
+    /// 注意：Plugin.DefectCoat 有独立的同名服务，默认是 Config\Plugin.DefectCoat\FeatureRuleClassifierConfig.json；
+    /// 本类默认是 DefectDetectProcessDemo 下的 .xml，服务于分类器规则设置工具。两者不要互相替换。
     /// </summary>
     public static class DefaultConfigPathService
     {

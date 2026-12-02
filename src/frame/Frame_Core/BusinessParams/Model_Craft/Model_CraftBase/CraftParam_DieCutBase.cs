@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace Frame_Core
@@ -78,6 +78,21 @@ namespace Frame_Core
         /// </summary>
         public virtual void SyncStation1ReviewDefects()
         {
+        }
+
+        /// <summary>工位缺陷页签标题；共享窗体据此区分工位1/3，不写机型文案。</summary>
+        public virtual string GetDefectTabTitle(int stationIndex)
+        {
+            return stationIndex == 3 ? "缺陷检测（极片工位）" : "缺陷检测（缺陷工位）";
+        }
+
+        /// <summary>
+        /// 本工位已知缺陷类名；默认 null 表示不提供候选与未知类名警告（激光保持现状）。
+        /// 五金在派生类里按配方分类规则返回工位1候选，并返回工位3固定五类。
+        /// </summary>
+        public virtual DefectNameCatalog GetKnownDefectNames(int stationIndex)
+        {
+            return null;
         }
 
         /// <summary>流程中属于 AT 功能的模块名（五金/裁片/激光共用）。新增 AT 模块必须同步加到这里。</summary>

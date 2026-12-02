@@ -1,4 +1,4 @@
-using NLog.Config;
+﻿using NLog.Config;
 using NLog.Time;
 using System;
 using System.Collections.Generic;
@@ -62,6 +62,14 @@ namespace Mef_VisionFrame
         public virtual bool ValidateBeforeSave()
         {
             return true;
+        }
+
+        /// <summary>当前窗体是否有未写回/未保存的修改；配方切行、关闭窗体前用。</summary>
+        public virtual bool HasUnsavedChanges => false;
+
+        /// <summary>配方保存成功后清除脏标记。</summary>
+        public virtual void MarkSaved()
+        {
         }
     }
 }

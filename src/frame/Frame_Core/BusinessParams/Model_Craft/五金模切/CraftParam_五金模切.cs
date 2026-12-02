@@ -1,5 +1,6 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.IO;
 
 namespace Frame_Core
 {
@@ -44,6 +45,28 @@ namespace Frame_Core
         {
             if (string.IsNullOrEmpty(name) || _l_ReviewDefectCraftStation_1 == null) return null;
             return _l_ReviewDefectCraftStation_1.Find(p => p != null && p.Name == name);
+        }
+
+        /// <summary>
+        /// 工位3固定五类；工位1为“固定名 + 配方分类规则类名”。
+        /// 工位1分类规则读不到时仍返回固定候选，但标记为非权威，界面只提示不硬警告。
+        /// </summary>
+        public override DefectNameCatalog GetKnownDefectNames(int stationIndex)
+        {
+            if (stationIndex == 3)
+                return new DefectNameCatalog(DieCutDefectCatalog.Station3DefectNames, true);
+
+            if (stationIndex != 1)
+                return null;
+
+            string processDirectory = null;
+            if (!string.IsNullOrWhiteSpace(fileFullPath))
+            {
+                string recipeDirectory = Path.GetDirectoryName(fileFullPath);
+                if (!string.IsNullOrWhiteSpace(recipeDirectory))
+                    processDirectory = Path.Combine(recipeDirectory, "Process");
+            }
+            return DieCutDefectCatalog.GetWuJinStation1KnownNames(processDirectory);
         }
 
         public override void Init(int length)
@@ -242,8 +265,8 @@ namespace Frame_Core
             l_DefectCraftStation_1.AppVariableByOrder("涂布不良");
             // 流程里硬编码 emit 的另外两个类名（见 五金模切ProDevice.流程内容.cs：
             // 边缘破损检测模块、AT 抓边），不补这两项它们一律会走"未找到工艺类型 → 重度 NG"。
-            l_DefectCraftStation_1.AppVariableByOrder("边缘破损");
-            l_DefectCraftStation_1.AppVariableByOrder("AT漏金属");
+            l_DefectCraftStation_1.AppVariableByOrder(DieCutDefectCatalog.边缘破损);
+            l_DefectCraftStation_1.AppVariableByOrder(DieCutDefectCatalog.AT漏金属);
 
             Reindex(l_DefectCraftStation_1);
         }
@@ -344,11 +367,8 @@ namespace Frame_Core
         {
             if (l_DefectCraftStation_3 == null) l_DefectCraftStation_3 = new List<DefectCraft_DieCuttingCut>();
 
-            l_DefectCraftStation_3.AppVariableByOrder("V角检测有无");
-            l_DefectCraftStation_3.AppVariableByOrder("极片有无");
-            l_DefectCraftStation_3.AppVariableByOrder("极耳翻折检测");
-            l_DefectCraftStation_3.AppVariableByOrder("极耳余料检测");
-            l_DefectCraftStation_3.AppVariableByOrder("极耳涂布内翻检测");
+            foreach (string name in DieCutDefectCatalog.Station3DefectNames)
+                l_DefectCraftStation_3.AppVariableByOrder(name);
 
             Reindex(l_DefectCraftStation_3);
         }
@@ -416,7 +436,7 @@ namespace Frame_Core
         private const string V角凸点标识 = "V角凸点";
 
         /// <summary>缺陷项名，必须与流程 emit 的 NgDefectResult.ClassName 逐字一致。</summary>
-        private const string V角缺陷项名 = "V角检测有无";
+        private const string V角缺陷项名 = DieCutDefectCatalog.V角检测有无;
 
         /// <summary>流程中的 V角凸点测量模块名（带极耳侧 + plain 侧）。</summary>
         public static readonly string[] V角凸点模块名 =

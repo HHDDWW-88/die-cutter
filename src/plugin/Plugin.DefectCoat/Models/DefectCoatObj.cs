@@ -1,4 +1,4 @@
-using DefectRuleClassifier.Core.Classifiers;
+﻿using DefectRuleClassifier.Core.Classifiers;
 using Plugin.DefectCoat.Core.Detection;
 using DefectRuleClassifier.Core.Models;
 using Plugin.DefectCoat.Core.Pipeline;
@@ -39,6 +39,8 @@ namespace Plugin.DefectCoat.Models
 
         /// <summary>特征值分类独立参数。主参数只保存 RuleConfigPath。</summary>
         private FeatureRuleClassifierConfig featureRuleConfig = new FeatureRuleClassifierConfig();
+        /// <summary>运行期实际加载的分类规则路径；配置路径失效时为默认路径，但不回写 Params。</summary>
+        private string runtimeRuleConfigPath = "";
 
         /// <summary>传统分类器独立参数。路径由 FeatureRuleClassifierConfig.ModelClassifierConfigPath 指向。</summary>
         private ModelClassifierConfig modelClassifierConfig = new ModelClassifierConfig();
@@ -102,13 +104,14 @@ namespace Plugin.DefectCoat.Models
             {
                 EnsureTypedParams();
                 EnsureDefaultConfigPaths();
-                FeatureRuleClassifierConfig loaded = FeatureRuleClassifierConfig.LoadOrDefault(Params.RuleConfigPath);
+                string rulePath = string.IsNullOrWhiteSpace(runtimeRuleConfigPath) ? Params.RuleConfigPath : runtimeRuleConfigPath;
+                FeatureRuleClassifierConfig loaded = FeatureRuleClassifierConfig.LoadOrDefault(rulePath);
                 CopyFeatureRuleConfig(loaded, featureRuleConfig);
-                featureRuleConfig.ConfigPath = Params.RuleConfigPath;
+                featureRuleConfig.ConfigPath = rulePath;
                 if (string.IsNullOrWhiteSpace(featureRuleConfig.ModelClassifierConfigPath))
-                    featureRuleConfig.ModelClassifierConfigPath = DefaultConfigPathService.GetDefaultModelClassifierPath(Params.RuleConfigPath);
+                    featureRuleConfig.ModelClassifierConfigPath = DefaultConfigPathService.GetDefaultModelClassifierPath(rulePath);
                 if (string.IsNullOrWhiteSpace(featureRuleConfig.AiClassifierConfigPath))
-                    featureRuleConfig.AiClassifierConfigPath = DefaultConfigPathService.GetDefaultAiClassifierPath(Params.RuleConfigPath);
+                    featureRuleConfig.AiClassifierConfigPath = DefaultConfigPathService.GetDefaultAiClassifierPath(rulePath);
                 LoadClassifierConfigsFromFeatureRule(featureRuleConfig);
 
                 // 配置里允许写相对路径（相对软件根），这样配置 JSON 可以随程序拷到其它机器；
@@ -120,9 +123,14 @@ namespace Plugin.DefectCoat.Models
                 string aiPath = DefaultConfigPathService.ResolvePath(aiClassifierConfig.ModelPath);
                 bool aiOk = aiClassifier.Init(aiPath, out string aiMessage);
                 initialized = true;
+                string ruleNote = string.IsNullOrWhiteSpace(rulePath) ? "默认内置" : rulePath;
+                if (!string.IsNullOrWhiteSpace(Params.RuleConfigPath) &&
+                    !string.Equals(Params.RuleConfigPath, rulePath, StringComparison.OrdinalIgnoreCase))
+                    ruleNote += "（原路径失效，已回退默认）";
+
                 InitMessage = string.Format(
                     "特征值分类参数={0}；分类器模型={1}；AI模型={2}；{3}；{4}",
-                    string.IsNullOrWhiteSpace(Params.RuleConfigPath) ? "默认内置" : Params.RuleConfigPath,
+                    ruleNote,
                     string.IsNullOrWhiteSpace(modelClassifierConfig.ModelPath) ? "未设置" : modelClassifierConfig.ModelPath,
                     string.IsNullOrWhiteSpace(aiClassifierConfig.ModelPath) ? "未设置" : aiClassifierConfig.ModelPath,
                     modelMessage,
@@ -214,12 +222,12 @@ namespace Plugin.DefectCoat.Models
         public void EnsureDefaultConfigPaths()
         {
             EnsureTypedParams();
-            Params.RuleConfigPath = DefaultConfigPathService.EnsureFeatureRulePath(Params.RuleConfigPath);
-            featureRuleConfig.ConfigPath = Params.RuleConfigPath;
+            runtimeRuleConfigPath = DefaultConfigPathService.EnsureRuntimeFeatureRulePath(Params.RuleConfigPath);
+            featureRuleConfig.ConfigPath = runtimeRuleConfigPath;
             if (string.IsNullOrWhiteSpace(featureRuleConfig.ModelClassifierConfigPath))
-                featureRuleConfig.ModelClassifierConfigPath = DefaultConfigPathService.GetDefaultModelClassifierPath(Params.RuleConfigPath);
+                featureRuleConfig.ModelClassifierConfigPath = DefaultConfigPathService.GetDefaultModelClassifierPath(runtimeRuleConfigPath);
             if (string.IsNullOrWhiteSpace(featureRuleConfig.AiClassifierConfigPath))
-                featureRuleConfig.AiClassifierConfigPath = DefaultConfigPathService.GetDefaultAiClassifierPath(Params.RuleConfigPath);
+                featureRuleConfig.AiClassifierConfigPath = DefaultConfigPathService.GetDefaultAiClassifierPath(runtimeRuleConfigPath);
             modelClassifierConfig.ConfigPath = featureRuleConfig.ModelClassifierConfigPath;
             aiClassifierConfig.ConfigPath = featureRuleConfig.AiClassifierConfigPath;
         }

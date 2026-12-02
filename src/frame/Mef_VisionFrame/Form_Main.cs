@@ -1,4 +1,4 @@
-using ControlBoard.服务类;
+﻿using ControlBoard.服务类;
 using DevMgmt.Cameras.View;
 using DevMgmt.Light.View;
 using Eholly.ZChart;
@@ -559,6 +559,7 @@ namespace Mef_VisionFrame
                 form.WindowState = FormWindowState.Maximized;
                 form.ShowDialog();
             }
+            ProjectFactory.F_View?.ProjectView?.InitView();
             ProjectFactory.F_Server.WorkServerBase.Udpate();
 
         }
