@@ -1,4 +1,4 @@
-using Frame_Core;
+﻿using Frame_Core;
 using Frame_Core.pluginParams;
 using FrameCommunity.公共类;
 using HalconDotNet;
@@ -62,6 +62,7 @@ namespace Plugin.BlobAnalysis.WPFArchitecture
             if (p == null) return;
 
             vm.BindFrameParams(p);
+            vm.RefreshReferenceInfo(PluginObject);
             ShowFrameImage(true);
         }
 

@@ -112,17 +112,6 @@
         <Border Grid.Row="0" Grid.Column="0" Margin="8" BorderBrush="{StaticResource BorderBrushValue}" BorderThickness="1" Background="{DynamicResource Surface.Canvas}">
             <Grid>
                 <wfi:WindowsFormsHost x:Name="MainHost" Background="{DynamicResource Surface.Canvas}"/>
-                <Popup Placement="MousePoint"
-                       StaysOpen="False"
-                       AllowsTransparency="True"
-                       IsOpen="{Binding IsFollowMenuOpen, Mode=TwoWay}">
-                    <Border Background="{DynamicResource Surface.PanelDeep}" BorderBrush="{DynamicResource Accent.Secondary}" BorderThickness="1" Padding="6">
-                        <StackPanel>
-                            <Button Style="{StaticResource ToolButton}" MinWidth="130" Content="设置基准坐标" Command="{Binding SetBasePoseCommand}"/>
-                            <Button Style="{StaticResource ToolButton}" MinWidth="130" Content="设置当前位置" Command="{Binding SetCurrentPoseCommand}" Margin="0"/>
-                        </StackPanel>
-                    </Border>
-                </Popup>
             </Grid>
         </Border>
 
@@ -159,24 +148,16 @@
                             <StackPanel Background="{DynamicResource Surface.PanelDeep}">
                                 <CheckBox Content="启用 ROI 位置跟随" IsChecked="{Binding EnablePositionFollow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                                 <TextBlock Text="{Binding FollowOffsetText}" Foreground="{DynamicResource Accent.Primary}" Margin="0,0,0,6"/>
+                                <TextBlock Text="基准点来源" Foreground="{DynamicResource Accent.Secondary}" FontWeight="Bold" Margin="0,4,0,4"/>
+                                <TextBlock Text="{Binding ReferenceSourceText}" Foreground="{DynamicResource Text.Primary}" Margin="0,0,0,2"/>
+                                <TextBlock Text="{Binding ReferenceStatusText}" Foreground="{DynamicResource Text.Primary}" Margin="0,0,0,8"/>
                                 <UniformGrid Columns="2">
-                                    <TextBlock Text="基准 Row"/>
-                                    <controls:NumericBox Value="{Binding BaseRow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" DecimalPlaces="3" Increment="1"/>
-                                    <TextBlock Text="基准 Col"/>
-                                    <controls:NumericBox Value="{Binding BaseCol, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" DecimalPlaces="3" Increment="1"/>
-                                    <TextBlock Text="基准角度"/>
-                                    <controls:NumericBox Value="{Binding BaseAngle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="-180" Maximum="180" DecimalPlaces="3" Increment="0.1"/>
                                     <TextBlock Text="当前 Row"/>
-                                    <controls:NumericBox Value="{Binding CurrentRow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" DecimalPlaces="3" Increment="1"/>
+                                    <TextBlock Text="{Binding CurrentRow, StringFormat={}{0:F3}}" Foreground="{DynamicResource Text.Primary}"/>
                                     <TextBlock Text="当前 Col"/>
-                                    <controls:NumericBox Value="{Binding CurrentCol, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" DecimalPlaces="3" Increment="1"/>
+                                    <TextBlock Text="{Binding CurrentCol, StringFormat={}{0:F3}}" Foreground="{DynamicResource Text.Primary}"/>
                                     <TextBlock Text="当前角度"/>
-                                    <controls:NumericBox Value="{Binding CurrentAngle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="-180" Maximum="180" DecimalPlaces="3" Increment="0.1"/>
-                                </UniformGrid>
-                                <CheckBox Content="当前坐标有效" IsChecked="{Binding CurrentPoseValid, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                <UniformGrid Columns="2">
-                                    <Button Style="{StaticResource ToolButton}" Content="以当前 ROI 设基准" Command="{Binding SetBasePoseCommand}" Margin="0,0,3,6"/>
-                                    <Button Style="{StaticResource ToolButton}" Content="以当前 ROI 设当前位置" Command="{Binding SetCurrentPoseCommand}" Margin="3,0,0,6"/>
+                                    <TextBlock Text="{Binding CurrentAngle, StringFormat={}{0:F3}}" Foreground="{DynamicResource Text.Primary}"/>
                                 </UniformGrid>
                             </StackPanel>
                         </GroupBox>

@@ -32,6 +32,8 @@ namespace Plugin.BlobAnalysis.ViewModels
         private BlobRegionFeature selectedRegion;
         private FilterRuleParamViewModel selectedFilter;
         private string statusText = "等待加载图像";
+        private string referenceSourceText = "未绑定";
+        private string referenceStatusText = string.Empty;
         private string imageInfo = "图像大小: -";
         private string mouseInfo = "Row:- Col:- Gray:-";
         private string runSummary = "检测成功: -    Blob数量: -    耗时: -";
@@ -47,8 +49,6 @@ namespace Plugin.BlobAnalysis.ViewModels
             parameters = new BlobAnalysisParams();
             AddMaskRoiCommand = new RelayCommand(AddMaskRoi);
             DeleteMaskRoiCommand = new RelayCommand(DeleteSelectedMaskRoi, () => SelectedMaskRoi != null);
-            SetBaseFromMouseCommand = new RelayCommand(SetBaseFromMouse, () => hasRightPoint);
-            SetCurrentFromMouseCommand = new RelayCommand(SetCurrentFromMouse, () => hasRightPoint);
             AddFilterCommand = new RelayCommand(()=> AddFilterRequested?.Invoke());
             DeleteFilterCommand = new RelayCommand(DeleteSelectedFilter, () => SelectedFilter != null);
             ReloadCollections();
@@ -81,13 +81,13 @@ namespace Plugin.BlobAnalysis.ViewModels
         public RelayCommand DeleteMaskRoiCommand { get; set; }
         public RelayCommand AddFilterCommand { get; set; }
         public RelayCommand DeleteFilterCommand { get; set; }
-        public RelayCommand SetBaseFromMouseCommand { get; set; }
-        public RelayCommand SetCurrentFromMouseCommand { get; set; }
 
         public RoiParamViewModel SelectedMaskRoi { get { return selectedMaskRoi; } set { SetProperty(ref selectedMaskRoi, value); DeleteMaskRoiCommand.NotifyCanExecuteChanged(); } }
         public BlobRegionFeature SelectedRegion { get { return selectedRegion; } set { SetProperty(ref selectedRegion, value); } }
         public FilterRuleParamViewModel SelectedFilter { get { return selectedFilter; } set { SetProperty(ref selectedFilter, value); DeleteFilterCommand.NotifyCanExecuteChanged(); } }
         public string StatusText { get { return statusText; } set { SetProperty(ref statusText, value); } }
+        public string ReferenceSourceText { get { return referenceSourceText; } private set { SetProperty(ref referenceSourceText, value); } }
+        public string ReferenceStatusText { get { return referenceStatusText; } private set { SetProperty(ref referenceStatusText, value); } }
         public string ImageInfo { get { return imageInfo; } set { SetProperty(ref imageInfo, value); } }
         public string MouseInfo { get { return mouseInfo; } set { SetProperty(ref mouseInfo, value); } }
         public string RunSummary { get { return runSummary; } set { SetProperty(ref runSummary, value); } }
@@ -165,8 +165,6 @@ namespace Plugin.BlobAnalysis.ViewModels
                 AddMaskRoiCommand = null;
                 DeleteMaskRoiCommand = null;
                 AddFilterCommand = null; 
-                SetBaseFromMouseCommand = null;
-                 SetCurrentFromMouseCommand = null;
 
 
 
@@ -263,8 +261,6 @@ namespace Plugin.BlobAnalysis.ViewModels
             lastRightCol = col;
             hasRightPoint = true;
             StatusText = string.Format(CultureInfo.InvariantCulture, "右键点 Row:{0:0.0} Col:{1:0.0}", row, col);
-            SetBaseFromMouseCommand.NotifyCanExecuteChanged();
-            SetCurrentFromMouseCommand.NotifyCanExecuteChanged();
         }
 
         /// <summary>
@@ -276,16 +272,35 @@ namespace Plugin.BlobAnalysis.ViewModels
             lastResult = null;
         }
 
-        private void SetBaseFromMouse()
+        /// <summary>刷新位置跟随的基准点来源与状态（只读展示）。</summary>
+        public void RefreshReferenceInfo(Frame_Core.IPlugin plugin)
         {
-            BaseRow = lastRightRow;
-            BaseCol = lastRightCol;
-        }
+            string source = frameParams == null ? null : frameParams.m_strReferenceSourceModule;
+            ReferenceSourceText = string.IsNullOrWhiteSpace(source) ? "未绑定（旧配置）" : source;
 
-        private void SetCurrentFromMouse()
-        {
-            CurrentRow = lastRightRow;
-            CurrentCol = lastRightCol;
+            Frame_Core.Process process = plugin == null ? null : Frame_Core.PluginHost.Context.GetProcessById(plugin.moduleInfo.ProcessID);
+            ParamsFindIntersection sourceParams = null;
+            if (process != null && !string.IsNullOrWhiteSpace(source))
+            {
+                sourceParams = process.GetModuleByName(source)?.PluginParams as ParamsFindIntersection;
+            }
+
+            if (string.IsNullOrWhiteSpace(source))
+            {
+                ReferenceStatusText = string.Empty;
+            }
+            else if (sourceParams == null)
+            {
+                ReferenceStatusText = "模块不存在";
+            }
+            else if (sourceParams.m_bUseReferencePoint)
+            {
+                ReferenceStatusText = string.Format("已记录 R={0:F2}  C={1:F2}", sourceParams.m_fReferenceRow, sourceParams.m_fReferenceCol);
+            }
+            else
+            {
+                ReferenceStatusText = "未记录";
+            }
         }
 
         private void AddMaskRoi()

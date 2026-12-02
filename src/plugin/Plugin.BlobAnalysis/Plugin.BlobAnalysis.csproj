@@ -111,6 +111,11 @@
       <Name>ViewROI</Name>
       <Private>False</Private>
     </ProjectReference>
+    <ProjectReference Include="..\..\frame\Frame_PluginHost\Frame_PluginHost.csproj">
+      <Project>{A1B2C3D4-0004-4E00-9000-000000000004}</Project>
+      <Name>Frame_PluginHost</Name>
+      <Private>False</Private>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

@@ -41,6 +41,9 @@ namespace Plugin.FindIntersection.ViewModels
         private bool crosshairEnabled;
         private bool crosshairDragActive;
         private bool isFollowMenuOpen;
+        private string referenceSourceText = "未绑定";
+        private string referenceStatusText = string.Empty;
+        private string ownReferenceText = string.Empty;
         private bool showEmptyHint = true;
         private bool fitOnNextDisplay;
         private int displayRevision;
@@ -58,8 +61,6 @@ namespace Plugin.FindIntersection.ViewModels
             FitWindowCommand = new RelayCommand<object>(_ => FitImage());
             KeepRoiCommand = new RelayCommand<object>(_ => KeepRoi());
             RunCommand = new RelayCommand<object>(_ => Run());
-            SetBasePoseCommand = new RelayCommand<object>(_ => SetBasePose());
-            SetCurrentPoseCommand = new RelayCommand<object>(_ => SetCurrentPose());
 
             RoiChangedCommand = new RelayCommand<FindIntersectionRoiChangedArgs>(OnRoiChanged);
             MouseMoveCommand = new RelayCommand<HalconMouseInfoArgs>(OnMouseMove);
@@ -74,8 +75,6 @@ namespace Plugin.FindIntersection.ViewModels
         public ICommand FitWindowCommand { get; private set; }
         public ICommand KeepRoiCommand { get; private set; }
         public ICommand RunCommand { get; private set; }
-        public ICommand SetBasePoseCommand { get; private set; }
-        public ICommand SetCurrentPoseCommand { get; private set; }
         public ICommand RoiChangedCommand { get; private set; }
         public ICommand MouseMoveCommand { get; private set; }
         public ICommand RightMouseDownCommand { get; private set; }
@@ -100,6 +99,9 @@ namespace Plugin.FindIntersection.ViewModels
         public double IntersectionColumn { get { return intersectionColumn; } private set { SetProperty(ref intersectionColumn, value); } }
         public double Angle { get { return angle; } private set { SetProperty(ref angle, value); } }
         public string StatusText { get { return statusText; } private set { SetProperty(ref statusText, value); } }
+        public string ReferenceSourceText { get { return referenceSourceText; } private set { SetProperty(ref referenceSourceText, value); } }
+        public string ReferenceStatusText { get { return referenceStatusText; } private set { SetProperty(ref referenceStatusText, value); } }
+        public string OwnReferenceText { get { return ownReferenceText; } private set { SetProperty(ref ownReferenceText, value); } }
         public string MouseInfo { get { return mouseInfo; } private set { SetProperty(ref mouseInfo, value); } }
         public string Line1Status { get { return line1Status; } private set { SetProperty(ref line1Status, value); } }
         public string Line2Status { get { return line2Status; } private set { SetProperty(ref line2Status, value); } }
@@ -115,6 +117,7 @@ namespace Plugin.FindIntersection.ViewModels
             EnsurePluginParams();
             PullParamsToViewModel();
             RefreshFromPluginParams(true);
+            RefreshReferenceInfo();
         }
 
         public void RefreshBindings()
@@ -280,17 +283,6 @@ namespace Plugin.FindIntersection.ViewModels
             RunFromHost();
         }
 
-        public void SetBasePose()
-        {
-            Params.BaseRow = menuRow;
-            Params.BaseColumn = menuCol;
-            Params.BaseAngle = activeRoiAngle;
-            IsFollowMenuOpen = false;
-            CommitToPluginParams();
-            RequestRepaint(false);
-            StatusText = string.Format("已设置基坐标基准：R={0:F2}  C={1:F2}  A={2:F3}", menuRow, menuCol, activeRoiAngle);
-        }
-
         /// <summary>
         /// 宿主「基准点」按钮：把当前交点记成基准点。
         /// 先落到参数（m_fReferenceRow/Col，m_bUseReferencePoint=true），
@@ -318,19 +310,52 @@ namespace Plugin.FindIntersection.ViewModels
             pluginParams.m_bUseReferencePoint = true;
 
             StatusText = string.Format("已记录基准点：R={0:F2}  C={1:F2}", pluginParams.m_fReferenceRow, pluginParams.m_fReferenceCol);
+            RefreshReferenceInfo();
         }
 
-        public void SetCurrentPose()
+        /// <summary>刷新位置跟随的基准点来源与本工具基准点状态（只读展示）。</summary>
+        private void RefreshReferenceInfo()
         {
-            Params.CurrentRow = menuRow;
-            Params.CurrentColumn = menuCol;
-            Params.CurrentAngle = activeRoiAngle;
-            Params.CurrentPoseValid = true;
-            Params.EnablePositionFollow = true;
-            IsFollowMenuOpen = false;
-            CommitToPluginParams();
-            RequestRepaint(false);
-            StatusText = string.Format("已设置当前输入坐标：R={0:F2}  C={1:F2}  A={2:F3}", menuRow, menuCol, activeRoiAngle);
+            string source = pluginParams == null ? null : pluginParams.m_strReferenceSourceModule;
+            ReferenceSourceText = string.IsNullOrWhiteSpace(source) ? "未绑定（旧配置）" : source;
+
+            Frame_Core.Process process = pluginObject == null ? null : Frame_Core.PluginHost.Context.GetProcessById(pluginObject.moduleInfo.ProcessID);
+            ParamsFindIntersection sourceParams = null;
+            if (process != null && !string.IsNullOrWhiteSpace(source))
+            {
+                sourceParams = process.GetModuleByName(source)?.PluginParams as ParamsFindIntersection;
+            }
+
+            if (string.IsNullOrWhiteSpace(source))
+            {
+                ReferenceStatusText = string.Empty;
+            }
+            else if (sourceParams == null)
+            {
+                ReferenceStatusText = "模块不存在";
+            }
+            else if (sourceParams.m_bUseReferencePoint)
+            {
+                ReferenceStatusText = string.Format("已记录 R={0:F2}  C={1:F2}", sourceParams.m_fReferenceRow, sourceParams.m_fReferenceCol);
+            }
+            else
+            {
+                ReferenceStatusText = "未记录";
+            }
+
+            if (pluginParams == null)
+            {
+                OwnReferenceText = string.Empty;
+                return;
+            }
+
+            string own = pluginParams.m_bUseReferencePoint
+                ? string.Format("已记录 R={0:F2}  C={1:F2}", pluginParams.m_fReferenceRow, pluginParams.m_fReferenceCol)
+                : "未记录";
+            bool used = process != null && pluginObject != null
+                && process.m_ModuleObjList.Exists(m => m.PluginParams != null
+                    && m.PluginParams.m_strReferenceSourceModule == pluginObject.moduleInfo.ModuleName);
+            OwnReferenceText = used ? own : own + "（未被任何跟随工具使用）";
         }
 
         private void OnRoiChanged(FindIntersectionRoiChangedArgs args)

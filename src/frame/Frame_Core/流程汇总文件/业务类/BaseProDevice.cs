@@ -1,4 +1,4 @@
-using HalconDotNet;
+﻿using HalconDotNet;
 using LogTool;
 using NPOI.SS.Formula.Functions;
 
@@ -108,6 +108,9 @@ namespace Frame_Core
 
         //初始化仿真事件
         public event Action m_eventInitSim;
+
+        /// <summary>流程模块重建后重注入运行时绑定信息；默认无操作，由机型覆盖。</summary>
+        public virtual void RefreshFollowSources() { }
 
         public virtual void INIPro()
         {

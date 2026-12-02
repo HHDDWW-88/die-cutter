@@ -1,4 +1,4 @@
-using ControlBoard.Model;
+﻿using ControlBoard.Model;
 using ControlBoard.服务类;
 using DevMgmt;
 using DevMgmt.Cameras.Models;
@@ -895,6 +895,11 @@ namespace Frame_Core
                 if (!ok)
                 {
                     Log4netRecord.ErrorLog.Fatal("配方的检测流程加载失败:" + Process流程插件管理者.LastError);
+                }
+                else
+                {
+                    // 模块参数按 XML 重建后，重注入运行时绑定信息（[XmlIgnore] 字段不会被读回）
+                    baseProDevice.RefreshFollowSources();
                 }
 
                 return ok;

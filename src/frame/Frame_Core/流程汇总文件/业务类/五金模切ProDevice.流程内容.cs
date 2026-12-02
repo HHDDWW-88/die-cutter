@@ -1539,11 +1539,15 @@ namespace Frame_Core.业务类
                         AppLog.Debug($"流程{PluginIntersection.moduleInfo.ProcessID}的{PluginIntersection.moduleInfo.ModuleName}执行失败");
                     }
 
+                    PointInfo 基准点 = Product尺寸.CrossPointInfos
+                        .LastOrDefault(c => c.ModuleName == 基准点来源模块)?.reference_point
+                        ?? new PointInfo { Row = 0, Col = 0 };
+
 
                     //极耳左侧交点//默认line2为水平方向
 
                     PluginIntersection = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"极耳左侧交点");
-                    success = ProcessCoarseLocation(InfoImgInfo, PluginIntersection, ProcessID, Product尺寸.CrossPointInfos, ShowHalconWindow, out OutCrossGroup Cross极耳左侧交点Info, point基准, Cross粗定位工具PointInfo.point, Cross粗定位工具PointInfo.reference_point, "极耳左侧交点", true, true);
+                    success = ProcessCoarseLocation(InfoImgInfo, PluginIntersection, ProcessID, Product尺寸.CrossPointInfos, ShowHalconWindow, out OutCrossGroup Cross极耳左侧交点Info, point基准, Cross粗定位工具PointInfo.point, 基准点, "极耳左侧交点", true, true);
                     if (!success)
                     {
                         AppLog.Debug($"流程{PluginIntersection.moduleInfo.ProcessID}的{PluginIntersection.moduleInfo.ModuleName}执行失败");
@@ -1558,8 +1562,8 @@ namespace Frame_Core.业务类
                     paramsMeasureLine.m_fBaseCol = point基准.Col;
                     paramsMeasureLine.m_fBaseRow = point基准.Row;
                     paramsMeasureLine.m_fBaseAngle = 0;
-                    paramsMeasureLine.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col- Cross粗定位工具PointInfo.reference_point.Col;
-                    paramsMeasureLine.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row- Cross粗定位工具PointInfo.reference_point.Row;
+                    paramsMeasureLine.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col- 基准点.Col;
+                    paramsMeasureLine.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row- 基准点.Row;
                     paramsMeasureLine.m_fCurrentAngle = 0;
 
                     LineInfo Line极片右侧抓边Info = new LineInfo() { StrLineName = "极片右侧抓边", strMoudleName = "极片右侧抓边", nProcessID = ProcessID };
@@ -1578,8 +1582,8 @@ namespace Frame_Core.业务类
                     paramsMeasureLine.m_fBaseCol = point基准.Col;
                     paramsMeasureLine.m_fBaseRow = point基准.Row;
                     paramsMeasureLine.m_fBaseAngle = 0;
-                    paramsMeasureLine.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col- Cross粗定位工具PointInfo.reference_point.Col;
-                    paramsMeasureLine.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row- Cross粗定位工具PointInfo.reference_point.Row;
+                    paramsMeasureLine.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col- 基准点.Col;
+                    paramsMeasureLine.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row- 基准点.Row;
                     paramsMeasureLine.m_fCurrentAngle = 0;
 
                     LineInfo Line极耳右侧抓边Info = new LineInfo() { StrLineName = "极耳右侧抓边", strMoudleName = "极耳右侧抓边", nProcessID = ProcessID };
@@ -1598,8 +1602,8 @@ namespace Frame_Core.业务类
                         paramsMeasureLine.m_fBaseCol = point基准.Col;
                         paramsMeasureLine.m_fBaseRow = point基准.Row;
                         paramsMeasureLine.m_fBaseAngle = 0;
-                        paramsMeasureLine.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col- Cross粗定位工具PointInfo.reference_point.Col;
-                        paramsMeasureLine.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row- Cross粗定位工具PointInfo.reference_point.Row;
+                        paramsMeasureLine.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col- 基准点.Col;
+                        paramsMeasureLine.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row- 基准点.Row;
                         paramsMeasureLine.m_fCurrentAngle = 0;
 
                         Line极片AT抓边Info = new LineInfo() { StrLineName = "极片AT抓边", strMoudleName = "极片AT抓边", nProcessID = ProcessID };
@@ -1758,8 +1762,8 @@ namespace Frame_Core.业务类
                         Params左侧V角凸点1.m_fBaseCol = point基准.Col;
                         Params左侧V角凸点1.m_fBaseRow = point基准.Row;
                         Params左侧V角凸点1.m_fBaseAngle = 0;
-                        Params左侧V角凸点1.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - Cross粗定位工具PointInfo.reference_point.Col;
-                        Params左侧V角凸点1.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - Cross粗定位工具PointInfo.reference_point.Row;
+                        Params左侧V角凸点1.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                        Params左侧V角凸点1.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                        // Params左侧V角凸点1.m_fCurrentRow = 0;
                         if (Plugin左侧V角凸点1.ExecuteObj())
                         {
@@ -1797,8 +1801,8 @@ namespace Frame_Core.业务类
                         Params左侧V角凸点2.m_fBaseCol = point基准.Col;
                         Params左侧V角凸点2.m_fBaseRow = point基准.Row;
                         Params左侧V角凸点2.m_fBaseAngle = 0;
-                        Params左侧V角凸点2.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col- Cross粗定位工具PointInfo.reference_point.Col;
-                        Params左侧V角凸点2.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row- Cross粗定位工具PointInfo.reference_point.Row;
+                        Params左侧V角凸点2.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col- 基准点.Col;
+                        Params左侧V角凸点2.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row- 基准点.Row;
                         //Params左侧V角凸点2.m_fCurrentRow = 0;
                         if (Plugin左侧V角凸点2.ExecuteObj())
                         {
@@ -1834,8 +1838,8 @@ namespace Frame_Core.业务类
                         Params右侧V角凸点1.m_fBaseCol = point基准.Col;
                         Params右侧V角凸点1.m_fBaseRow = point基准.Row;
                         Params右侧V角凸点1.m_fBaseAngle = 0;
-                        Params右侧V角凸点1.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - Cross粗定位工具PointInfo.reference_point.Col;
-                        Params右侧V角凸点1.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - Cross粗定位工具PointInfo.reference_point.Row;
+                        Params右侧V角凸点1.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                        Params右侧V角凸点1.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                         //Params右侧V角凸点1.m_fCurrentRow = 0;
                         if (Plugin右侧V角凸点1.ExecuteObj())
                         {
@@ -1871,8 +1875,8 @@ namespace Frame_Core.业务类
                         Params右侧V角凸点2.m_fBaseCol = point基准.Col;
                         Params右侧V角凸点2.m_fBaseRow = point基准.Row;
                         Params右侧V角凸点2.m_fBaseAngle = 0;
-                        Params右侧V角凸点2.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - Cross粗定位工具PointInfo.reference_point.Col;
-                        Params右侧V角凸点2.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - Cross粗定位工具PointInfo.reference_point.Row;
+                        Params右侧V角凸点2.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                        Params右侧V角凸点2.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                         //Params右侧V角凸点2.m_fCurrentRow = 0;
                         if (Plugin右侧V角凸点2.ExecuteObj())
                         {
@@ -1939,8 +1943,8 @@ namespace Frame_Core.业务类
                             params左底部V角检测有无.m_fBaseCol = point基准.Col;
                             params左底部V角检测有无.m_fBaseRow = point基准.Row;
                             // paramsBlobAnalysis.m_fBaseAngle = 0;
-                            params左底部V角检测有无.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - Cross粗定位工具PointInfo.reference_point.Col;
-                            params左底部V角检测有无.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - Cross粗定位工具PointInfo.reference_point.Row;
+                            params左底部V角检测有无.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                            params左底部V角检测有无.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                             // paramsBlobAnalysis.m_fCurrentAngle = 0;
                             params左底部V角检测有无.m_bUsePositionFollow = true;
                             if(params左底部V角检测有无.m_bIsEnable)
@@ -2015,8 +2019,8 @@ namespace Frame_Core.业务类
                                 params右底部V角检测有无.m_fBaseCol = point基准.Col;
                                 params右底部V角检测有无.m_fBaseRow = point基准.Row;
                                 // paramsBlobAnalysis.m_fBaseAngle = 0;
-                                params右底部V角检测有无.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - Cross粗定位工具PointInfo.reference_point.Col;
-                                params右底部V角检测有无.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - Cross粗定位工具PointInfo.reference_point.Row;
+                                params右底部V角检测有无.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                                params右底部V角检测有无.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                                 // paramsBlobAnalysis.m_fCurrentAngle = 0;
                                 params右底部V角检测有无.m_bUsePositionFollow = true;
 
@@ -2089,8 +2093,8 @@ namespace Frame_Core.业务类
                         params极片有无.m_fBaseCol = point基准.Col;
                         params极片有无.m_fBaseRow = point基准.Row;
                         // paramsBlobAnalysis.m_fBaseAngle = 0;
-                        params极片有无.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - Cross粗定位工具PointInfo.reference_point.Col;
-                        params极片有无.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - Cross粗定位工具PointInfo.reference_point.Row;
+                        params极片有无.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                        params极片有无.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                         // paramsBlobAnalysis.m_fCurrentAngle = 0;
                         params极片有无.m_bUsePositionFollow = true;
 
@@ -2163,8 +2167,8 @@ namespace Frame_Core.业务类
                                   params极耳翻折检测.m_fBaseCol = point基准.Col;
                                   params极耳翻折检测.m_fBaseRow = point基准.Row;
                                   // paramsBlobAnalysis.m_fBaseAngle = 0;
-                                  params极耳翻折检测.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - Cross粗定位工具PointInfo.reference_point.Col;
-                                  params极耳翻折检测.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - Cross粗定位工具PointInfo.reference_point.Row;
+                                  params极耳翻折检测.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                                  params极耳翻折检测.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                                   // paramsBlobAnalysis.m_fCurrentAngle = 0;
                                   params极耳翻折检测.m_bUsePositionFollow = true;
 
@@ -2237,8 +2241,8 @@ namespace Frame_Core.业务类
                                         params极耳余料检测.m_fBaseCol = point基准.Col;
                                         params极耳余料检测.m_fBaseRow = point基准.Row;
                                         // paramsBlobAnalysis.m_fBaseAngle = 0;
-                                        params极耳余料检测.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - Cross粗定位工具PointInfo.reference_point.Col;
-                                        params极耳余料检测.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - Cross粗定位工具PointInfo.reference_point.Row;
+                                        params极耳余料检测.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                                        params极耳余料检测.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                                         // paramsBlobAnalysis.m_fCurrentAngle = 0;
                                         params极耳余料检测.m_bUsePositionFollow = true;
                                         if(params极耳余料检测.m_bIsEnable)
@@ -2314,8 +2318,8 @@ namespace Frame_Core.业务类
                                         params极耳涂布内翻检测.m_fBaseCol = point基准.Col;
                                         params极耳涂布内翻检测.m_fBaseRow = point基准.Row;
                                         // paramsBlobAnalysis.m_fBaseAngle = 0;
-                                        params极耳涂布内翻检测.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - Cross粗定位工具PointInfo.reference_point.Col;
-                                        params极耳涂布内翻检测.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - Cross粗定位工具PointInfo.reference_point.Row;
+                                        params极耳涂布内翻检测.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                                        params极耳涂布内翻检测.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                                         // paramsBlobAnalysis.m_fCurrentAngle = 0;
                                         params极耳涂布内翻检测.m_bUsePositionFollow = true;
                                         if(params极耳涂布内翻检测.m_bIsEnable)
@@ -2554,6 +2558,10 @@ namespace Frame_Core.业务类
                         AppLog.Debug($"流程{PluginIntersection.moduleInfo.ProcessID}的{PluginIntersection.moduleInfo.ModuleName}执行失败");
                     }
 
+                    PointInfo 基准点 = Product尺寸.CrossPointInfos
+                        .LastOrDefault(c => c.ModuleName == 基准点来源模块)?.reference_point
+                        ?? new PointInfo { Row = 0, Col = 0 };
+
                     #endregion
 
                     #region 凸点测量检测模块执行
@@ -2576,8 +2584,8 @@ namespace Frame_Core.业务类
                             ParamsV角凸点1.m_fBaseCol = point基准.Col;
                             ParamsV角凸点1.m_fBaseRow = point基准.Row;
                             ParamsV角凸点1.m_fBaseAngle = 0;
-                            ParamsV角凸点1.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - Cross粗定位工具PointInfo.reference_point.Col;
-                            ParamsV角凸点1.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - Cross粗定位工具PointInfo.reference_point.Row;
+                            ParamsV角凸点1.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                            ParamsV角凸点1.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                             //ParamsV角凸点1.m_fCurrentRow = 0;
                             if (PluginV角凸点1.ExecuteObj())
                             {
@@ -2611,8 +2619,8 @@ namespace Frame_Core.业务类
                             ParamsV角凸点2.m_fBaseCol = point基准.Col;
                             ParamsV角凸点2.m_fBaseRow = point基准.Row;
                             ParamsV角凸点2.m_fBaseAngle = 0;
-                            ParamsV角凸点2.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - Cross粗定位工具PointInfo.reference_point.Col;
-                            ParamsV角凸点2.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - Cross粗定位工具PointInfo.reference_point.Row;
+                            ParamsV角凸点2.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                            ParamsV角凸点2.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                             //ParamsV角凸点2.m_fCurrentRow = 0;
                             if (PluginV角凸点2.ExecuteObj())
                             {
@@ -2662,8 +2670,8 @@ namespace Frame_Core.业务类
                             params极片有无.m_fBaseCol = point基准.Col;
                             params极片有无.m_fBaseRow = point基准.Row;
                             // paramsBlobAnalysis.m_fBaseAngle = 0;
-                            params极片有无.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - Cross粗定位工具PointInfo.reference_point.Col;
-                            params极片有无.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - Cross粗定位工具PointInfo.reference_point.Row;
+                            params极片有无.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                            params极片有无.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                             // paramsBlobAnalysis.m_fCurrentAngle = 0;
                             params极片有无.m_bUsePositionFollow = true;
                             if(params极片有无.m_bIsEnable)
@@ -2736,8 +2744,8 @@ namespace Frame_Core.业务类
                         params顶部V角检测有无.m_fBaseCol = point基准.Col;
                         params顶部V角检测有无.m_fBaseRow = point基准.Row;
                         // paramsBlobAnalysis.m_fBaseAngle = 0;
-                        params顶部V角检测有无.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - Cross粗定位工具PointInfo.reference_point.Col;
-                        params顶部V角检测有无.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - Cross粗定位工具PointInfo.reference_point.Row;
+                        params顶部V角检测有无.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                        params顶部V角检测有无.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                         // paramsBlobAnalysis.m_fCurrentAngle = 0;
                         params顶部V角检测有无.m_bUsePositionFollow = true;
                         if(params顶部V角检测有无.m_bIsEnable)
@@ -2964,6 +2972,20 @@ namespace Frame_Core.业务类
                 return 兜底.ho_image.CopyObj(1, -1);
             }
             return null;
+        }
+
+        /// <summary>流程模块重建后重注入位置跟随的基准点来源，保证界面显示与代码绑定一致。</summary>
+        public override void RefreshFollowSources()
+        {
+            foreach (var item in Project.Instance.m_ProcessList)
+            {
+                MarkReferenceSource(item.process,
+                    "极耳左侧交点", "极片右侧抓边", "极耳右侧抓边", "极片AT抓边",
+                    "左侧V角凸点1", "左侧V角凸点2", "右侧V角凸点1", "右侧V角凸点2",
+                    "左底部V角检测有无", "右底部V角检测有无", "极片有无",
+                    "极耳翻折检测", "极耳余料检测", "极耳涂布内翻检测",
+                    "V角凸点1", "V角凸点2", "顶部V角检测有无");
+            }
         }
     }
 }

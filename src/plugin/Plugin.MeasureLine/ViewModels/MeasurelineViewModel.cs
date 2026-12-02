@@ -1,4 +1,4 @@
-using Frame_Core;
+﻿using Frame_Core;
 using Frame_Core.pluginParams;
 using HalconDotNet;
 using Microsoft.Win32;
@@ -34,6 +34,8 @@ namespace Plugin.MeasureLine.ViewModels
         private bool crosshairEnabled;
         private bool crosshairDragActive;
         private bool isFollowMenuOpen;
+        private string referenceSourceText = "未绑定";
+        private string referenceStatusText = string.Empty;
         private double[] horizontalProfile;
         private double[] verticalProfile;
 
@@ -43,8 +45,6 @@ namespace Plugin.MeasureLine.ViewModels
             LoadImageCommand = new RelayCommand<object>(_ => LoadImage());
             ToggleCrosshairCommand = new RelayCommand<object>(_ => ToggleCrosshair());
             FitWindowCommand = new RelayCommand<object>(_ => FitImage());
-            SetBasePoseCommand = new RelayCommand<object>(_ => SetBasePose());
-            SetCurrentPoseCommand = new RelayCommand<object>(_ => SetCurrentPose());
             CloseCommand = new RelayCommand<object>(_ => CloseFromHost());
         }
 
@@ -53,12 +53,12 @@ namespace Plugin.MeasureLine.ViewModels
         public ICommand ToggleCrosshairCommand { get; }
         public ICommand FitWindowCommand { get; }
         public ICommand CloseCommand { get; }
-        public ICommand SetBasePoseCommand { get; }
-        public ICommand SetCurrentPoseCommand { get; }
         public IPlugin PluginObject => pluginObject;
         public PluginParamsBase PluginParams => pluginParams;
         public HWindowControl MainHalconWindow => hWindowControl;
         public string StatusText { get => statusText; private set => SetProperty(ref statusText, value); }
+        public string ReferenceSourceText { get => referenceSourceText; private set => SetProperty(ref referenceSourceText, value); }
+        public string ReferenceStatusText { get => referenceStatusText; private set => SetProperty(ref referenceStatusText, value); }
         public string MouseInfo { get => mouseInfo; private set => SetProperty(ref mouseInfo, value); }
         public string Line1Status { get => line1Status; private set => SetProperty(ref line1Status, value); }
         public string Line1Info { get => line1Info; private set => SetProperty(ref line1Info, value); }
@@ -77,6 +77,7 @@ namespace Plugin.MeasureLine.ViewModels
             PullParamsToViewModel();
             InitHalconWindow();
             RefreshFromPluginParams(true);
+            RefreshReferenceInfo();
             //FocusHalconWindow();
         }
 
@@ -198,26 +199,35 @@ namespace Plugin.MeasureLine.ViewModels
             FocusHalconWindow();
         }
 
-        public void SetBasePose()
+        /// <summary>刷新位置跟随的基准点来源与状态（只读展示）。</summary>
+        private void RefreshReferenceInfo()
         {
-            Params.BaseRow = menuRow;
-            Params.BaseColumn = menuCol;
-            Params.BaseAngle = activeRoiAngle;
-            IsFollowMenuOpen = false;
-            CommitToPluginParams();
-            SyncOverlay(false);
-        }
+            string source = pluginParams == null ? null : pluginParams.m_strReferenceSourceModule;
+            ReferenceSourceText = string.IsNullOrWhiteSpace(source) ? "未绑定（旧配置）" : source;
 
-        public void SetCurrentPose()
-        {
-            Params.CurrentRow = menuRow;
-            Params.CurrentColumn = menuCol;
-            Params.CurrentAngle = activeRoiAngle;
-            Params.CurrentPoseValid = true;
-            Params.EnablePositionFollow = true;
-            IsFollowMenuOpen = false;
-            CommitToPluginParams();
-            SyncOverlay(false);
+            Frame_Core.Process process = pluginObject == null ? null : Frame_Core.PluginHost.Context.GetProcessById(pluginObject.moduleInfo.ProcessID);
+            Frame_Core.pluginParams.ParamsFindIntersection sourceParams = null;
+            if (process != null && !string.IsNullOrWhiteSpace(source))
+            {
+                sourceParams = process.GetModuleByName(source)?.PluginParams as Frame_Core.pluginParams.ParamsFindIntersection;
+            }
+
+            if (string.IsNullOrWhiteSpace(source))
+            {
+                ReferenceStatusText = string.Empty;
+            }
+            else if (sourceParams == null)
+            {
+                ReferenceStatusText = "模块不存在";
+            }
+            else if (sourceParams.m_bUseReferencePoint)
+            {
+                ReferenceStatusText = string.Format("已记录 R={0:F2}  C={1:F2}", sourceParams.m_fReferenceRow, sourceParams.m_fReferenceCol);
+            }
+            else
+            {
+                ReferenceStatusText = "未记录";
+            }
         }
 
         private void InitHalconWindow()

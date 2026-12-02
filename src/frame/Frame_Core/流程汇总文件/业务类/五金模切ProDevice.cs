@@ -1,4 +1,4 @@
-using Frame_Core;
+﻿using Frame_Core;
 using HalconDotNet;
 using LogTool;
 using System;
@@ -109,6 +109,9 @@ namespace Frame_Core.业务类
                 service.InitProcess();
                 service.OpeningThread();
             }
+
+            // 模块参数按实例文件重建后，重注入位置跟随来源（[XmlIgnore] 字段不会被 XML 带回）
+            RefreshFollowSources();
         }
 
         /// <summary>

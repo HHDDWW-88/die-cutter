@@ -1,4 +1,4 @@
-<UserControl x:Class="Plugin.BlobAnalysis.WPFArchitecture.WPFBlobAnalysis"
+﻿<UserControl x:Class="Plugin.BlobAnalysis.WPFArchitecture.WPFBlobAnalysis"
              x:Name="Root"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -192,16 +192,16 @@
                                         <StackPanel>
                                             <WrapPanel>
                                                 <CheckBox Content="启用位置跟随" IsChecked="{Binding EnablePositionFollow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                <Button Content="右键点设为 Base" Command="{Binding SetBaseFromMouseCommand}"/>
-                                                <Button Content="右键点设为 Current" Command="{Binding SetCurrentFromMouseCommand}"/>
                                             </WrapPanel>
+                                            <StackPanel Margin="0,8,0,0">
+                                                <TextBlock Text="基准点来源" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                <TextBlock Text="{Binding ReferenceSourceText}" Margin="0,0,0,2"/>
+                                                <TextBlock Text="{Binding ReferenceStatusText}" Margin="0,0,0,8"/>
+                                            </StackPanel>
                                             <UniformGrid Columns="2" Margin="0,8,0,0">
-                                                <TextBlock Text="Base Row"/><TextBox Text="{Binding BaseRow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                <TextBlock Text="Base Col"/><TextBox Text="{Binding BaseCol, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                <TextBlock Text="Base Angle"/><TextBox Text="{Binding BaseAngle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                <TextBlock Text="Current Row"/><TextBox Text="{Binding CurrentRow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                <TextBlock Text="Current Col"/><TextBox Text="{Binding CurrentCol, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                <TextBlock Text="Current Angle"/><TextBox Text="{Binding CurrentAngle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="Current Row"/><TextBlock Text="{Binding CurrentRow, StringFormat={}{0:F2}}"/>
+                                                <TextBlock Text="Current Col"/><TextBlock Text="{Binding CurrentCol, StringFormat={}{0:F2}}"/>
+                                                <TextBlock Text="Current Angle"/><TextBlock Text="{Binding CurrentAngle, StringFormat={}{0:F2}}"/>
                                             </UniformGrid>
                                         </StackPanel>
                                     </GroupBox>

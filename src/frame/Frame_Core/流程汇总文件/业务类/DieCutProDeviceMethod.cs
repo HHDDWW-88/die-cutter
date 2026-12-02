@@ -19,6 +19,18 @@ namespace Frame_Core.业务类
     /// </summary>
     public abstract class DieCutFlowAlgorithmBase : BaseProDevice
     {
+        /// <summary>位置跟随的基准点来源模块名；改绑定时只改这里，界面显示与取数同源。</summary>
+        protected const string 基准点来源模块 = "粗定位工具";
+
+        /// <summary>给流程内指定模块写入位置跟随的基准点来源模块名。</summary>
+        protected static void MarkReferenceSource(Process process, params string[] moduleNames)
+        {
+            foreach (string name in moduleNames)
+            {
+                PluginParamsBase p = process.GetModuleByName(name)?.PluginParams;
+                if (p != null) p.m_strReferenceSourceModule = 基准点来源模块;
+            }
+        }
 
         /// <summary>
         /// 执行粗定位插件并梳理结果，生成基准点、边线数据及可视化十字标记。
@@ -174,7 +186,7 @@ namespace Frame_Core.业务类
                 point = pointBase,
                 reference_point = paramsFindIntersection.m_bUseReferencePoint
                     ? new PointInfo { Row = paramsFindIntersection.m_fReferenceRow, Col = paramsFindIntersection.m_fReferenceCol, bIsSuccess = true, ModuleName = modName, nProcessID = processID }
-                    : new PointInfo { ModuleName = modName, nProcessID = processID }
+                    : new PointInfo { Row = 0, Col = 0, ModuleName = modName, nProcessID = processID }
             };
             crossPointInfos.Add(outCrossGroup);
 
@@ -346,7 +358,7 @@ namespace Frame_Core.业务类
                 bIsSuccess=pointCurrent.bIsSuccess,
                 reference_point = paramsFindIntersection.m_bUseReferencePoint
                     ? new PointInfo { Row = paramsFindIntersection.m_fReferenceRow, Col = paramsFindIntersection.m_fReferenceCol, bIsSuccess = true, ModuleName = modName, nProcessID = processID }
-                    : new PointInfo { ModuleName = modName, nProcessID = processID }
+                    : new PointInfo { Row = 0, Col = 0, ModuleName = modName, nProcessID = processID }
             };
             crossPointInfos.Add(outCrossGroup);
 
@@ -519,7 +531,7 @@ namespace Frame_Core.业务类
                 bIsSuccess= pointCurrent.bIsSuccess,
                 reference_point = paramsFindIntersection.m_bUseReferencePoint
                     ? new PointInfo { Row = paramsFindIntersection.m_fReferenceRow, Col = paramsFindIntersection.m_fReferenceCol, bIsSuccess = true, ModuleName = modName, nProcessID = processID }
-                    : new PointInfo { ModuleName = modName, nProcessID = processID }
+                    : new PointInfo { Row = 0, Col = 0, ModuleName = modName, nProcessID = processID }
             };
          
 

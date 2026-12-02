@@ -36,6 +36,8 @@ namespace Plugin.ReusableMeasureDetect.ViewModels
         private double menuCol = double.NaN;
         private double activeRoiAngle;
         private bool isFollowMenuOpen;
+        private string referenceSourceText = "未绑定";
+        private string referenceStatusText = string.Empty;
         private string followOffsetText = "跟随偏差：X=--  Y=--  R=--";
 
         /// <summary>
@@ -49,8 +51,6 @@ namespace Plugin.ReusableMeasureDetect.ViewModels
             DemoPointsCommand = new RelayCommand<object>(_ => GenerateDemoPointsAndRun());
             FitWindowCommand = new RelayCommand<object>(_ => FitWindow());
             ResetRoiFromPointsCommand = new RelayCommand<object>(_ => ResetRoiFromPoints());
-            SetBasePoseCommand = new RelayCommand<object>(_ => SetBasePose());
-            SetCurrentPoseCommand = new RelayCommand<object>(_ => SetCurrentPose());
         }
 
         /// <summary>
@@ -62,8 +62,6 @@ namespace Plugin.ReusableMeasureDetect.ViewModels
         public ICommand DemoPointsCommand { get; }
         public ICommand FitWindowCommand { get; }
         public ICommand ResetRoiFromPointsCommand { get; }
-        public ICommand SetBasePoseCommand { get; }
-        public ICommand SetCurrentPoseCommand { get; }
         /// <summary>
         /// 当前绑定的插件对象。
         /// </summary>
@@ -92,6 +90,18 @@ namespace Plugin.ReusableMeasureDetect.ViewModels
         {
             get { return statusText; }
             private set { SetProperty(ref statusText, value); }
+        }
+
+        public string ReferenceSourceText
+        {
+            get { return referenceSourceText; }
+            private set { SetProperty(ref referenceSourceText, value); }
+        }
+
+        public string ReferenceStatusText
+        {
+            get { return referenceStatusText; }
+            private set { SetProperty(ref referenceStatusText, value); }
         }
 
         public string StatusBarText
@@ -531,6 +541,7 @@ namespace Plugin.ReusableMeasureDetect.ViewModels
             RefreshFollowOffsetText();
             RefreshResultRows();
             UpdateStatusBarText();
+            RefreshReferenceInfo();
             OnPropertyChanged(string.Empty);
         }
 
@@ -736,38 +747,35 @@ namespace Plugin.ReusableMeasureDetect.ViewModels
             StatusText = "已适应显示 / Fit view";
         }
 
-        /// <summary>
-        /// 将当前右键坐标和 ROI 角度保存为位置跟随基准位姿。
-        /// </summary>
-        private void SetBasePose()
+        /// <summary>刷新位置跟随的基准点来源与状态（只读展示）。</summary>
+        private void RefreshReferenceInfo()
         {
-            EnsureParams();
-            UpdateMenuPoseFromRoiIfNeeded();
-            pluginParams.m_fBaseRow = menuRow;
-            pluginParams.m_fBaseCol = menuCol;
-            pluginParams.m_fBaseAngle = activeRoiAngle;
-            IsFollowMenuOpen = false;
-            NotifyFollowProperties();
-            RefreshFollowOffsetText();
-            RenderOverlay();
-        }
+            string source = pluginParams == null ? null : pluginParams.m_strReferenceSourceModule;
+            ReferenceSourceText = string.IsNullOrWhiteSpace(source) ? "未绑定（旧配置）" : source;
 
-        /// <summary>
-        /// 将当前右键坐标和 ROI 角度保存为位置跟随当前位姿，并立即重新运行检测。
-        /// </summary>
-        private void SetCurrentPose()
-        {
-            EnsureParams();
-            UpdateMenuPoseFromRoiIfNeeded();
-            pluginParams.m_fCurrentRow = menuRow;
-            pluginParams.m_fCurrentCol = menuCol;
-            pluginParams.m_fCurrentAngle = activeRoiAngle;
-            pluginParams.m_bCurrentPoseValid = true;
-            pluginParams.m_bUsePositionFollow = true;
-            IsFollowMenuOpen = false;
-            NotifyFollowProperties();
-            RefreshFollowOffsetText();
-            RunFromHost();
+            Frame_Core.Process process = pluginObject == null ? null : Frame_Core.PluginHost.Context.GetProcessById(pluginObject.moduleInfo.ProcessID);
+            ParamsFindIntersection sourceParams = null;
+            if (process != null && !string.IsNullOrWhiteSpace(source))
+            {
+                sourceParams = process.GetModuleByName(source)?.PluginParams as ParamsFindIntersection;
+            }
+
+            if (string.IsNullOrWhiteSpace(source))
+            {
+                ReferenceStatusText = string.Empty;
+            }
+            else if (sourceParams == null)
+            {
+                ReferenceStatusText = "模块不存在";
+            }
+            else if (sourceParams.m_bUseReferencePoint)
+            {
+                ReferenceStatusText = string.Format("已记录 R={0:F2}  C={1:F2}", sourceParams.m_fReferenceRow, sourceParams.m_fReferenceCol);
+            }
+            else
+            {
+                ReferenceStatusText = "未记录";
+            }
         }
 
         /// <summary>

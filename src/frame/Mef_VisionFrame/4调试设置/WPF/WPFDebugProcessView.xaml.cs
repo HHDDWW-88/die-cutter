@@ -1,4 +1,4 @@
-using Frame_Core;
+﻿using Frame_Core;
 using Frame_MetalRun;
 using System;
 using System.Collections.Generic;
@@ -273,6 +273,72 @@ namespace Mef_VisionFrame.调试设置.WPF
         {
             Project.Instance.SaveProject();
             SetStatus("流程已保存");
+        }
+
+        /// <summary>
+        /// 为当前选中流程的所有插件统一载入同一张图像，省去先仿真/运行才能取图。
+        /// 只写插件参数里的 ho_Image（[XmlIgnore]，不落 XML），不影响生产运行时的取图。
+        /// </summary>
+        private void BtnLoadImage_Click(object sender, RoutedEventArgs e)
+        {
+            if (currentProcess == null)
+            {
+                SetStatus("请先在左侧选择一个流程");
+                return;
+            }
+
+            if (Project.Instance.Is五金模切)
+            {
+                MetalRunController run = MetalRun;
+                if (run != null &&
+                    (run.State == MetalRunState.Running ||
+                     run.State == MetalRunState.Stopping ||
+                     run.State == MetalRunState.Faulted))
+                {
+                    MessageBox.Show("生产运行/停止/故障状态下不能加载图像。", "提示");
+                    return;
+                }
+            }
+
+            Microsoft.Win32.OpenFileDialog dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "图像文件|*.bmp;*.jpg;*.jpeg;*.png;*.tif;*.tiff|所有文件|*.*"
+            };
+            if (dialog.ShowDialog() != true) return;
+
+            int loaded = 0;
+            int skipped = 0;
+            HalconDotNet.HObject source = null;
+            try
+            {
+                source = new HalconDotNet.HImage(dialog.FileName);
+                foreach (IPlugin module in currentProcess.m_ModuleObjList)
+                {
+                    if (module == null || module.PluginParams == null) { skipped++; continue; }
+
+                    System.Reflection.FieldInfo field = module.PluginParams.GetType()
+                        .GetField("ho_Image", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+                    if (field == null || field.FieldType != typeof(HalconDotNet.HObject)) { skipped++; continue; }
+
+                    HalconDotNet.HObject oldImage = field.GetValue(module.PluginParams) as HalconDotNet.HObject;
+                    field.SetValue(module.PluginParams, source.CopyObj(1, -1));
+                    try { oldImage?.Dispose(); } catch { }
+                    loaded++;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("加载图像失败：" + ex.Message, "提示");
+                return;
+            }
+            finally
+            {
+                try { source?.Dispose(); } catch { }
+            }
+
+            RefreshModuleList();
+            SetStatus(string.Format("已为流程「{0}」载入图像：{1} 个模块，跳过 {2} 个",
+                currentProcess.processInfo.ProcessName, loaded, skipped));
         }
 
         private void BtnAddModule_Click(object sender, RoutedEventArgs e)

@@ -1,4 +1,4 @@
-<UserControl x:Class="Plugin.FindIntersection.FindIntersectionWpfView"
+﻿<UserControl x:Class="Plugin.FindIntersection.FindIntersectionWpfView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrl="clr-namespace:Plugin.FindIntersection.Controls"
@@ -77,18 +77,6 @@
                     MouseMoveCommand="{Binding MouseMoveCommand}"
                     RightMouseDownCommand="{Binding RightMouseDownCommand}"
                     RightMouseUpCommand="{Binding RightMouseUpCommand}"/>
-
-                <Popup Placement="MousePoint" StaysOpen="False" AllowsTransparency="True"
-                       IsOpen="{Binding IsFollowMenuOpen, Mode=TwoWay}">
-                    <Border Background="{DynamicResource Surface.PanelDeep}" BorderBrush="{DynamicResource Accent.Secondary}" BorderThickness="1" Padding="4">
-                        <StackPanel>
-                            <Button Style="{StaticResource ToolButton}" MinWidth="132" Margin="0,0,0,4"
-                                    Content="设置基坐标基准" Command="{Binding SetBasePoseCommand}"/>
-                            <Button Style="{StaticResource ToolButton}" MinWidth="132" Margin="0"
-                                    Content="设置当前输入坐标" Command="{Binding SetCurrentPoseCommand}"/>
-                        </StackPanel>
-                    </Border>
-                </Popup>
 
                 <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
                            Text="加载图片后显示  ViewROI"
@@ -312,35 +300,25 @@
                         <ScrollViewer Padding="14" VerticalScrollBarVisibility="Auto">
                             <StackPanel>
                                 <CheckBox Content="启用位置跟随" IsChecked="{Binding Params.EnablePositionFollow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Foreground="{DynamicResource Text.Primary}" Margin="0,0,0,12"/>
-                                <TextBlock Text="基准位置" Foreground="{DynamicResource Accent.Secondary}" FontWeight="Bold" Margin="0,0,0,8"/>
-                                <UniformGrid Columns="2">
-                                    <StackPanel Margin="0,0,8,0">
-                                        <TextBlock Text="基准行"/>
-                                        <ctrl2:NumericBox Value="{Binding Params.BaseRow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Increment="1" DecimalPlaces="2"/>
-                                    </StackPanel>
-                                    <StackPanel>
-                                        <TextBlock Text="基准列"/>
-                                        <ctrl2:NumericBox Value="{Binding Params.BaseColumn, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Increment="1" DecimalPlaces="2"/>
-                                    </StackPanel>
-                                    <StackPanel Margin="0,0,8,0">
-                                        <TextBlock Text="基准角度"/>
-                                        <ctrl2:NumericBox Value="{Binding Params.BaseAngle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Increment="0.1" DecimalPlaces="3"/>
-                                    </StackPanel>
-                                </UniformGrid>
+                                <TextBlock Text="基准点来源" Foreground="{DynamicResource Accent.Secondary}" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <TextBlock Text="{Binding ReferenceSourceText}" Foreground="{DynamicResource Text.Primary}" Margin="0,0,0,4"/>
+                                <TextBlock Text="{Binding ReferenceStatusText}" Foreground="{DynamicResource Text.Primary}" Margin="0,0,0,12"/>
+                                <TextBlock Text="本工具基准点" Foreground="{DynamicResource Accent.Secondary}" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <TextBlock Text="{Binding OwnReferenceText}" Foreground="{DynamicResource Text.Primary}" Margin="0,0,0,8"/>
                                 <Separator Margin="0,8,0,12" Background="{DynamicResource Line.Normal}"/>
                                 <TextBlock Text="当前输入位置" Foreground="{DynamicResource Accent.Secondary}" FontWeight="Bold" Margin="0,0,0,8"/>
                                 <UniformGrid Columns="2">
                                     <StackPanel Margin="0,0,8,0">
                                         <TextBlock Text="当前行"/>
-                                        <ctrl2:NumericBox Value="{Binding Params.CurrentRow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Increment="1" DecimalPlaces="2"/>
+                                        <TextBlock Text="{Binding Params.CurrentRow, StringFormat={}{0:F2}}" Foreground="{DynamicResource Text.Primary}"/>
                                     </StackPanel>
                                     <StackPanel>
                                         <TextBlock Text="当前列"/>
-                                        <ctrl2:NumericBox Value="{Binding Params.CurrentColumn, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Increment="1" DecimalPlaces="2"/>
+                                        <TextBlock Text="{Binding Params.CurrentColumn, StringFormat={}{0:F2}}" Foreground="{DynamicResource Text.Primary}"/>
                                     </StackPanel>
                                     <StackPanel Margin="0,0,8,0">
                                         <TextBlock Text="当前角度"/>
-                                        <ctrl2:NumericBox Value="{Binding Params.CurrentAngle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Increment="0.1" DecimalPlaces="3"/>
+                                        <TextBlock Text="{Binding Params.CurrentAngle, StringFormat={}{0:F3}}" Foreground="{DynamicResource Text.Primary}"/>
                                     </StackPanel>
                                 </UniformGrid>
                             </StackPanel>
