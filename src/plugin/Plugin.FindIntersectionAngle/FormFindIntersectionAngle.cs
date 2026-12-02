@@ -326,6 +326,7 @@ namespace Plugin.FindIntersectionAngle
             roiController.setROIShape(roi);
             roiController.roiMode.createROI(roi.midC, roi.midR);
             roiController.ROIList.Add(roiController.roiMode);
+            roiController.EndCreateRoi();
 
             ROIRectangle2 roiMode = roiController.roiMode as ROIRectangle2;
             if (roiMode == null) return;

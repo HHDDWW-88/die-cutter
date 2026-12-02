@@ -1,8 +1,7 @@
-using System;
+ï»¿using System;
 using System.Collections;
 using HalconDotNet;
 using System.Windows.Forms;
-using System.Collections.Generic;
 namespace ViewROI
 {
     public delegate void IconicDelegate(int val);
@@ -11,35 +10,41 @@ namespace ViewROI
 
 
     /// <summary>
-    /// Õâ¸öÀàÊÇHALCON´°¿ÚHWindowµÄÒ»¸ö°ü×°Àà¡£HWndCtrl¸ºÔğ¿ÉÊÓ»¯¡£
-    ///Äã¿ÉÒÔÍ¨¹ıGUI×é¼şÊäÈë»òÊó±êÒÆ¶¯ºÍËõ·ÅÀ´¸Ä±äÍ¼Ïñ¡£
-    ///HWndCtrlÀàÊ¹ÓÃÒ»¸öÍ¼ĞÎ¶ÑÕ»À´¹ÜÀíÏÔÊ¾µÄÍ¼±ê¶ÔÏó¡£
-    ///Ã¿¸ö¶ÔÏó¶¼Á´½Óµ½Ò»¸ögraphical »·¾³£¬¸ÃÉÏ»·¾³¾ö¶¨ÈçºÎ»æÖÆ¶ÔÏó¡£
-    ///¿ÉÒÔÍ¨¹ıµ÷ÓÃchangeGraphicSettings()À´¸ü¸Ä»·¾³¡£
-    ///Í¼ĞÎ»¯µÄ¡°Ä£Ê½¡±ÊÇÓÉGraphicsContextÀàºÍHDevelopÖĞÌá¹©µÄdev_set_*Ó³Éä¶¨ÒåµÄ¡£
+    /// è¿™ä¸ªç±»æ˜¯HALCONçª—å£HWindowçš„ä¸€ä¸ªåŒ…è£…ç±»ã€‚HWndCtrlè´Ÿè´£å¯è§†åŒ–ã€‚
+    ///ä½ å¯ä»¥é€šè¿‡GUIç»„ä»¶è¾“å…¥æˆ–é¼ æ ‡ç§»åŠ¨å’Œç¼©æ”¾æ¥æ”¹å˜å›¾åƒã€‚
+    ///HWndCtrlç±»ä½¿ç”¨ä¸€ä¸ªå›¾å½¢å †æ ˆæ¥ç®¡ç†æ˜¾ç¤ºçš„å›¾æ ‡å¯¹è±¡ã€‚
+    ///æ¯ä¸ªå¯¹è±¡éƒ½é“¾æ¥åˆ°ä¸€ä¸ªgraphical ç¯å¢ƒï¼Œè¯¥ä¸Šç¯å¢ƒå†³å®šå¦‚ä½•ç»˜åˆ¶å¯¹è±¡ã€‚
+    ///å¯ä»¥é€šè¿‡è°ƒç”¨changeGraphicSettings()æ¥æ›´æ”¹ç¯å¢ƒã€‚
+    ///å›¾å½¢åŒ–çš„â€œæ¨¡å¼â€æ˜¯ç”±GraphicsContextç±»å’ŒHDevelopä¸­æä¾›çš„dev_set_*æ˜ å°„å®šä¹‰çš„ã€‚
 	/// </summary>
-	public class HWndCtrl
+	public class HWndCtrl : IDisposable
     {
 
-        public delegate void ReDrawDelegate();//¶¨ÒåÖ±ÏßÄâºÏÎ¯ÍĞ                                
-        public event ReDrawDelegate ReDrawEvent; //¶¨ÒåÖ±ÏßÄâºÏÊÂ¼ş   
+        public delegate void ReDrawDelegate();//å®šä¹‰ç›´çº¿æ‹Ÿåˆå§”æ‰˜                                
+        public event ReDrawDelegate ReDrawEvent; //å®šä¹‰ç›´çº¿æ‹Ÿåˆäº‹ä»¶
 
-        public delegate void ImageProcessingDelegate();//¶¨ÒåÍ¼Ïñ´¦ÀíÎ¯ÍĞ                                
-        public event ImageProcessingDelegate ImageProcessingEvent; //¶¨ÒåÍ¼Ïñ´¦ÀíÊÂ¼ş
+        public delegate void ImageProcessingDelegate();//å®šä¹‰å›¾åƒå¤„ç†å§”æ‰˜                                
+        public event ImageProcessingDelegate ImageProcessingEvent; //å®šä¹‰å›¾åƒå¤„ç†äº‹ä»¶
         public bool bl_RoiOperateFlag = true;
 
+        /// <summary>
+        /// ä¸º true æ—¶å³ä½¿å…³é—­ ROI æ“ä½œä¹Ÿç»˜åˆ¶ ROIã€‚
+        /// CombineLineCross çš„æ—¢æœ‰è¡Œä¸ºä¾èµ–è¯¥å¼€å…³ï¼Œé»˜è®¤ falseã€‚
+        /// </summary>
+        public bool bl_RoiAlwaysPaintRoi = false;
 
 
-        /// <summary>Êó±êÊÂ¼ş²»Ö´ĞĞÈÎºÎ²Ù×÷</summary>
+
+        /// <summary>é¼ æ ‡äº‹ä»¶ä¸æ‰§è¡Œä»»ä½•æ“ä½œ</summary>
         public const int MODE_VIEW_NONE = 10;
 
-        /// <summary>Êó±êÊÂ¼şÖ´ĞĞËõ·Å</summary>
+        /// <summary>é¼ æ ‡äº‹ä»¶æ‰§è¡Œç¼©æ”¾</summary>
         public const int MODE_VIEW_ZOOM = 11;
 
-        /// <summary>Êó±êÊÂ¼şÖ´ĞĞÒÆ¶¯</summary>
+        /// <summary>é¼ æ ‡äº‹ä»¶æ‰§è¡Œç§»åŠ¨</summary>
         public const int MODE_VIEW_MOVE = 12;
 
-        /// <summary>Êó±êÊÂ¼şÖ´ĞĞ·Å´ó</summary>
+        /// <summary>é¼ æ ‡äº‹ä»¶æ‰§è¡Œæ”¾å¤§</summary>
         public const int MODE_VIEW_ZOOMWINDOW = 13;
 
 
@@ -49,21 +54,21 @@ namespace ViewROI
 
 
         /// <summary>
-        /// ÃèÊöÍ¼Ïñ¸üĞÂµÄ³£Á¿
+        /// æè¿°å›¾åƒæ›´æ–°çš„å¸¸é‡
         /// </summary>
         public const int EVENT_UPDATE_IMAGE = 31;
         /// <summary>
-        /// ÃèÊö¶ÁÈ¡Í¼Ïñ´íÎóµÄ³£Á¿
+        /// æè¿°è¯»å–å›¾åƒé”™è¯¯çš„å¸¸é‡
         /// </summary>
         public const int ERR_READING_IMG = 32;
         /// <summary> 
-        /// ÃèÊö¶¨Òå graphical context´íÎóµÄ³£Á¿
+        /// æè¿°å®šä¹‰ graphical contexté”™è¯¯çš„å¸¸é‡
         /// </summary>
         public const int ERR_DEFINING_GC = 33;
 
         /// <summary> 
-        ///HALCON¶ÔÏóµÄ×î´óÊıÁ¿£¬¿ÉÒÔ·ÅÔÚÍ¼ĞÎ¶ÑÕ»Ã»ÓĞËğÊ§¡£
-        ///Ã¿¶îÍâÔö¼ÓÒ»¸ö¶ÔÏó£¬µÚÒ»¸öÌõÄ¿½«´Ó¶ÑÕ»ÖĞÉ¾³ı¡£
+        ///HALCONå¯¹è±¡çš„æœ€å¤§æ•°é‡ï¼Œå¯ä»¥æ”¾åœ¨å›¾å½¢å †æ ˆæ²¡æœ‰æŸå¤±ã€‚
+        ///æ¯é¢å¤–å¢åŠ ä¸€ä¸ªå¯¹è±¡ï¼Œç¬¬ä¸€ä¸ªæ¡ç›®å°†ä»å †æ ˆä¸­åˆ é™¤ã€‚
         /// </summary>
         private const int MAXNUMOBJLIST = 1;
 
@@ -82,11 +87,11 @@ namespace ViewROI
         /// </summary>
         private ROIController roiManager;
 
-        /* dispROIÊÇÒ»¸öflag£¬ÓÃÀ´ÖªµÀºÎÊ±½«ROIÄ£ĞÍÌí¼Óµ½»æÖÆÀı³ÌÖĞ£¬ÒÔ¼°ROI¶ÔÏóÊÇ·ñÏìÓ¦µÄÊó±êÊÂ¼ş */
+        /* dispROIæ˜¯ä¸€ä¸ªflagï¼Œç”¨æ¥çŸ¥é“ä½•æ—¶å°†ROIæ¨¡å‹æ·»åŠ åˆ°ç»˜åˆ¶ä¾‹ç¨‹ä¸­ï¼Œä»¥åŠROIå¯¹è±¡æ˜¯å¦å“åº”çš„é¼ æ ‡äº‹ä»¶ */
         private int dispROI;
 
 
-        /* »ù´¡²ÎÊı, Èç ´°¿Ú³ß´çºÍÍ¼Ïñ³ß´ç */
+        /* åŸºç¡€å‚æ•°, å¦‚ çª—å£å°ºå¯¸å’Œå›¾åƒå°ºå¯¸ */
         private int windowWidth;
         private int windowHeight;
         private int imageWidth;
@@ -497,7 +502,7 @@ namespace ViewROI
                 viewPort.ImagePart = rect;
                 repaint(viewPort.HalconWindow);
             }
-            catch (Exception ee)
+            catch (Exception)
             { }
 
         }
@@ -514,13 +519,12 @@ namespace ViewROI
 
             if (ho_Image_Changed != null)
             {
-                HTuple Width, Height;
-                HOperatorSet.GetImageSize(ho_Image_Changed, out  Width, out  Height);
-                HOperatorSet.SetPart(window, 0, 0, Height, Width);
-                window.DispObj(ho_Image_Changed);
+                //HOperatorSet.GetImageSize(ho_Image_Changed, out HTuple Width, out HTuple Height);
+                //HOperatorSet.SetPart(window, 0, 0, Height, Width);
+                 window.DispObj(ho_Image_Changed);
             }
 
-            if (roiManager != null & (dispROI == MODE_INCLUDE_ROI)&bl_RoiOperateFlag)
+            if (roiManager != null & (dispROI == MODE_INCLUDE_ROI) & (bl_RoiOperateFlag || bl_RoiAlwaysPaintRoi))
                 roiManager.paintData(window);
 
             HSystem.SetSystem("flush_graphic", "true");
@@ -531,8 +535,7 @@ namespace ViewROI
             if (ReDrawEvent != null)
                 ReDrawEvent();
 
-           // ImageShowEvent?.Invoke();
-
+            
             //mGC.stateOfSettings.Clear();
         }
 
@@ -540,8 +543,66 @@ namespace ViewROI
         /*                      GRAPHICSSTACK                               */
         /********************************************************************/
 
+        ///// <summary>
+        /////å°†ä¸€ä¸ªå›¾å½¢å¯¹è±¡æ·»åŠ åˆ°å›¾å½¢å †æ ˆä¸­ï¼Œç±»ä¼¼äºä¸ºHDevelopå›¾å½¢å †æ ˆå®šä¹‰å®ƒçš„æ–¹å¼ã€‚
+        ///// </summary>
+        ///// <param name="obj">Iconic object</param>
+        //public void addIconicVar(HObject obj)
+        //{
+        //    HObjectEntry entry;
+
+        //    if (obj == null)
+        //        return;
+
+        //    if (obj is HImage)
+        //    {
+        //        double win_Width, win_Height;
+        //        string s;
+        //        win_Width = viewPort.WindowSize.Width;
+        //        win_Height = viewPort.WindowSize.Height;
+        //        ((HImage)obj).GetImagePointer1(out s, out imageWidth, out imageHeight);
+        //        //HOperatorSet.GetImageSize(obj, out HTuple _imageWidth, out HTuple _imageHeight);
+        //        //imageWidth=_imageWidth.I; imageHeight=_imageHeight.I;
+        //        double imgAspectRatio = Convert.ToDouble(imageWidth) / Convert.ToDouble(imageHeight);
+        //        double winAspectRatio = Convert.ToDouble(win_Width) / Convert.ToDouble(win_Height);
+
+        //        try
+        //        {
+        //            hv_StartX = hv_StartY = hv_EndX = hv_EndY = 0;
+
+        //            if (imgAspectRatio > winAspectRatio)
+        //            {
+        //                //è¶…å®½å›¾åƒ
+        //                hv_StartY = 0;
+        //                zoomWndFactor = imageWidth / win_Width;
+        //                hv_StartX = -(win_Height - imageHeight / zoomWndFactor) / 2 * zoomWndFactor;
+        //            }
+        //            if (imgAspectRatio <= winAspectRatio)
+        //            {
+        //                //è¶…é«˜å›¾åƒ                
+        //                hv_StartX = 0;
+        //                zoomWndFactor = imageHeight / win_Height;
+        //                hv_StartY = -(win_Width - imageWidth / zoomWndFactor) / 2 * zoomWndFactor;
+        //            }
+        //            hv_EndX = imageHeight - hv_StartX * 2;
+        //            hv_EndY = imageWidth - hv_StartY * 2;
+        //            setImagePart((int)hv_StartX, (int)hv_StartY, (int)hv_EndX, (int)hv_EndY);
+
+        //        }
+        //        catch (Exception)
+        //        {
+        //        }
+
+        //    }
+
+        //    entry = new HObjectEntry(obj, mGC.copyContextList());
+
+        //    ho_Image_Changed = ho_Image = entry.HObj;
+
+        //}
+
         /// <summary>
-        ///½«Ò»¸öÍ¼ĞÎ¶ÔÏóÌí¼Óµ½Í¼ĞÎ¶ÑÕ»ÖĞ£¬ÀàËÆÓÚÎªHDevelopÍ¼ĞÎ¶ÑÕ»¶¨ÒåËüµÄ·½Ê½¡£
+        ///å°†ä¸€ä¸ªå›¾å½¢å¯¹è±¡æ·»åŠ åˆ°å›¾å½¢å †æ ˆä¸­ï¼Œç±»ä¼¼äºä¸ºHDevelopå›¾å½¢å †æ ˆå®šä¹‰å®ƒçš„æ–¹å¼ã€‚
         /// </summary>
         /// <param name="obj">Iconic object</param>
         public void addIconicVar(HObject obj)
@@ -551,31 +612,43 @@ namespace ViewROI
             if (obj == null)
                 return;
 
-            if (obj is HImage)
+            if (obj is HObject)
             {
-                double win_Width, win_Height;
-                string s;
-                win_Width = viewPort.WindowSize.Width;
-                win_Height = viewPort.WindowSize.Height;
-                ((HImage)obj).GetImagePointer1(out s, out imageWidth, out imageHeight);
-
-                double imgAspectRatio = Convert.ToDouble(imageWidth) / Convert.ToDouble(imageHeight);
-                double winAspectRatio = Convert.ToDouble(win_Width) / Convert.ToDouble(win_Height);
-
                 try
                 {
+                    double win_Width, win_Height;
+                    string s;
+                    win_Width = viewPort.WindowSize.Width;
+                    win_Height = viewPort.WindowSize.Height;
+                    HTuple W, H;
+                    if (true)
+                    {
+                        HOperatorSet.GetImageSize(obj, out W, out H);
+                        imageWidth = Convert.ToInt32(W.D);
+                        imageHeight = Convert.ToInt32(H.D);
+                    }
+                    else
+                    {
+
+                        ((HImage)obj).GetImagePointer1(out s, out imageWidth, out imageHeight);
+                    }
+
+
+                    double imgAspectRatio = Convert.ToDouble(imageWidth) / Convert.ToDouble(imageHeight);
+                    double winAspectRatio = Convert.ToDouble(win_Width) / Convert.ToDouble(win_Height);
+
                     hv_StartX = hv_StartY = hv_EndX = hv_EndY = 0;
 
                     if (imgAspectRatio > winAspectRatio)
                     {
-                        //³¬¿íÍ¼Ïñ
+                        //è¶…å®½å›¾åƒ
                         hv_StartY = 0;
                         zoomWndFactor = imageWidth / win_Width;
                         hv_StartX = -(win_Height - imageHeight / zoomWndFactor) / 2 * zoomWndFactor;
                     }
                     if (imgAspectRatio <= winAspectRatio)
                     {
-                        //³¬¸ßÍ¼Ïñ                
+                        //è¶…é«˜å›¾åƒ                
                         hv_StartX = 0;
                         zoomWndFactor = imageHeight / win_Height;
                         hv_StartY = -(win_Width - imageWidth / zoomWndFactor) / 2 * zoomWndFactor;
@@ -597,7 +670,6 @@ namespace ViewROI
 
         }
 
-
         public string  Get_Mouseposition_and_Gray(HTuple hv_Window, HObject Image, HMouseEventArgs e)
         {
             HTuple ptC, ptR, hv_Button;
@@ -609,21 +681,21 @@ namespace ViewROI
                 HOperatorSet.GetMposition(hv_Window, out ptR, out ptC, out hv_Button);
                 row = (ptR).TupleInt();
                 col = (ptC).TupleInt();
-                if (Image != null && (row >= 0 && row <= Image_Height) && (col >= 0 && col <= Image_Width))//ÉèÖÃ3¸öÌõ¼şÏî£¬·ÀÖ¹³ÌĞò±ÀÀ£¡£
+                if (Image != null && (row >= 0 && row <= Image_Height) && (col >= 0 && col <= Image_Width))//è®¾ç½®3ä¸ªæ¡ä»¶é¡¹ï¼Œé˜²æ­¢ç¨‹åºå´©æºƒã€‚
                 {
-                    HOperatorSet.GetGrayval(Image, row, col, out grayval);                 //»ñÈ¡µ±Ç°µãµÄ»Ò¶ÈÖµ
-                    str = String.Format("R:{0}  C:{1}  Value:{2}",  row, col, grayval); //¸ñÊ½»¯×Ö·û´®
+                    HOperatorSet.GetGrayval(Image, row, col, out grayval);                 //è·å–å½“å‰ç‚¹çš„ç°åº¦å€¼
+                    str = String.Format("R:{0}  C:{1}  Value:{2}",  row, col, grayval); //æ ¼å¼åŒ–å­—ç¬¦ä¸²
 
                 }
                 else
                 {
-                    str = "R: ¡ª  C: ¡ª  Value: ¡ª "; //¸ñÊ½»¯×Ö·û´®
+                    str = "R: â€”  C: â€”  Value: â€” "; //æ ¼å¼åŒ–å­—ç¬¦ä¸²
                 }
             }
             catch (Exception)
             {
 
-                str = "R: ¡ª  C: ¡ª  Value: ¡ª "; //¸ñÊ½»¯×Ö·û´®
+                str = "R: â€”  C: â€”  Value: â€” "; //æ ¼å¼åŒ–å­—ç¬¦ä¸²
             }
 
             return str;
@@ -632,6 +704,63 @@ namespace ViewROI
 
 
 
+
+        /// <summary>D3MeasureDepth çš„é¼ æ ‡ç°åº¦è¯»å–ï¼ˆP1 åˆå¹¶ï¼‰ã€‚</summary>
+        public string Get_Mouseposition_and_Gray2(HTuple hv_Window, HObject Image, HMouseEventArgs e)
+        {
+            HTuple ptC, ptR, hv_Button;
+            HTuple row, col, grayval;
+            HTuple Image_Width, Image_Height;
+            try
+            {
+                HOperatorSet.GetImageSize(Image, out Image_Width, out Image_Height);
+                HOperatorSet.GetMposition(hv_Window, out ptR, out ptC, out hv_Button);
+                row = (ptR).TupleInt();
+                col = (ptC).TupleInt();
+                if (Image != null && (row >= 0 && row <= Image_Height) && (col >= 0 && col <= Image_Width))//è®¾ç½®3ä¸ªæ¡ä»¶é¡¹ï¼Œé˜²æ­¢ç¨‹åºå´©æºƒã€‚
+                {
+                    HOperatorSet.GetGrayval(Image, row, col, out grayval);                 //è·å–å½“å‰ç‚¹çš„ç°åº¦å€¼
+                    str = String.Format("Value:{0}",  grayval.D); //æ ¼å¼åŒ–å­—ç¬¦ä¸²
+
+                }
+                else
+                {
+                    str = " Value: â€” "; //æ ¼å¼åŒ–å­—ç¬¦ä¸²
+                }
+            }
+            catch (Exception)
+            {
+
+                str = " Value: â€” "; //æ ¼å¼åŒ–å­—ç¬¦ä¸²
+            }
+
+            return str;
+        }
+
+        /// <summary>é‡Šæ”¾äº‹ä»¶è®¢é˜…ä¸ç¼©æ”¾çª—å£ï¼›addIconicVar ä¼ å…¥çš„å›¾åƒç”±è°ƒç”¨æ–¹é‡Šæ”¾ã€‚</summary>
+        public void Dispose()
+        {
+            if (viewPort != null)
+            {
+                viewPort.HMouseUp -= mouseUp;
+                viewPort.HMouseDown -= mouseDown;
+                viewPort.HMouseMove -= mouseMoved;
+                viewPort.HMouseWheel -= mouseWheeled;
+            }
+
+            if (ZoomWindow != null)
+            {
+                ZoomWindow.Dispose();
+                ZoomWindow = null;
+            }
+
+            ReDrawEvent = null;
+            ImageProcessingEvent = null;
+            addInfoDelegate = null;
+            NotifyIconObserver = null;
+            roiManager = null;
+            viewPort = null;
+        }
 
     }//end of class
 }//end of namespace

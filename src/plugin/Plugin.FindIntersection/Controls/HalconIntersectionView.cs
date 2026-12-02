@@ -297,6 +297,7 @@ namespace Plugin.FindIntersection.Controls
                 display.RoiController.setROIShape(roi);
                 display.RoiController.roiMode.createROI(roi.midC, roi.midR);
                 display.RoiController.ROIList.Add(display.RoiController.roiMode);
+                display.RoiController.EndCreateRoi();
                 display.RoiController.resetROI();
             }
 

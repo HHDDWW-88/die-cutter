@@ -56,6 +56,11 @@
     <Reference Include="WindowsFormsIntegration" />
     <Reference Include="System.Xaml" />
     <Reference Include="System.Xml" />
+    <ProjectReference Include="..\..\ui\ViewROI\ViewROI.csproj">
+      <Project>{F4CE0BCA-BD30-45EE-9685-6731B3E958C5}</Project>
+      <Name>ViewROI</Name>
+      <Private>False</Private>
+    </ProjectReference>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Plugin.ReusableMeasureDetect.cs" />
@@ -69,16 +74,6 @@
     <Compile Include="PointFilters\ViewModels\RelayCommand.cs" />
     <Compile Include="PointFilters\ViewModels\PointFilterEditorViewModel.cs" />
     <Compile Include="Services\HalconViewRoiAdapter.cs" />
-    <Compile Include="ViewROI\GraphicsContext.cs" />
-    <Compile Include="ViewROI\HObjectEntry.cs" />
-    <Compile Include="ViewROI\HWndCtrl.cs" />
-    <Compile Include="ViewROI\ROI.cs" />
-    <Compile Include="ViewROI\ROICircle.cs" />
-    <Compile Include="ViewROI\ROICircularArc.cs" />
-    <Compile Include="ViewROI\ROIController.cs" />
-    <Compile Include="ViewROI\ROILine.cs" />
-    <Compile Include="ViewROI\ROIRectangle1.cs" />
-    <Compile Include="ViewROI\ROIRectangle2.cs" />
     <Compile Include="Core\JumpLineDetector.cs" />
     <Compile Include="Core\ConvexPeakDetectorCore.cs" />
     <Compile Include="Core\MeasureLineGrabEngine.cs" />

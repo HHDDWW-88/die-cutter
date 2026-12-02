@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using HalconDotNet;
 
 
@@ -58,11 +58,12 @@ namespace ViewROI
 		{
 			window.DispRectangle1(row1, col1, row2, col2);
 
-			window.DispRectangle2(row1, col1, 0, 5, 5);
-			window.DispRectangle2(row1, col2, 0, 5, 5);
-			window.DispRectangle2(row2, col2, 0, 5, 5);
-			window.DispRectangle2(row2, col1, 0, 5, 5);
-			window.DispRectangle2(midR, midC, 0, 5, 5);
+			// 四角与中心手柄按统一图像尺寸绘制，随图像一起缩放
+			DispHandle(window, row1, col1);
+			DispHandle(window, row1, col2);
+			DispHandle(window, row2, col2);
+			DispHandle(window, row2, col1);
+			DispHandle(window, midR, midC);
 		}
 
 		/// <summary> 
@@ -110,19 +111,19 @@ namespace ViewROI
 			switch (activeHandleIdx)
 			{
 				case 0:
-					window.DispRectangle2(row1, col1, 0, 5, 5);
+					DispHandle(window, row1, col1);
 					break;
 				case 1:
-					window.DispRectangle2(row1, col2, 0, 5, 5);
+					DispHandle(window, row1, col2);
 					break;
 				case 2:
-					window.DispRectangle2(row2, col2, 0, 5, 5);
+					DispHandle(window, row2, col2);
 					break;
 				case 3:
-					window.DispRectangle2(row2, col1, 0, 5, 5);
+					DispHandle(window, row2, col1);
 					break;
 				case 4:
-					window.DispRectangle2(midR, midC, 0, 5, 5);
+					DispHandle(window, midR, midC);
 					break;
 			}
 		}

@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Frame_Core;
+using FrameCommunity.Data;
 using HalconDotNet;
 using ViewROI;
 using System.IO;
@@ -181,10 +182,12 @@ namespace Plugin.CropImage
                 roiController.setROIShape(roiRectangle2);
                 roiController.roiMode.createROI(roiRectangle2.midC, roiRectangle2.midR);
                 roiController.ROIList.Add(roiController.roiMode);
+                roiController.EndCreateRoi();
 
                 roiController.setROIShape(roiRectangle1);
                 roiController.roiMode.createROI(roiRectangle1.midC, roiRectangle1.midR);
                 roiController.ROIList.Add(roiController.roiMode);
+                roiController.EndCreateRoi();
             }
 
             roiController.activeROIidx = -1;

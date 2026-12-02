@@ -68,13 +68,9 @@
     <CodeAnalysisRuleSet>MinimumRecommendedRules.ruleset</CodeAnalysisRuleSet>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="Frame_Core, Version=1.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+        <Reference Include="halcondotnetxl, Version=20.11.1.0, Culture=neutral, PublicKeyToken=4973bed59ddbf2b8, processorArchitecture=MSIL">
       <SpecificVersion>False</SpecificVersion>
-      <HintPath>..\..\frame\Frame_Core\obj\Debug\Frame_Core.dll</HintPath>
-    </Reference>
-    <Reference Include="halcondotnet, Version=20.11.1.0, Culture=neutral, PublicKeyToken=4973bed59ddbf2b8, processorArchitecture=MSIL">
-      <SpecificVersion>False</SpecificVersion>
-      <HintPath>..\..\frame\Frame_Core\DLL\halcondotnet.dll</HintPath>
+      <HintPath>..\..\..\dll\HalconDLL\halcondotnetxl.dll</HintPath>
     </Reference>
     <Reference Include="System" />
     <Reference Include="System.ComponentModel.Composition" />
@@ -103,16 +99,6 @@
       <DesignTime>True</DesignTime>
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
-    <Compile Include="ViewROI\GraphicsContext.cs" />
-    <Compile Include="ViewROI\HObjectEntry.cs" />
-    <Compile Include="ViewROI\HWndCtrl.cs" />
-    <Compile Include="ViewROI\ROI.cs" />
-    <Compile Include="ViewROI\ROICircle.cs" />
-    <Compile Include="ViewROI\ROICircularArc.cs" />
-    <Compile Include="ViewROI\ROIController.cs" />
-    <Compile Include="ViewROI\ROILine.cs" />
-    <Compile Include="ViewROI\ROIRectangle1.cs" />
-    <Compile Include="ViewROI\ROIRectangle2.cs" />
     <Compile Include="工具算子\CropAndTileOperator.cs" />
     <Compile Include="工具算子\窗体绘制算子.cs" />
   </ItemGroup>
@@ -135,9 +121,23 @@
   -->
   <ItemGroup>
     <!-- 插件基类在 Frame_PluginHost；Private=False 防止复制到 Plugins\ 造成双份程序集。 -->
+    <ProjectReference Include="..\..\frame\Frame_Core\Frame_Core.csproj">
+      <Project>{01127398-2CC7-4124-B966-FBFF69A7A0E5}</Project>
+      <Name>Frame_Core</Name>
+      <Private>False</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\..\frame\FrameCommunity\FrameCommunity.csproj">
+      <Project>{2E0BC248-E72A-4833-A851-20069A232648}</Project>
+      <Name>FrameCommunity</Name>
+    </ProjectReference>
     <ProjectReference Include="..\..\frame\Frame_PluginHost\Frame_PluginHost.csproj">
       <Project>{A1B2C3D4-0004-4E00-9000-000000000004}</Project>
       <Name>Frame_PluginHost</Name>
+      <Private>False</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\..\ui\ViewROI\ViewROI.csproj">
+      <Project>{F4CE0BCA-BD30-45EE-9685-6731B3E958C5}</Project>
+      <Name>ViewROI</Name>
       <Private>False</Private>
     </ProjectReference>
   </ItemGroup>

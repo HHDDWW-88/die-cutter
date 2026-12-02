@@ -68,16 +68,6 @@
     <Compile Include="ViewModels\BlobAnalysisViewModel.cs" />
     <Compile Include="ViewModels\FilterRuleParamViewModel.cs" />
     <Compile Include="ViewModels\RoiParamViewModel.cs" />
-    <Compile Include="ViewROI\GraphicsContext.cs" />
-    <Compile Include="ViewROI\HObjectEntry.cs" />
-    <Compile Include="ViewROI\HWndCtrl.cs" />
-    <Compile Include="ViewROI\ROI.cs" />
-    <Compile Include="ViewROI\ROICircle.cs" />
-    <Compile Include="ViewROI\ROICircularArc.cs" />
-    <Compile Include="ViewROI\ROIController.cs" />
-    <Compile Include="ViewROI\ROILine.cs" />
-    <Compile Include="ViewROI\ROIRectangle1.cs" />
-    <Compile Include="ViewROI\ROIRectangle2.cs" />
     <Compile Include="WPF架构\AddFilterRuleDialog.xaml.cs">
       <DependentUpon>AddFilterRuleDialog.xaml</DependentUpon>
     </Compile>
@@ -115,6 +105,11 @@
     <ProjectReference Include="..\..\infrastructure\LogTool\LogTool.csproj">
       <Project>{ee6d8f10-4cb8-4312-8847-5d7568be4fa0}</Project>
       <Name>LogTool</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\..\ui\ViewROI\ViewROI.csproj">
+      <Project>{F4CE0BCA-BD30-45EE-9685-6731B3E958C5}</Project>
+      <Name>ViewROI</Name>
+      <Private>False</Private>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

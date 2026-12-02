@@ -66,16 +66,6 @@
     </Compile>
     <Compile Include="Plugin.RectDetectEar.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="ViewROI\GraphicsContext.cs" />
-    <Compile Include="ViewROI\HObjectEntry.cs" />
-    <Compile Include="ViewROI\HWndCtrl.cs" />
-    <Compile Include="ViewROI\ROI.cs" />
-    <Compile Include="ViewROI\ROICircle.cs" />
-    <Compile Include="ViewROI\ROICircularArc.cs" />
-    <Compile Include="ViewROI\ROIController.cs" />
-    <Compile Include="ViewROI\ROILine.cs" />
-    <Compile Include="ViewROI\ROIRectangle1.cs" />
-    <Compile Include="ViewROI\ROIRectangle2.cs" />
     <Compile Include="工具类\SreachJROperator.cs" />
     <Compile Include="工具类\窗体绘制算子.cs" />
     <EmbeddedResource Include="FormRectDetectEar.resx">
@@ -114,6 +104,11 @@
     <ProjectReference Include="..\..\infrastructure\LogTool\LogTool.csproj">
       <Project>{EE6D8F10-4CB8-4312-8847-5D7568BE4FA0}</Project>
       <Name>LogTool</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\..\ui\ViewROI\ViewROI.csproj">
+      <Project>{F4CE0BCA-BD30-45EE-9685-6731B3E958C5}</Project>
+      <Name>ViewROI</Name>
+      <Private>False</Private>
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>

@@ -84,27 +84,40 @@ namespace ViewROI
         {
             window.SetLineWidth(1);
 
+            // 旋转手柄箭杆的缩短量按图像单位，随图像一起缩放
             window.DispLine(midR + Math.Sin(phi) * length1,
                             midC + Math.Cos(phi) * length1,
-                            midR + (Math.Sin(phi) * (length1 * 1.3 - 3 * size)),
-                            midC + (Math.Cos(phi) * (length1 * 1.3 - 3 * size)));
+                            midR + (Math.Sin(phi) * (length1 * 1.3 - HandleHalfImageSize / 2)),
+                            midC + (Math.Cos(phi) * (length1 * 1.3 - HandleHalfImageSize / 2)));
 
-            for (int i = 0; i < PointNum; i++)
+            int displayCount = Math.Max(1, PointNum);
+            for (int i = 0; i < displayCount; i++)
             {
-                window.DispRectangle2(midR + (-length1 + length1 / PointNum + length1 * 2 / PointNum * i) * Math.Sin(phi),
-                    midC + (-length1 + length1 / PointNum + length1 * 2 / PointNum * i) * Math.Cos(phi), -phi, length1 / PointNum, length2);
+                if (displayCount == 1)
+                {
+                    window.DispRectangle2(midR, midC, -phi, length1, length2);
+                }
+                else
+                {
+                    window.DispRectangle2(midR + (-length1 + length1 / displayCount + length1 * 2 / displayCount * i) * Math.Sin(phi),
+                        midC + (-length1 + length1 / displayCount + length1 * 2 / displayCount * i) * Math.Cos(phi), -phi, length1 / displayCount, length2);
+                }
             }
             window.SetDraw("fill");
+            // 四角与中心手柄按统一图像尺寸绘制，随图像一起缩放
             for (int i = 0; i < NumHandles - 1; i++)
-                window.DispRectangle2(rows[i].D, cols[i].D, -phi, 3 * size, 3 * size);
-            window.DispCircle((midR + Math.Sin(phi) * (length1 * 1.3)), (midC + Math.Cos(phi) * (length1 * 1.3)),3 * size);
+                DispHandle(window, rows[i].D, cols[i].D, -phi);
+            window.DispCircle((midR + Math.Sin(phi) * (length1 * 1.3)),
+                              (midC + Math.Cos(phi) * (length1 * 1.3)),
+                              HandleHalfImageSize);
             window.SetLineWidth( 1);
             if (PointNum > 1)
             {
                 window.DispArrow(midR - (Math.Sin(phi - Math.PI / 2) * length2),
                                  midC - (Math.Cos(phi - Math.PI / 2) * length2 ),
-                                 midR - (Math.Sin(phi - Math.PI / 2) * (length2 +size * 5)),
-                                                 midC - (Math.Cos(phi - Math.PI / 2) * (length2 + size * 5)), size);
+                                 midR - (Math.Sin(phi - Math.PI / 2) * (length2 + HandleHalfImageSize)),
+                                                 midC - (Math.Cos(phi - Math.PI / 2) * (length2 + HandleHalfImageSize)),
+                                 HandleHalfImageSize);
             }
             window.SetLineWidth(1);
             window.SetDraw("margin");
@@ -146,15 +159,18 @@ namespace ViewROI
         public override void displayActive(HalconDotNet.HWindow window)
         {
             if (activeHandleIdx != 5)
-                window.DispRectangle2(rows[activeHandleIdx].D, cols[activeHandleIdx].D, -phi, 5 * size, 5 * size);
+                DispHandle(window, rows[activeHandleIdx].D, cols[activeHandleIdx].D, -phi);
 
             if (activeHandleIdx == 5)
             {
+                // 旋转手柄：箭杆与圆点同样用图像单位，随图像一起缩放
                 window.DispLine(midR + Math.Sin(phi) * length1,
                                 midC + Math.Cos(phi) * length1,
-                                midR + (Math.Sin(phi) * (length1 * 1.3 - 5 * size)),
-                                midC + (Math.Cos(phi) * (length1 * 1.3 - 5 * size)));
-                window.DispCircle((midR + Math.Sin(phi) * (length1 * 1.3)), (midC + Math.Cos(phi) * (length1 * 1.3)), 5 * size);
+                                midR + (Math.Sin(phi) * (length1 * 1.3 - HandleHalfImageSize / 2)),
+                                midC + (Math.Cos(phi) * (length1 * 1.3 - HandleHalfImageSize / 2)));
+                window.DispCircle((midR + Math.Sin(phi) * (length1 * 1.3)),
+                                  (midC + Math.Cos(phi) * (length1 * 1.3)),
+                                  HandleHalfImageSize);
             }
             if (roiEvent != null)
                 roiEvent(ROIName);

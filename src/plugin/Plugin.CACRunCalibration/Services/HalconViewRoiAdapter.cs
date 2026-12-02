@@ -1,377 +1,111 @@
-using HalconDotNet;
+ï»¿using HalconDotNet;
 using System;
-using System.Globalization;
+using System.Windows.Forms;
 using ViewROI;
 
 namespace Plugin.CACRunCalibration.Services
 {
     /// <summary>
-    /// Halcon Í¼Ïñ´°¿ÚÓë ROI ½»»¥ÊÊÅäÆ÷¡£
-    /// ·â×° HWindowControl¡¢ÊÓÍ¼¿ØÖÆÆ÷ºÍ ROI ¿ØÖÆÆ÷£¬Ìá¹©Í¼ÏñÏÔÊ¾¡¢ROI ´´½¨/±à¼­/¶ÁÈ¡¡¢
-    /// ÒÔ¼°Êó±ê»Ò¶ÈÖµ¶ÁÈ¡µÈ¹¦ÄÜ¡£ÊÊÓÃÓÚ±ê¶¨²å¼şµÄÍ¼ÏñÔ¤ÀÀºÍÇøÓòÑ¡Ôñ¡£
+    /// CACRunCalibration çš„ ROI æ˜¾ç¤ºé€‚é…å™¨ï¼šè–„å°è£… RoiViewSessionï¼Œä¿ç•™åŸæœ‰å…¬å¼€ APIã€‚
     /// </summary>
     public sealed class HalconViewRoiAdapter : IDisposable
     {
-        // ---------- µ×²ã Halcon Óë ROI ×é¼ş ----------
-        private readonly HWindowControl window;          // Halcon Ô­ÉúµÄ Windows Forms Í¼Ïñ´°¿Ú¿Ø¼ş
-        private readonly HWndCtrl viewCtrl;              // ÊÓÍ¼¿ØÖÆÆ÷£¬¹ÜÀíÍ¼ÏñÏÔÊ¾¡¢Æ½ÒÆ¡¢Ëõ·Å¡¢ROI µş¼Ó
-        private readonly ROIController roiController;    // ROI ¿ØÖÆÆ÷£¬¹ÜÀí¶à¸ö ROI ¶ÔÏóµÄ´´½¨¡¢±à¼­¡¢Ñ¡Ôñ
+        private readonly RoiViewSession session;
 
-        // ---------- Í¼Ïñ»º´æ ----------
-        private HObject image;                           // ×î½üÒ»´Î ShowImage ´«ÈëµÄÔ­Ê¼Í¼Ïñ£¨¿ÉÄÜ¶àÍ¨µÀ£©
-        private HImage displayImage;                     // Êµ¼ÊÓÃÓÚÏÔÊ¾µÄÍ¼Ïñ£¨µ¥Í¨µÀ£¬Í¨¹ıÖ¸Õë¿ìËÙ»ñÈ¡£©
-
-        // ---------- ÊÂ¼ş¶©ÔÄ¾ä±ú£¨ÓÃÓÚÈ¡Ïû¶©ÔÄ£© ----------
-        private HWndCtrl.ReDrawDelegate redrawHandler;   // ÊÓÍ¼ÖØ»æÊ±µÄ»Øµ÷
-        private IconicDelegate roiChangedHandler;        // ROI ±ä»¯£¨ÒÆ¶¯/³ß´çµÈ£©Ê±µÄ»Øµ÷
-
-        // ---------- ÊÍ·Å±êÖ¾ ----------
-        private bool disposed;
-
-        /// <summary>
-        /// ROI ·¢Éú±ä»¯Ê±´¥·¢£¨²ÎÊıº¬ÒåÓÉ ROIController Ô¼¶¨£©¡£
-        /// </summary>
-        public event Action<int> RoiChanged;
-
-        /// <summary>
-        /// ÊÓÍ¼ÖØ»æÊ±´¥·¢£¨ÎŞ²ÎÊı£¬Í¨ÖªÍâ²¿¸üĞÂµş¼Ó²ãµÈ£©¡£
-        /// </summary>
-        public event Action Redraw;
-
-        /// <summary>
-        /// ³õÊ¼»¯ÊÊÅäÆ÷£¬°ó¶¨´°¿Ú¡¢ÊÓÍ¼¿ØÖÆÆ÷ºÍ ROI ¿ØÖÆÆ÷¡£
-        /// </summary>
-        /// <param name="windowControl">Halcon µÄÍ¼ÏñÏÔÊ¾´°¿Ú¿Ø¼ş</param>
-        /// <param name="enableRoi">ÊÇ·ñÔÊĞí ROI ½»»¥²Ù×÷</param>
         public HalconViewRoiAdapter(HWindowControl windowControl, bool enableRoi)
         {
-            if (windowControl == null) throw new ArgumentNullException("windowControl");
-
-            window = windowControl;
-            roiController = new ROIController();
-            viewCtrl = new HWndCtrl(window);
-
-            // ½« ROI ¿ØÖÆÆ÷¹ØÁªµ½ÊÓÍ¼¿ØÖÆÆ÷£¬²¢ÉèÖÃÏÔÊ¾Ä£Ê½
-            viewCtrl.useROIController(roiController);
-            viewCtrl.setDispLevel(HWndCtrl.MODE_INCLUDE_ROI);   // ÏÔÊ¾Í¼Ïñ¼° ROI
-            viewCtrl.setViewState(HWndCtrl.MODE_VIEW_MOVE);     // Ä¬ÈÏÊÓÍ¼Ä£Ê½ÎªÒÆ¶¯£¨¿ÉÆ½ÒÆ/Ëõ·Å£©
-            
-            viewCtrl.ho_Image?.Dispose();
-            viewCtrl.ho_Image_Changed?.Dispose();
-            viewCtrl.ho_Image = null;
-            viewCtrl.ho_Image_Changed = null;
-
-            viewCtrl.bl_RoiOperateFlag = enableRoi;             // ¿ØÖÆ ROI ÊÇ·ñ¿É±»Êó±ê²Ù×÷
-
-            // ÉèÖÃ ROI »æÖÆÑÕÉ«£º»ÆÉ«£¨Ñ¡ÖĞ£©¡¢ºìÉ«£¨Ò»°ã£©¡¢»ÒÉ«£¨²Î¿¼Ïß£©
-            roiController.setDrawColor("yellow", "red", "gray");
-
-            // ¶©ÔÄÄÚ²¿ÊÂ¼ş£¬²¢×ª·¢µ½Íâ²¿¹«¿ªÊÂ¼ş
-            redrawHandler = OnViewRoiRedraw;
-            roiChangedHandler = OnViewRoiChanged;
-            viewCtrl.ReDrawEvent += redrawHandler;
-            roiController.NotifyRCObserver += roiChangedHandler;
+            // A ç±»æ’ä»¶æ²¿ç”¨æ—§ç‰ˆ != null è¯­ä¹‰ï¼šæœ‰å¾…å»º ROI æ—¶ç‚¹å‡»åˆ›å»ºï¼Œå¦åˆ™é€‰æ‹©/æ‹–åŠ¨ã€‚
+            session = new RoiViewSession(windowControl, enableRoi);
         }
 
-        // ---------- ¹«¿ªÊôĞÔ ----------
-        /// <summary>
-        /// »ñÈ¡ Halcon ´°¿Ú¾ä±ú£¬ÓÃÓÚÖ±½Óµ÷ÓÃ Halcon »æÍ¼²Ù×÷¡£
-        /// </summary>
-        public HWindow HalconWindow { get { return window.HalconWindow; } }
+        public event Action<int> RoiChanged
+        {
+            add { session.RoiChanged += value; }
+            remove { session.RoiChanged -= value; }
+        }
 
-        /// <summary>
-        /// »ñÈ¡ÊÓÍ¼¿ØÖÆÆ÷£¬ÓÃÓÚ¸ß¼¶ÊÓÍ¼²Ù×÷£¨ÈçÉèÖÃÏÔÊ¾Ä£Ê½£©¡£
-        /// </summary>
-        public HWndCtrl ViewCtrl { get { return viewCtrl; } }
+        public event Action Redraw
+        {
+            add { session.Redraw += value; }
+            remove { session.Redraw -= value; }
+        }
 
-        /// <summary>
-        /// »ñÈ¡ ROI ¿ØÖÆÆ÷£¬ÓÃÓÚÖ±½Ó²Ù×÷ ROI ÁĞ±í¡£
-        /// </summary>
-        public ROIController RoiController { get { return roiController; } }
+        public HWindow HalconWindow { get { return session.HalconWindow; } }
+        public HWndCtrl ViewCtrl { get { return session.ViewCtrl; } }
+        public ROIController RoiController { get { return session.RoiController; } }
 
-        // ---------- ROI ÓëÍ¼Ïñ²Ù×÷ ----------
-
-        /// <summary>
-        /// ÆôÓÃ/½ûÓÃ ROI µÄÊó±ê½»»¥£¨ÒÆ¶¯¡¢Ëõ·Å¡¢´´½¨µÈ£©¡£
-        /// </summary>
         public void SetRoiOperate(bool enabled)
         {
-            if (disposed) return;
-            viewCtrl.bl_RoiOperateFlag = enabled;
+            session.SetRoiOperate(enabled);
         }
 
-        /// <summary>
-        /// ÏÔÊ¾Í¼Ïñ£¬¿ÉÑ¡ÔñÊÇ·ñ×ÔÊÊÓ¦´°¿Ú´óĞ¡¡£
-        /// </summary>
-        /// <param name="hoImage">´ıÏÔÊ¾µÄ Halcon Í¼Ïñ</param>
-        /// <param name="fit">true ÖØÖÃÊÓÍ¼²¢ÊÊÓ¦´°¿Ú£»false ±£³Öµ±Ç°ÊÓÍ¼²ÎÊı²¢½öË¢ĞÂÏÔÊ¾Í¼Ïñ</param>
         public void ShowImage(HObject hoImage, bool fit)
         {
-            if (disposed) return;
-            image = hoImage;
-
-            if (fit)
-            {
-                ResetAndFitImage();   // ÖØÖÃËùÓĞÊÓÍ¼×´Ì¬²¢×ÔÊÊÓ¦
-                return;
-            }
-
-            // ·Ç×ÔÊÊÓ¦Ä£Ê½£º½ö¸üĞÂÏÔÊ¾Í¼Ïñ£¬±£Áôµ±Ç° ROI ºÍÊÓÍ¼×´Ì¬
-            RefreshDisplayImage();
-            if (displayImage == null || !displayImage.IsInitialized()) return;
-            viewCtrl.addIconicVar(displayImage);
-            viewCtrl.repaint();
+            session.ShowImage(hoImage, fit);
         }
 
-        /// <summary>
-        /// ×ÔÊÊÓ¦´°¿Ú£ºÈôÍ¼ÏñÒÑ¼ÓÔØÔòÖØÖÃÊÓÍ¼ÒÔÍêÕûÏÔÊ¾Í¼Ïñ£»·ñÔò½öË¢ĞÂ´°¿Ú²¢ÖØÖÃÊÓÍ¼¡£
-        /// </summary>
         public void FitImage()
         {
-            if (disposed) return;
-            if (image != null && image.IsInitialized())
-            {
-                ResetAndFitImage();
-                return;
-            }
-
-            ForceWindowSizeRefresh();
-            viewCtrl.resetAll();
-            viewCtrl.repaint();
+            session.FitImage();
         }
 
-        /// <summary>
-        /// Çå³ıËùÓĞ ROI ¶ÔÏó£¬²¢ÖØ»æ´°¿Ú¡£
-        /// </summary>
         public void ClearRoi()
         {
-            if (disposed) return;
-            roiController.reset();
-            viewCtrl.repaint();
+            session.ClearRoi();
         }
 
-        /// <summary>
-        /// È·±£´°¿ÚÖĞ´æÔÚÒ»¸ö¾ØĞÎ ROI£¬Èô²»´æÔÚÔò´´½¨¡£
-        /// ¾ØĞÎ×ø±êÓÉ row1, col1, row2, col2 ¶¨Òå£¨ÄÚ²¿»áµ÷ÕûÎª×óÉÏ/ÓÒÏÂË³Ğò£©¡£
-        /// ´Ë·½·¨Ê¹ÓÃ·´ÉäÖ±½ÓÉèÖÃ ROIRectangle1 µÄÄÚ²¿×Ö¶Î£¬ÒÔÈÆ¹ıÆä createROI µÄ²ÎÊıÏŞÖÆ¡£
-        /// </summary>
-        /// <param name="row1">¾ØĞÎÉÏ±ßÔµĞĞ×ø±ê</param>
-        /// <param name="col1">¾ØĞÎ×ó±ßÔµÁĞ×ø±ê</param>
-        /// <param name="row2">¾ØĞÎÏÂ±ßÔµĞĞ×ø±ê</param>
-        /// <param name="col2">¾ØĞÎÓÒ±ßÔµÁĞ×ø±ê</param>
+        public void Repaint()
+        {
+            session.Repaint();
+        }
+
+        public string GetMouseText(HMouseEventArgs e)
+        {
+            return session.GetMouseText(e);
+        }
+
+        /// <summary>åˆ›å»ºæˆ–åˆ·æ–°ä¸€ä¸ªçŸ©å½¢ ROIã€‚</summary>
         public void EnsureRectangleRoi(double row1, double col1, double row2, double col2)
         {
-            if (disposed) return;
-
-            // Çå¿ÕÒÑÓĞ ROI£¬ÖØĞÂ´´½¨
-            roiController.reset();
-            ROIRectangle1 roi = new ROIRectangle1();
-            // createROI µÄ²ÎÊıÍ¨³£Îª (col, row)£¬ÕâÀïÈ¡ÖĞĞÄµã´´½¨³õÊ¼¾ØĞÎ
-            roi.createROI((col1 + col2) / 2.0, (row1 + row2) / 2.0);
-
-            // Í¨¹ı·´ÉäÉèÖÃ¾ØĞÎµÄÊµ¼Ê±ß½ç£¬È·±£¾«È·Æ¥Åä´«Èë×ø±ê
-            SetPrivateDouble(roi, "row1", Math.Min(row1, row2));
-            SetPrivateDouble(roi, "col1", Math.Min(col1, col2));
-            SetPrivateDouble(roi, "row2", Math.Max(row1, row2));
-            SetPrivateDouble(roi, "col2", Math.Max(col1, col2));
-            SetPrivateDouble(roi, "midR", (row1 + row2) / 2.0);
-            SetPrivateDouble(roi, "midC", (col1 + col2) / 2.0);
-
-            roiController.ROIList.Add(roi);
-            roiController.activeROIidx = 0;   // ÉèÎªĞÂÌí¼ÓµÄ ROI Îªµ±Ç°»îÔ¾
-            viewCtrl.repaint();
+            session.RoiController.reset();
+            RoiGeometry geometry = new RoiGeometry
+            {
+                Shape = RoiShapeKind.Rectangle1,
+                Row1 = Math.Min(row1, row2),
+                Col1 = Math.Min(col1, col2),
+                Row2 = Math.Max(row1, row2),
+                Col2 = Math.Max(col1, col2)
+            };
+            ROI roi = RoiBinding.CreateRoi(geometry);
+            session.RoiController.ROIList.Add(roi);
+            session.RoiController.activeROIidx = 0;
+            session.Repaint();
         }
 
-        /// <summary>
-        /// ³¢ÊÔ»ñÈ¡µ±Ç°»îÔ¾¾ØĞÎ ROI µÄ×ø±ê¡£
-        /// Èô´æÔÚ¾ØĞÎ ROI ÔòÊä³ö (row1, col1, row2, col2)£¬·ñÔò·µ»Ø false¡£
-        /// </summary>
+        /// <summary>è¯»å–å½“å‰æ¿€æ´»çŸ©å½¢ ROI çš„ Row1/Col1/Row2/Col2ã€‚</summary>
         public bool TryGetRectangleRoi(out double row1, out double col1, out double row2, out double col2)
         {
-            row1 = 0; col1 = 0; row2 = 0; col2 = 0;
+            row1 = col1 = row2 = col2 = 0;
 
-            ROI roi = roiController.getActiveROI();
-            if (roi == null && roiController.ROIList.Count > 0) roi = roiController.ROIList[0] as ROI;
+            ROI roi = session.RoiController.getActiveROI();
+            if (roi == null && session.RoiController.ROIList.Count > 0)
+                roi = session.RoiController.ROIList[0] as ROI;
             if (roi == null) return false;
 
-            HTuple data = roi.getModelData();
-            if (data == null || data.Length < 4) return false;
+            RoiGeometry geometry = RoiBinding.ReadRoi(roi);
+            if (geometry == null || geometry.Shape != RoiShapeKind.Rectangle1) return false;
 
-            // ROIRectangle1 µÄÄ£ĞÍÊı¾İË³Ğò£º[row1, col1, row2, col2]
-            row1 = data[0].D;
-            col1 = data[1].D;
-            row2 = data[2].D;
-            col2 = data[3].D;
+            row1 = geometry.Row1;
+            col1 = geometry.Col1;
+            row2 = geometry.Row2;
+            col2 = geometry.Col2;
             return true;
         }
 
-        /// <summary>
-        /// ¸ù¾İÊó±êÊÂ¼ş»ñÈ¡µ±Ç°Î»ÖÃµÄĞĞ¡¢ÁĞºÍ»Ò¶ÈÖµ£¨ÓÃÓÚ×´Ì¬À¸ÌáÊ¾£©¡£
-        /// ÈôÍ¼ÏñÎŞĞ§»òÊó±ê³¬³öÍ¼Ïñ·¶Î§£¬·µ»ØÕ¼Î»ÎÄ±¾¡£
-        /// Ö§³Ö¶àÍ¨µÀÍ¼Ïñ£º×Ô¶¯È¡µÚÒ»Í¨µÀ¶ÁÈ¡»Ò¶È¡£
-        /// </summary>
-        public string GetMouseText(HMouseEventArgs e)
-        {
-            if (image == null || !image.IsInitialized()) return "Row:-  Col:-  Gray:-";
-            try
-            {
-                int row = (int)Math.Round(e.Y);
-                int col = (int)Math.Round(e.X);
-                HOperatorSet.GetImageSize(image, out HTuple width, out HTuple height);
-                if (row < 0 || col < 0 || row >= height.I || col >= width.I) return "Row:-  Col:-  Gray:-";
-
-                HObject readImage = image;
-                HObject channel = null;
-                try
-                {
-                    HOperatorSet.CountChannels(image, out HTuple channels);
-                    if (channels.I > 1)
-                    {
-                        // ¶àÍ¨µÀÍ¼Ïñ£¬ÌáÈ¡µÚÒ»¸öÍ¨µÀÓÃÓÚ¶ÁÈ¡»Ò¶È
-                        HOperatorSet.AccessChannel(image, out channel, 1);
-                        readImage = channel;
-                    }
-
-                    HOperatorSet.GetGrayval(readImage, row, col, out HTuple gray);
-                    return string.Format(CultureInfo.InvariantCulture, "Row:{0}  Col:{1}  Gray:{2}", row, col, gray.ToString());
-                }
-                finally
-                {
-                    if (channel != null) channel.Dispose();
-                }
-            }
-            catch
-            {
-                return "Row:-  Col:-  Gray:-";
-            }
-        }
-
-        /// <summary>
-        /// Ç¿ÖÆÖØ»æ´°¿Ú¡£
-        /// </summary>
-        public void Repaint()
-        {
-            if (disposed) return;
-            viewCtrl.repaint();
-        }
-
-        // ---------- IDisposable ÊµÏÖ ----------
         public void Dispose()
         {
-            if (disposed) return;
-            disposed = true;
-
-            try
-            {
-                if (redrawHandler != null) viewCtrl.ReDrawEvent -= redrawHandler;
-                if (roiChangedHandler != null) roiController.NotifyRCObserver -= roiChangedHandler;
-            }
-            catch { }
-
-            try { roiController.reset(); } catch { }
-            try
-            {
-                viewCtrl.ho_Image = null;
-                viewCtrl.ho_Image_Changed = null;
-            }
-            catch { }
-
-            if (displayImage != null) displayImage.Dispose();
-
-            displayImage = null;
-            image = null;
-            redrawHandler = null;
-            roiChangedHandler = null;
-            RoiChanged = null;
-            Redraw = null;
+            session.Dispose();
         }
 
-        // ---------- ÄÚ²¿¸¨Öú·½·¨ ----------
-
-        /// <summary>
-        /// ÖØÖÃÊÓÍ¼²¢×ÔÊÊÓ¦Í¼Ïñ£ºÇ¿ÖÆ´°¿ÚË¢ĞÂ¡¢ÖØ½¨ÏÔÊ¾Í¼Ïñ¡¢ÖØÖÃÊÓÍ¼×´Ì¬¡¢ÖØĞÂÌí¼ÓÍ¼Ïñ²¢ÖØ»æ¡£
-        /// </summary>
-        private void ResetAndFitImage()
-        {
-            ForceWindowSizeRefresh();
-            RefreshDisplayImage();
-            if (displayImage == null || !displayImage.IsInitialized()) return;
-
-            viewCtrl.resetAll();
-            viewCtrl.resetflag = true;
-            viewCtrl.addIconicVar(displayImage);
-            viewCtrl.repaint();
-        }
-
-        /// <summary>
-        /// ÖØĞÂÉú³ÉÓÃÓÚÏÔÊ¾µÄ»Ò¶ÈÍ¼Ïñ£¨µ¥Í¨µÀ£¬Í¨¹ıÖ¸Õë¸ßĞ§¹²ÏíÄÚ´æ£©¡£
-        /// ÈôÔ­Í¼Îª¶àÍ¨µÀ£¬ÏÈ×ª»»Îª»Ò¶ÈÍ¼¡£
-        /// Éú³ÉµÄ displayImage ÀàĞÍÎª HImage£¬±ãÓÚ Halcon ÄÚ²¿äÖÈ¾¡£
-        /// </summary>
-        private void RefreshDisplayImage()
-        {
-            if (displayImage != null) displayImage.Dispose();
-            displayImage = null;
-            if (image == null || !image.IsInitialized()) return;
-
-            HObject displaySource = image;
-            HObject grayImage = null;
-            try
-            {
-                HOperatorSet.CountChannels(image, out HTuple channels);
-                if (channels.I > 1)
-                {
-                    HOperatorSet.Rgb1ToGray(image, out grayImage);
-                    displaySource = grayImage;
-                }
-
-                // »ñÈ¡Í¼ÏñÖ¸Õë£¬ÒÔÁã¿½±´·½Ê½´´½¨ HImage ¶ÔÏó£¨¸ßĞ§£©
-                HOperatorSet.GetImagePointer1(displaySource, out HTuple pointer, out HTuple type, out HTuple width, out HTuple height);
-                displayImage = new HImage();
-                displayImage.GenImage1(type, width, height, pointer);
-            }
-            finally
-            {
-                if (grayImage != null) grayImage.Dispose();
-            }
-        }
-
-        /// <summary>
-        /// Ç¿ÖÆË¢ĞÂ´°¿Ú¼°Æä¸¸ÈİÆ÷²¼¾Ö£¬È·±£»æÖÆ³ß´çÓëÊµ¼ÊÒ»ÖÂ¡£
-        /// </summary>
-        private void ForceWindowSizeRefresh()
-        {
-            if (window.Parent != null) window.Parent.Refresh();
-            window.Refresh();
-        }
-
-        // ---------- ÄÚ²¿ÊÂ¼ş×ª·¢ ----------
-
-        /// <summary>
-        /// ÊÓÍ¼ÖØ»æÊÂ¼ş´¦Àí£¬×ª·¢µ½Íâ²¿ Redraw ÊÂ¼ş¡£
-        /// </summary>
-        private void OnViewRoiRedraw()
-        {
-            Action handler = Redraw;
-            if (handler != null) handler();
-        }
-
-        /// <summary>
-        /// ROI ±ä»¯ÊÂ¼ş´¦Àí£¬×ª·¢µ½Íâ²¿ RoiChanged ÊÂ¼ş£¬²ÎÊıÎª ROI Ë÷Òı¡£
-        /// </summary>
-        private void OnViewRoiChanged(int value)
-        {
-            Action<int> handler = RoiChanged;
-            if (handler != null) handler(value);
-        }
-
-        /// <summary>
-        /// Ê¹ÓÃ·´ÉäÉèÖÃ¶ÔÏóµÄË½ÓĞÊµÀı×Ö¶Î£¨ÓÃÓÚ ROIRectangle1 ÄÚ²¿×Ö¶ÎĞŞ¸Ä£©¡£
-        /// </summary>
-        private static void SetPrivateDouble(object target, string fieldName, double value)
-        {
-            System.Reflection.FieldInfo field = target.GetType().GetField(fieldName, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            if (field != null) field.SetValue(target, value);
-        }
     }
 }

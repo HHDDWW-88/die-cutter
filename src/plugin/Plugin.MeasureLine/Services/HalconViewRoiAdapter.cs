@@ -11,11 +11,10 @@ namespace Plugin.MeasureLine.Services
 {
     public sealed class HalconViewRoiAdapter : IDisposable
     {
+        private readonly RoiViewSession session;
         private readonly HWindowControl window;
         private readonly HWndCtrl viewCtrl;
         private readonly ROIController roiController;
-        private readonly HWndCtrl.ReDrawDelegate redrawHandler;
-        private readonly IconicDelegate roiChangedHandler;
         private readonly HMouseEventHandler mouseMoveHandler;
         private readonly HMouseEventHandler mouseDownHandler;
         private readonly HMouseEventHandler mouseUpHandler;
@@ -30,27 +29,18 @@ namespace Plugin.MeasureLine.Services
 
         public HalconViewRoiAdapter(HWindowControl windowControl, bool enableRoi)
         {
-            window = windowControl ?? throw new ArgumentNullException(nameof(windowControl));
-            roiController = new ROIController();
-            viewCtrl = new HWndCtrl(window);
-            viewCtrl.useROIController(roiController);
-            viewCtrl.setDispLevel(HWndCtrl.MODE_INCLUDE_ROI);
-            viewCtrl.setViewState(HWndCtrl.MODE_VIEW_MOVE);
-            viewCtrl.bl_RoiOperateFlag = enableRoi;
-            viewCtrl.ho_Image?.Dispose();
-            viewCtrl.ho_Image_Changed?.Dispose();
-            viewCtrl.ho_Image = null;
-            viewCtrl.ho_Image_Changed = null;
-            roiController.setDrawColor("yellow", "red", "gray");
+            // RoiViewSession 负责窗口与控制器接线；本适配器保留图像显示、鼠标与叠加层逻辑。
+            session = new RoiViewSession(windowControl, enableRoi);
+            window = session.WindowControl;
+            viewCtrl = session.ViewCtrl;
+            roiController = session.RoiController;
 
-            redrawHandler = OnViewRoiRedraw;
-            roiChangedHandler = OnViewRoiChanged;
             mouseMoveHandler = OnMouseMove;
             mouseDownHandler = OnMouseDown;
             mouseUpHandler = OnMouseUp;
 
-            viewCtrl.ReDrawEvent += redrawHandler;
-            roiController.NotifyRCObserver += roiChangedHandler;
+            session.Redraw += OnViewRoiRedraw;
+            session.RoiChanged += OnViewRoiChanged;
             window.HMouseMove += mouseMoveHandler;
             window.HMouseDown += mouseDownHandler;
             window.HMouseUp += mouseUpHandler;
@@ -218,31 +208,19 @@ namespace Plugin.MeasureLine.Services
 
             try
             {
-                //viewCtrl.ho_Image?.Dispose();
-                //viewCtrl.ho_Image_Changed?.Dispose();
-                viewCtrl.ho_Image = null;
-                viewCtrl.ho_Image_Changed = null;
-                viewCtrl.ReDrawEvent -= redrawHandler;
-                roiController.NotifyRCObserver -= roiChangedHandler;
                 window.HMouseMove -= mouseMoveHandler;
                 window.HMouseDown -= mouseDownHandler;
                 window.HMouseUp -= mouseUpHandler;
+                session.Redraw -= OnViewRoiRedraw;
+                session.RoiChanged -= OnViewRoiChanged;
+                session.Dispose();
                 window?.Dispose();
             }
             catch
             {
             }
 
-            try
-            {
-                roiController.reset();
-            }
-            catch
-            {
-            }
-
             displayImage?.Dispose();
-            
             displayImage = null;
             image = null;
             overlayParams = null;
@@ -259,6 +237,7 @@ namespace Plugin.MeasureLine.Services
             
                 roiController.setROIShape(roi);
                 roiController.ROIList.Add(roi);
+                roiController.EndCreateRoi();
                 roiController.activeROIidx = 0;
                // roiController.resetROI();
             }
@@ -268,13 +247,16 @@ namespace Plugin.MeasureLine.Services
                 roiController.resetROI();
             }
             
-            roi.midC = midC;
-            roi.midR = midR;
-            roi.phi = phi;
-            roi.length1 = length1;
-            roi.length2 = length2;
-            roi.PointNum = pointCount;
-            roi.updateHandlePos();
+            RoiBinding.ApplyRoi(roi, new RoiGeometry
+            {
+                Shape = RoiShapeKind.Rectangle2,
+                CenterRow = midR,
+                CenterCol = midC,
+                AngleDeg = phi * 180.0 / Math.PI,
+                Length1 = length1,
+                Length2 = length2,
+                PointCount = pointCount
+            });
         }
 
         private void UpdateRoiHandleSize()
@@ -527,12 +509,6 @@ namespace Plugin.MeasureLine.Services
         {
             HOperatorSet.TupleRad(angleDeg, out HTuple rad);
             return rad.D;
-        }
-
-        private static void SetPrivateDouble(object target, string fieldName, double value)
-        {
-            System.Reflection.FieldInfo field = target.GetType().GetField(fieldName, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            if (field != null) field.SetValue(target, value);
         }
 
         private static bool HasValidImage(HObject source)

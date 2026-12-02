@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using HalconDotNet;
 
 namespace ViewROI
@@ -42,8 +42,9 @@ namespace ViewROI
 		public override void draw(HalconDotNet.HWindow window)
 		{
 			window.DispCircle(midR, midC, radius);
-			window.DispRectangle2(row1, col1, 0, 5, 5);
-			window.DispRectangle2(midR, midC, 0, 5, 5);
+			// 手柄按统一图像尺寸绘制，随图像一起缩放
+			DispHandle(window, row1, col1);
+			DispHandle(window, midR, midC);
 		}
 
 		/// <summary> 
@@ -78,10 +79,10 @@ namespace ViewROI
 			switch (activeHandleIdx)
 			{
 				case 0:
-					window.DispRectangle2(row1, col1, 0, 5, 5);
+					DispHandle(window, row1, col1);
 					break;
 				case 1:
-					window.DispRectangle2(midR, midC, 0, 5, 5);
+					DispHandle(window, midR, midC);
 					break;
 			}
 		}

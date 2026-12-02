@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using HalconDotNet;
 
 namespace ViewROI
@@ -9,11 +9,11 @@ namespace ViewROI
 	/// implements (besides other auxiliary methods) all virtual methods 
 	/// defined in ROI.cs.
 	/// </summary>
-	public class ROILine : ROI
+	public class ROILine : ROI, IDisposable
 	{
 
 		private double row1, col1;   // first end point of line
-		private double row2, col2;   // second end point of line
+        private double row2, col2;   // second end point of line
 		private double midR, midC;   // midPoint of line
 
 		private HXLDCont arrowHandleXLD;
@@ -41,15 +41,32 @@ namespace ViewROI
 			updateArrowHandle();
 		}
 
+        /// <summary>
+        /// 写入外部线段端点，并同步重建箭头手柄。
+        /// </summary>
+        public void SetEndpoints(double startRow, double startCol, double endRow, double endCol)
+        {
+            row1 = startRow;
+            col1 = startCol;
+            row2 = endRow;
+            col2 = endCol;
+            midR = (row1 + row2) / 2.0;
+            midC = (col1 + col2) / 2.0;
+            updateArrowHandle();
+        }
+
+		 
+
 		/// <summary>Paints the ROI into the supplied window.</summary>
 		public override void draw(HalconDotNet.HWindow window)
 		{
 
 			window.DispLine(row1, col1, row2, col2);
 
-			window.DispRectangle2(row1, col1, 0, 5, 5);
-			window.DispObj(arrowHandleXLD);  //window.DispRectangle2( row2, col2, 0, 5, 5);
-			window.DispRectangle2(midR, midC, 0, 5, 5);
+			// 手柄与箭头按图像单位绘制，随图像一起缩放
+			DispHandle(window, row1, col1);
+			window.DispObj(arrowHandleXLD);
+			DispHandle(window, midR, midC);
 		}
 
 		/// <summary> 
@@ -87,13 +104,13 @@ namespace ViewROI
 			switch (activeHandleIdx)
 			{
 				case 0:
-					window.DispRectangle2(row1, col1, 0, 5, 5);
+					DispHandle(window, row1, col1);
 					break;
 				case 1:
-					window.DispObj(arrowHandleXLD); //window.DispRectangle2(row2, col2, 0, 5, 5);
+					window.DispObj(arrowHandleXLD);
 					break;
 				case 2:
-					window.DispRectangle2(midR, midC, 0, 5, 5);
+					DispHandle(window, midR, midC);
 					break;
 			}
 		}
@@ -168,6 +185,7 @@ namespace ViewROI
 			double length,dr,dc, halfHW;
 			double rrow1, ccol1,rowP1, colP1, rowP2, colP2;
 
+			// 箭头尺寸按图像单位，随图像一起缩放
 			double headLength = 15;
 			double headWidth  = 15;
 
@@ -198,5 +216,15 @@ namespace ViewROI
 													new HTuple(new double[] { ccol1, col2, colP1, col2, colP2, col2 }));
 		}
 
+        public void Dispose()
+        {
+            if (arrowHandleXLD != null)
+            {
+                arrowHandleXLD.Dispose();
+                arrowHandleXLD = null;
+            }
+        }
+
 	}//end of class
 }//end of namespace
+

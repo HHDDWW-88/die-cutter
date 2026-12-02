@@ -56,7 +56,7 @@
             this.LB_IMageSize = new System.Windows.Forms.Label();
             this.TB_PositionAndGray = new System.Windows.Forms.TextBox();
             this.LB_ModleName = new System.Windows.Forms.Label();
-            this.LoadImage = new System.Windows.Forms.PictureBox();
+            this.LoadImage = new System.Windows.Forms.Button();
             this.HWC_Display = new HalconDotNet.HWindowControl();
             this.FullScrean = new System.Windows.Forms.PictureBox();
             this.groupBox3 = new System.Windows.Forms.GroupBox();
@@ -74,7 +74,6 @@
             this.groupBox1.SuspendLayout();
             this.tableLayoutPanel7.SuspendLayout();
             this.tableLayoutPanel3.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.LoadImage)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.FullScrean)).BeginInit();
             this.groupBox3.SuspendLayout();
             this.SuspendLayout();
@@ -545,13 +544,20 @@
             // 
             // LoadImage
             // 
-            this.LoadImage.BackColor = System.Drawing.Color.Blue;
-            this.LoadImage.ImeMode = System.Windows.Forms.ImeMode.NoControl;
+            this.LoadImage.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(120)))), ((int)(((byte)(215)))));
+            this.tableLayoutPanel3.SetColumnSpan(this.LoadImage, 2);
+            this.LoadImage.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.LoadImage.FlatAppearance.BorderSize = 0;
+            this.LoadImage.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.LoadImage.Font = new System.Drawing.Font("黑体", 10F);
+            this.LoadImage.ForeColor = System.Drawing.Color.White;
             this.LoadImage.Location = new System.Drawing.Point(3, 470);
             this.LoadImage.Name = "LoadImage";
-            this.LoadImage.Size = new System.Drawing.Size(22, 29);
+            this.LoadImage.Size = new System.Drawing.Size(119, 29);
             this.LoadImage.TabIndex = 11;
             this.LoadImage.TabStop = false;
+            this.LoadImage.Text = "加载图像";
+            this.LoadImage.UseVisualStyleBackColor = false;
             this.LoadImage.Click += new System.EventHandler(this.LoadImage_Click);
             // 
             // HWC_Display
@@ -629,7 +635,6 @@
             this.tableLayoutPanel7.PerformLayout();
             this.tableLayoutPanel3.ResumeLayout(false);
             this.tableLayoutPanel3.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.LoadImage)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.FullScrean)).EndInit();
             this.groupBox3.ResumeLayout(false);
             this.ResumeLayout(false);
@@ -660,7 +665,7 @@
         public System.Windows.Forms.Label LB_IMageSize;
         private System.Windows.Forms.TextBox TB_PositionAndGray;
         public System.Windows.Forms.Label LB_ModleName;
-        private System.Windows.Forms.PictureBox LoadImage;
+        private System.Windows.Forms.Button LoadImage;
         private HalconDotNet.HWindowControl HWC_Display;
         private System.Windows.Forms.PictureBox FullScrean;
         private System.Windows.Forms.GroupBox groupBox3;

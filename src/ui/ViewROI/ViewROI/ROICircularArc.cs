@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using HalconDotNet;
 
 namespace ViewROI
@@ -71,9 +71,10 @@ namespace ViewROI
 			contour.GenCircleContourXld(midR, midC, radius, startPhi,
 										(startPhi + extentPhi), circDir, 1.0);
 			window.DispObj(contour);
-			window.DispRectangle2(sizeR, sizeC, 0, 5, 5);
-			window.DispRectangle2(midR, midC, 0, 5, 5);
-			window.DispRectangle2(startR, startC, startPhi, 10, 2);
+			// 手柄与箭头按图像单位绘制，随图像一起缩放
+			DispHandle(window, sizeR, sizeC);
+			DispHandle(window, midR, midC);
+			DispHandle(window, startR, startC, startPhi, 24, 5);
 			window.DispObj(arrowHandleXLD);
 		}
 
@@ -110,13 +111,13 @@ namespace ViewROI
 			switch (activeHandleIdx)
 			{
 				case 0:
-					window.DispRectangle2(midR, midC, 0, 5, 5);
+					DispHandle(window, midR, midC);
 					break;
 				case 1:
-					window.DispRectangle2(sizeR, sizeC, 0, 5, 5);
+					DispHandle(window, sizeR, sizeC);
 					break;
 				case 2:
-					window.DispRectangle2(startR, startC, startPhi, 10, 2);
+					DispHandle(window, startR, startC, startPhi, 24, 5);
 					break;
 				case 3:
 					window.DispObj(arrowHandleXLD);
@@ -266,6 +267,7 @@ namespace ViewROI
 			double row1, col1, row2, col2;
 			double rowP1, colP1, rowP2, colP2;
 			double length,dr,dc, halfHW, sign, angleRad;
+			// 箭头尺寸与偏移用图像单位，随图像一起缩放
 			double headLength = 15;
 			double headWidth  = 15;
 

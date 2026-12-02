@@ -63,16 +63,6 @@
     </Compile>
     <Compile Include="Plugin.HandEyeCalibration.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="ViewROI\GraphicsContext.cs" />
-    <Compile Include="ViewROI\HObjectEntry.cs" />
-    <Compile Include="ViewROI\HWndCtrl.cs" />
-    <Compile Include="ViewROI\ROI.cs" />
-    <Compile Include="ViewROI\ROICircle.cs" />
-    <Compile Include="ViewROI\ROICircularArc.cs" />
-    <Compile Include="ViewROI\ROIController.cs" />
-    <Compile Include="ViewROI\ROILine.cs" />
-    <Compile Include="ViewROI\ROIRectangle1.cs" />
-    <Compile Include="ViewROI\ROIRectangle2.cs" />
     <Compile Include="工具类\BLClassLib.cs" />
     <Compile Include="工具类\FittingLine.cs" />
     <Compile Include="工具类\窗体绘制算子.cs" />
@@ -115,6 +105,11 @@
     <ProjectReference Include="..\..\ui\Frame_UI.WinForms\Frame_UI.WinForms.csproj">
       <Project>{A1B2C3D4-0003-4E00-9000-000000000003}</Project>
       <Name>Frame_UI.WinForms</Name>
+      <Private>False</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\..\ui\ViewROI\ViewROI.csproj">
+      <Project>{F4CE0BCA-BD30-45EE-9685-6731B3E958C5}</Project>
+      <Name>ViewROI</Name>
       <Private>False</Private>
     </ProjectReference>
   </ItemGroup>

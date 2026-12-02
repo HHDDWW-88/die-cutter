@@ -21,9 +21,10 @@ namespace Plugin.TemplateMatch.Services
         private readonly HWndCtrl viewCtrl;              // 视图控制器（负责缩放、平移、ROI 绘制）
         private readonly ROIController roiController;    // ROI 控制器（管理 ROI 列表、激活状态）
 
+        // ---------- 统一视图会话 ----------
+        private readonly RoiViewSession session;
+
         // ---------- 事件句柄（用于取消订阅）----------
-        private HWndCtrl.ReDrawDelegate redrawHandler;
-        private IconicDelegate roiChangedHandler;
         private HMouseEventHandler mouseMoveHandler;
         private HMouseEventHandler mouseDownHandler;
         private HMouseEventHandler mouseUpHandler;
@@ -63,29 +64,18 @@ namespace Plugin.TemplateMatch.Services
         /// <param name="enableRoi">是否启用 ROI 操作（绘制/编辑）</param>
         public HalconViewRoiAdapter(HWindowControl windowControl, bool enableRoi)
         {
-            window = windowControl ?? throw new ArgumentNullException(nameof(windowControl));
-            roiController = new ROIController();
-            viewCtrl = new HWndCtrl(window);
-            viewCtrl.ho_Image?.Dispose();
-            viewCtrl.ho_Image_Changed?.Dispose();
-            viewCtrl.ho_Image = null;
-            viewCtrl.ho_Image_Changed = null;
-            viewCtrl.useROIController(roiController);
-            viewCtrl.setDispLevel(HWndCtrl.MODE_INCLUDE_ROI);  // 显示 ROI
-            viewCtrl.setViewState(HWndCtrl.MODE_VIEW_MOVE);    // 默认视图模式为移动/缩放
-            viewCtrl.bl_RoiOperateFlag = enableRoi;            // 是否允许 ROI 操作
-            roiController.setDrawColor("yellow", "red", "gray"); // 设置 ROI 绘制颜色（未激活、激活、固定）
+            // RoiViewSession 负责窗口与控制器接线；本适配器保留多 ROI、掩膜与叠加层逻辑。
+            session = new RoiViewSession(windowControl, enableRoi);
+            window = session.WindowControl;
+            viewCtrl = session.ViewCtrl;
+            roiController = session.RoiController;
 
-            // 创建委托实例，用于事件订阅和取消订阅
-            redrawHandler = OnViewRoiRedraw;
-            roiChangedHandler = OnViewRoiChanged;
             mouseMoveHandler = OnMouseMove;
             mouseDownHandler = OnMouseDown;
             mouseUpHandler = OnMouseUp;
 
-            // 订阅事件
-            viewCtrl.ReDrawEvent += redrawHandler;
-            roiController.NotifyRCObserver += roiChangedHandler;
+            session.Redraw += OnViewRoiRedraw;
+            session.RoiChanged += OnViewRoiChanged;
             window.HMouseMove += mouseMoveHandler;
             window.HMouseDown += mouseDownHandler;
             window.HMouseUp += mouseUpHandler;
@@ -193,8 +183,11 @@ namespace Plugin.TemplateMatch.Services
             // 注意：保留相同的 ROI 实例可以保持用户拖拽时的状态连续性。
             roiController.ROIList.Clear();
             if (showTemplateViewRoi) roiController.ROIList.Add(templateViewRoi);
+            roiController.EndCreateRoi();
             if (showLocalViewRoi) roiController.ROIList.Add(localViewRoi);
+            roiController.EndCreateRoi();
             if (showMaskViewRoi) roiController.ROIList.Add(maskViewRoi);
+            roiController.EndCreateRoi();
 
             // 编程同步 ROI 后，必须清除激活索引，否则下次鼠标弹起可能会被误认为是用户编辑，
             // 导致将当前显示坐标写回参数（而实际并未做编辑）。
@@ -288,6 +281,7 @@ namespace Plugin.TemplateMatch.Services
                 roi = CreateRoi(activeRoiShapeType);
                 roi.createROI((col1 + col2) / 2.0, (row1 + row2) / 2.0);
                 roiController.ROIList.Add(roi);
+                roiController.EndCreateRoi();
             }
 
             SetRoiBounds(roi, Math.Min(row1, row2), Math.Min(col1, col2), Math.Max(row1, row2), Math.Max(col1, col2));
@@ -363,36 +357,26 @@ namespace Plugin.TemplateMatch.Services
             if (disposed) return;
             disposed = true;
 
-            // 取消事件订阅
             try
             {
-                if (redrawHandler != null) viewCtrl.ReDrawEvent -= redrawHandler;
-                if (roiChangedHandler != null) roiController.NotifyRCObserver -= roiChangedHandler;
-                if (mouseMoveHandler != null) window.HMouseMove -= mouseMoveHandler;
-                if (mouseDownHandler != null) window.HMouseDown -= mouseDownHandler;
-                if (mouseUpHandler != null) window.HMouseUp -= mouseUpHandler;
+                window.HMouseMove -= mouseMoveHandler;
+                window.HMouseDown -= mouseDownHandler;
+                window.HMouseUp -= mouseUpHandler;
+                session.Redraw -= OnViewRoiRedraw;
+                session.RoiChanged -= OnViewRoiChanged;
+                session.Dispose();
             }
             catch { }
 
-            try { roiController.reset(); } catch { }
             templateViewRoi = null;
             localViewRoi = null;
             maskViewRoi = null;
 
-            try
-            {
-                viewCtrl.ho_Image = null;
-                viewCtrl.ho_Image_Changed = null;
-            }
-            catch { }
-
-            // 释放本类拥有的显示图像副本
             displayImage?.Dispose();
             displayImage = null;
             image = null;
             overlayParams = null;
             selectedTemplate = null;
-            // 清空事件委托，避免内存泄漏
             RoiChanged = null;
             MouseMoved = null;
             RightMouseDown = null;
@@ -887,69 +871,72 @@ namespace Plugin.TemplateMatch.Services
         /// </summary>
         private static void SetRoiBounds(ROI roi, double row1, double col1, double row2, double col2)
         {
+            if (roi == null) return;
+
             double midR = (row1 + row2) / 2.0;
             double midC = (col1 + col2) / 2.0;
             double width = Math.Max(1.0, Math.Abs(col2 - col1));
             double height = Math.Max(1.0, Math.Abs(row2 - row1));
 
+            RoiGeometry geometry;
             if (roi is ROIRectangle1)
             {
-                SetPrivateDouble(roi, "row1", row1);
-                SetPrivateDouble(roi, "col1", col1);
-                SetPrivateDouble(roi, "row2", row2);
-                SetPrivateDouble(roi, "col2", col2);
-                SetPrivateDouble(roi, "midR", midR);
-                SetPrivateDouble(roi, "midC", midC);
+                geometry = new RoiGeometry
+                {
+                    Shape = RoiShapeKind.Rectangle1,
+                    Row1 = row1, Col1 = col1, Row2 = row2, Col2 = col2
+                };
+            }
+            else if (roi is ROIRectangle2)
+            {
+                RoiGeometry current = RoiBinding.ReadRoi(roi);
+                geometry = new RoiGeometry
+                {
+                    Shape = RoiShapeKind.Rectangle2,
+                    CenterRow = midR,
+                    CenterCol = midC,
+                    AngleDeg = current == null ? 0 : current.AngleDeg,
+                    Length1 = height / 2.0,
+                    Length2 = width / 2.0,
+                    PointCount = current == null ? 0 : current.PointCount
+                };
+            }
+            else if (roi is ROILine)
+            {
+                geometry = new RoiGeometry
+                {
+                    Shape = RoiShapeKind.Line,
+                    Row1 = midR, Col1 = col1, Row2 = midR, Col2 = col2
+                };
+            }
+            else if (roi is ROICircle)
+            {
+                geometry = new RoiGeometry
+                {
+                    Shape = RoiShapeKind.Circle,
+                    CenterRow = midR,
+                    CenterCol = midC,
+                    Radius = Math.Max(width, height) / 2.0
+                };
+            }
+            else if (roi is ROICircularArc)
+            {
+                geometry = new RoiGeometry
+                {
+                    Shape = RoiShapeKind.CircularArc,
+                    CenterRow = midR,
+                    CenterCol = midC,
+                    Radius = Math.Max(width, height) / 2.0,
+                    StartAngleDeg = 45,
+                    ExtentAngleDeg = 270
+                };
+            }
+            else
+            {
                 return;
             }
 
-            if (roi is ROIRectangle2)
-            {
-                SetPublicDouble(roi, "midR", midR);
-                SetPublicDouble(roi, "midC", midC);
-                SetPublicDouble(roi, "length1", height / 2.0);
-                SetPublicDouble(roi, "length2", width / 2.0);
-                CallNoArg(roi, "updateHandlePos");
-                return;
-            }
-
-            if (roi is ROILine)
-            {
-                SetPrivateDouble(roi, "row1", midR);
-                SetPrivateDouble(roi, "col1", col1);
-                SetPrivateDouble(roi, "row2", midR);
-                SetPrivateDouble(roi, "col2", col2);
-                SetPrivateDouble(roi, "midR", midR);
-                SetPrivateDouble(roi, "midC", midC);
-                CallNoArg(roi, "updateArrowHandle");
-                return;
-            }
-
-            if (roi is ROICircle)
-            {
-                double radius = Math.Max(width, height) / 2.0;
-                SetPrivateDouble(roi, "midR", midR);
-                SetPrivateDouble(roi, "midC", midC);
-                SetPrivateDouble(roi, "radius", radius);
-                SetPrivateDouble(roi, "row1", midR);
-                SetPrivateDouble(roi, "col1", midC + radius);
-                return;
-            }
-
-            if (roi is ROICircularArc)
-            {
-                double radius = Math.Max(width, height) / 2.0;
-                SetPrivateDouble(roi, "midR", midR);
-                SetPrivateDouble(roi, "midC", midC);
-                SetPrivateDouble(roi, "radius", radius);
-                SetPrivateDouble(roi, "sizeR", midR);
-                SetPrivateDouble(roi, "sizeC", midC - radius);
-                SetPrivateDouble(roi, "startPhi", Math.PI * 0.25);
-                SetPrivateDouble(roi, "extentPhi", Math.PI * 1.5);
-                SetPrivateString(roi, "circDir", "positive");
-                CallNoArg(roi, "determineArcHandles");
-                CallNoArg(roi, "updateArrowHandle");
-            }
+            RoiBinding.ApplyRoi(roi, geometry);
         }
 
         private static bool TryGetRoiBounds(ROI roi, out double row1, out double col1, out double row2, out double col2)
@@ -992,31 +979,6 @@ namespace Plugin.TemplateMatch.Services
             {
                 region?.Dispose();
             }
-        }
-
-        // 反射辅助方法：设置私有字段、公有字段、调用方法
-        private static void SetPrivateDouble(object target, string fieldName, double value)
-        {
-            var field = target.GetType().GetField(fieldName, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            if (field != null) field.SetValue(target, value);
-        }
-
-        private static void SetPublicDouble(object target, string fieldName, double value)
-        {
-            var field = target.GetType().GetField(fieldName, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public);
-            if (field != null) field.SetValue(target, value);
-        }
-
-        private static void SetPrivateString(object target, string fieldName, string value)
-        {
-            var field = target.GetType().GetField(fieldName, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            if (field != null) field.SetValue(target, value);
-        }
-
-        private static void CallNoArg(object target, string methodName)
-        {
-            var method = target.GetType().GetMethod(methodName, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
-            if (method != null) method.Invoke(target, null);
         }
 
         private static bool HasValidImage(HObject source)

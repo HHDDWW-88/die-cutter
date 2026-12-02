@@ -108,16 +108,6 @@
     <Compile Include="ViewModels\DefectCoatViewModel.cs" />
     <Compile Include="ViewModels\PartitionDirectionOption.cs" />
     <Compile Include="ViewModels\RelayCommand.cs" />
-    <Compile Include="ViewROI\GraphicsContext.cs" />
-    <Compile Include="ViewROI\HObjectEntry.cs" />
-    <Compile Include="ViewROI\HWndCtrl.cs" />
-    <Compile Include="ViewROI\ROI.cs" />
-    <Compile Include="ViewROI\ROICircle.cs" />
-    <Compile Include="ViewROI\ROICircularArc.cs" />
-    <Compile Include="ViewROI\ROIController.cs" />
-    <Compile Include="ViewROI\ROILine.cs" />
-    <Compile Include="ViewROI\ROIRectangle1.cs" />
-    <Compile Include="ViewROI\ROIRectangle2.cs" />
     <Compile Include="Views\ClassifyResultWindow.xaml.cs">
       <DependentUpon>ClassifyResultWindow.xaml</DependentUpon>
     </Compile>
@@ -162,6 +152,11 @@
     <ProjectReference Include="..\..\infrastructure\DefectRuleClassifier\DefectRuleClassifier.csproj">
       <Project>{79981DE2-6002-E880-E3A2-58DFE3F57688}</Project>
       <Name>DefectRuleClassifier</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\..\ui\ViewROI\ViewROI.csproj">
+      <Project>{F4CE0BCA-BD30-45EE-9685-6731B3E958C5}</Project>
+      <Name>ViewROI</Name>
+      <Private>False</Private>
     </ProjectReference>
   </ItemGroup>
   <Target Name="CopyClassifierNativeDlls" AfterTargets="Build">
