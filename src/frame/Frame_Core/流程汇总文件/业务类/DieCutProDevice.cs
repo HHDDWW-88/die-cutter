@@ -2250,7 +2250,7 @@ namespace Frame_Core.业务类
                     //极耳左侧交点//默认line2为水平方向
 
                     PluginIntersection = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"极耳左侧交点");
-                    success = ProcessCoarseLocation(InfoImgInfo, PluginIntersection, ProcessID, Product尺寸.CrossPointInfos, ShowHalconWindow, out OutCrossGroup Cross极耳左侧交点Info, point基准, Cross粗定位工具PointInfo.point, "极耳左侧交点", true, true);
+                    success = ProcessCoarseLocation(InfoImgInfo, PluginIntersection, ProcessID, Product尺寸.CrossPointInfos, ShowHalconWindow, out OutCrossGroup Cross极耳左侧交点Info, point基准, Cross粗定位工具PointInfo.point, Cross粗定位工具PointInfo.reference_point,"极耳左侧交点", true, true);
                     if (!success)
                     {
                         Log4netRecord.ErrorLog.Debug($"流程{PluginIntersection.moduleInfo.ProcessID}的{PluginIntersection.moduleInfo.ModuleName}执行失败");

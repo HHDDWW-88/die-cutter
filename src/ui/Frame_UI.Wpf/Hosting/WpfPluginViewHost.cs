@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -14,6 +14,7 @@ namespace Frame_UI.Wpf
     public class WpfPluginViewHost : ThemedWindow
     {
         private ContentControl contentHost;
+        private StackPanel actionButtons;
         private TextBlock costTimeText;
         private TextBlock statusText;
 
@@ -119,11 +120,22 @@ namespace Frame_UI.Wpf
             buttons.Children.Add(CreateButton("执行", delegate { Raise(RunRequested); }));
             buttons.Children.Add(CreateButton("保存", delegate { Raise(SaveRequested); }));
             buttons.Children.Add(CreateButton("关闭", delegate { Raise(CloseRequested); }));
+            actionButtons = buttons;
             Grid.SetColumn(buttons, 2);
             grid.Children.Add(buttons);
 
             bar.Child = grid;
             return bar;
+        }
+
+        /// <summary>
+        /// 由插件页面追加一个动作按钮，统一插到「执行」左侧（最靠左的位置）。
+        /// 页面自己要上报哪些按钮，见 IPluginActionProvider。
+        /// </summary>
+        public void AddActionButton(string text, Action onClick)
+        {
+            if (actionButtons == null || string.IsNullOrWhiteSpace(text)) return;
+            actionButtons.Children.Insert(0, CreateButton(text, onClick));
         }
 
         private Button CreateButton(string text, Action onClick)
@@ -142,6 +154,28 @@ namespace Frame_UI.Wpf
         private void Raise(EventHandler handler)
         {
             if (handler != null) handler(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>
+    /// 插件页面向宿主追加动作按钮的契约。
+    /// 实现该接口的页面，宿主打开时会把 GetActionButtons 返回的按钮插到「执行」左侧。
+    /// </summary>
+    public interface IPluginActionProvider
+    {
+        System.Collections.Generic.IEnumerable<PluginActionButton> GetActionButtons();
+    }
+
+    /// <summary>宿主动作条上的一个插件按钮：显示文本 + 点击回调。</summary>
+    public sealed class PluginActionButton
+    {
+        public string Text { get; private set; }
+        public Action Click { get; private set; }
+
+        public PluginActionButton(string text, Action click)
+        {
+            Text = text;
+            Click = click;
         }
     }
 }

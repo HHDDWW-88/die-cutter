@@ -211,6 +211,25 @@ namespace Frame_Core.pluginParams
         public bool m_bCurrentPoseValid = false;
         #endregion
 
+        #region 基准点（界面「基准点」按钮记录）
+
+        /// <summary>
+        /// 是否已经记录过基准点。只在界面点过「基准点」按钮后为 true。
+        /// </summary>
+        [ShowTextAttribute("启用基准点")]
+        [Description("界面点「基准点」按钮后置 true；运行时把该点写入 OutCrossGroup.reference_point")]
+        public bool m_bUseReferencePoint = false;
+
+        [ShowTextAttribute("基准点行")]
+        [Description("基准点 Row，单位像素")]
+        public double m_fReferenceRow = 0;
+
+        [ShowTextAttribute("基准点列")]
+        [Description("基准点 Column，单位像素")]
+        public double m_fReferenceCol = 0;
+
+        #endregion
+
         #region 输出变量
 
         [ShowTextAttribute("跟随偏差Y")]

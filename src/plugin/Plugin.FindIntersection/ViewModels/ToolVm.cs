@@ -291,6 +291,35 @@ namespace Plugin.FindIntersection.ViewModels
             StatusText = string.Format("已设置基坐标基准：R={0:F2}  C={1:F2}  A={2:F3}", menuRow, menuCol, activeRoiAngle);
         }
 
+        /// <summary>
+        /// 宿主「基准点」按钮：把当前交点记成基准点。
+        /// 先落到参数（m_fReferenceRow/Col，m_bUseReferencePoint=true），
+        /// 这样点「保存」会随参数一起持久化；运行到 ProcessCoarseLocation 时再输出到 OutCrossGroup.reference_point。
+        /// </summary>
+        public void CaptureReferencePoint()
+        {
+            EnsurePluginParams();
+            if (pluginParams == null)
+            {
+                StatusText = "记录基准点失败：插件参数为空";
+                return;
+            }
+
+            if (!pluginParams.bl_IntersectionSuccess
+                || pluginParams.hv_IntersectionRow == null
+                || pluginParams.hv_IntersectionColumn == null)
+            {
+                StatusText = "记录基准点失败：请先点「执行」并得到有效交点";
+                return;
+            }
+
+            pluginParams.m_fReferenceRow = pluginParams.hv_IntersectionRow.D;
+            pluginParams.m_fReferenceCol = pluginParams.hv_IntersectionColumn.D;
+            pluginParams.m_bUseReferencePoint = true;
+
+            StatusText = string.Format("已记录基准点：R={0:F2}  C={1:F2}", pluginParams.m_fReferenceRow, pluginParams.m_fReferenceCol);
+        }
+
         public void SetCurrentPose()
         {
             Params.CurrentRow = menuRow;
