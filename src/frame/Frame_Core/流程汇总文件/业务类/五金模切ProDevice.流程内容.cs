@@ -1066,6 +1066,17 @@ namespace Frame_Core.业务类
                     //用临时变量转接对象
                     ShowHalconWindow ShowHalconWindow = Product极片EA.showHalconGroup[0];
 
+                    // 抓边失败（无料/全黑图）统一出口：置 NG 后短路，不再跑依赖无效几何的检测。
+                    // 不调用 AddStopAlarm：产品未进入视野是正常触发相位，不是设备故障。
+                    void ForceNgEa(string reason)
+                    {
+                        Product极片EA.ForceNg = true;
+                        Product极片EA.ForceNgReason = reason;
+                        HOperatorSet.CountSeconds(out Product极片EA.detectionTime.Image_EndTime);
+                        ProParm模切业务.ProductCallBackCraft(Product极片EA);
+                        eaDelivered = true;
+                    }
+
                     //不进入检测，默认NG
                     if(EAimageInfo.NgType>0)
                     {
@@ -1106,9 +1117,16 @@ namespace Frame_Core.业务类
                     params左侧涂层抓边定位.ho_Image = EAimageInfo.ho_image;
                     LineInfo Line左侧涂层抓边定位 = new LineInfo() { StrLineName = "左侧涂层抓边定位", strMoudleName = "左侧涂层抓边定位", nProcessID = ProcessID };
                     //抓边结果总结
-                    DetectEdgeValueAssign(params左侧涂层抓边定位, Plugin左侧涂层抓边定位.ExecuteObj(), Line左侧涂层抓边定位, ShowHalconWindow.m_messageShowInfos,
+                    bool 左抓边成功 = Plugin左侧涂层抓边定位.ExecuteObj();
+                    DetectEdgeValueAssign(params左侧涂层抓边定位, 左抓边成功, Line左侧涂层抓边定位, ShowHalconWindow.m_messageShowInfos,
                                ShowHalconWindow.m_lineShowInfos, ShowHalconWindow.m_regionShowInfos);
                     Product极片EA.LineInfosResult.Add(Line左侧涂层抓边定位);
+                    if (!左抓边成功)
+                    {
+                        // 左侧失败会污染右侧/AT/涂布/破损的 ROI，必须在这里短路
+                        ForceNgEa("左侧涂层抓边定位失败，产品可能未进入视野");
+                        return;
+                    }
                     #endregion
 
                     #region 右侧涂层抓边定位 
@@ -1118,8 +1136,14 @@ namespace Frame_Core.业务类
                     params右侧涂层抓边定位.hv_RoiMidColumn = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2 + PieWidth;
                     //params右侧涂层抓边定位.hv_RoiMidRow = (Line左侧涂层抓边定位.RowBegin + Line左侧涂层抓边定位.RowEnd) / 2;
                     LineInfo Line右侧涂层抓边定位 = new LineInfo() { StrLineName = "右侧涂层抓边定位", strMoudleName = "右侧涂层抓边定位", nProcessID = ProcessID };
-                    DetectEdgeValueAssign(params右侧涂层抓边定位, Plugin右侧涂层抓边定位.ExecuteObj(), Line右侧涂层抓边定位, ShowHalconWindow);
+                    bool 右抓边成功 = Plugin右侧涂层抓边定位.ExecuteObj();
+                    DetectEdgeValueAssign(params右侧涂层抓边定位, 右抓边成功, Line右侧涂层抓边定位, ShowHalconWindow);
                     Product极片EA.LineInfosResult.Add(Line右侧涂层抓边定位);
+                    if (!右抓边成功)
+                    {
+                        ForceNgEa("右侧涂层抓边定位失败，产品可能未进入视野");
+                        return;
+                    }
                     #endregion
 
 
@@ -1134,8 +1158,14 @@ namespace Frame_Core.业务类
                         paramsAT抓边定位.hv_RoiMidColumn = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2 + PieWidth + ATWidth; ;
                         //paramsAT抓边定位.hv_RoiMidRow = (Line左侧涂层抓边定位.RowBegin + Line左侧涂层抓边定位.RowEnd) / 2;
                         LineAT抓边定位 = new LineInfo() { StrLineName = "AT抓边定位", strMoudleName = "AT抓边定位", nProcessID = ProcessID };
-                        DetectEdgeValueAssign(paramsAT抓边定位, PluginAT抓边定位.ExecuteObj(), LineAT抓边定位, ShowHalconWindow);
+                        bool AT抓边成功 = PluginAT抓边定位.ExecuteObj();
+                        DetectEdgeValueAssign(paramsAT抓边定位, AT抓边成功, LineAT抓边定位, ShowHalconWindow);
                         Product极片EA.LineInfosResult.Add(LineAT抓边定位);
+                        if (!AT抓边成功)
+                        {
+                            ForceNgEa("AT抓边定位失败，产品可能未进入视野");
+                            return;
+                        }
                     }
 
                     #endregion

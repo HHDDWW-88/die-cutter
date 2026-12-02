@@ -86,7 +86,7 @@ namespace Frame_MetalRun
         /// <summary>仿真在途产品数（已放行、尚未到尺寸工位）；非仿真返回 0。</summary>
         int GetSimInFlightCount();
 
-        /// <summary>在途产品数：仿真取令牌数，自动模式取上线取号减尺寸帧号。</summary>
+        /// <summary>在途产品数：仿真取令牌数，自动模式取上线 +1、尺寸首次取号 -1 的近似计数。</summary>
         int GetInFlightProductCount();
 
         /// <summary>排空静默等待流程空闲的超时；随配方 SizeStationTimeout 放大。</summary>

@@ -2,15 +2,16 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using Frame_Simulation;
+using Frame_Simulation.Config;
 
 namespace Frame_Simulation.View
 {
     /// <summary>
     /// 仿真监控界面。非模态，可与主界面同时操作。
     ///
-    /// 布局：单页三列（上线扫 / 下线扫 / 尺寸），每列上方是该工位的帧ID处理状态，
-    /// 下方是它对应的 PLC 发送队列状态。三列同屏是为了横向对比——
-    /// 分页时只能看到一路，"上线第 12 片、下线第 12 片、尺寸第 10 片"这种对照做不出来。
+    /// 五金仿真：顶部工具条不变；下方左右分栏——左列三行是上线扫/下线扫/尺寸工位的
+    /// 单帧视觉耗时折线图，右列保留原工位表（帧处理 + PLC 发送队列）与底部状态行。
+    /// 激光仿真没有耗时数据源，保持原三列 + 单行底栏。
     ///
     /// 心跳不再写日志：顶部一个闪烁点，收包计数一变就翻转一次；
     /// 长时间不翻转即通讯断开，比翻滚动日志快得多。
@@ -24,11 +25,14 @@ namespace Frame_Simulation.View
         private Label _labPlc;
         private Panel _heartbeat;
         private Label _labCommon;
+        private Button _btnPlcLink;
+        private SimTimingChart[] _timingCharts;
 
         // 三列固定顺序：0=上线 1=下线 2=尺寸
         private readonly Label[] _stageLabels = new Label[3];
         private readonly Label[] _queueLabels = new Label[3];
         private readonly Label[] _titleLabels = new Label[3];
+        private readonly bool[] _queuePaused = new bool[3];
         private readonly string[] _fallbackTitles = { "上线扫", "下线扫", "尺寸工位" };
 
         public Form_Simulation(SimulationRuntime runtime)
@@ -37,10 +41,14 @@ namespace Frame_Simulation.View
 
             Text = "仿真监控";
             StartPosition = FormStartPosition.CenterParent;
-            Width = 1040;
-            Height = 620;
+            // 五金多出三张耗时图，窗口放大；激光保持原尺寸与原字号。
+            bool hasTiming = _runtime != null && _runtime.TimingProvider != null;
+            Width = hasTiming ? 1440 : 1040;
+            Height = hasTiming ? 820 : 620;
+            if (hasTiming) MinimumSize = new Size(1200, 720);
             MinimizeBox = false;
             ShowInTaskbar = false;
+            DoubleBuffered = true;
 
             BuildLayout();
             BindEvents();
@@ -48,9 +56,119 @@ namespace Frame_Simulation.View
 
         private void BuildLayout()
         {
-            Controls.Add(BuildStationGrid());
+            if (_runtime != null && _runtime.TimingProvider != null)
+            {
+                Controls.Add(BuildSplitBody());
+            }
+            else
+            {
+                Controls.Add(BuildStationGrid());
+                Controls.Add(BuildBottomBar());
+            }
+
             Controls.Add(BuildTopBar());
-            Controls.Add(BuildBottomBar());
+        }
+
+        /// <summary>五金仿真：左侧三张耗时图，右侧保留原工位表与底部状态行。</summary>
+        private Control BuildSplitBody()
+        {
+            TableLayoutPanel split = new BufferedTableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                Padding = new Padding(8, 2, 8, 2),
+            };
+            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55F));
+            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45F));
+            split.Controls.Add(BuildTimingPanel(), 0, 0);
+            split.Controls.Add(BuildOriginalPanel(), 1, 0);
+            return split;
+        }
+
+        private Control BuildTimingPanel()
+        {
+            TableLayoutPanel panel = new BufferedTableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 3,
+                Padding = new Padding(0, 0, 4, 0),
+            };
+
+            _timingCharts = new SimTimingChart[3];
+            for (int i = 0; i < 3; i++)
+            {
+                panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F / 3));
+                _timingCharts[i] = new SimTimingChart(_fallbackTitles[i] + " · 视觉耗时")
+                {
+                    Dock = DockStyle.Fill,
+                };
+                panel.Controls.Add(_timingCharts[i], 0, i);
+            }
+
+            return panel;
+        }
+
+        private Control BuildOriginalPanel()
+        {
+            TableLayoutPanel panel = new BufferedTableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 2,
+                Padding = new Padding(4, 0, 0, 0),
+            };
+            panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+            panel.Controls.Add(BuildStationRows(), 0, 0);
+            panel.Controls.Add(BuildStatusBar(), 0, 1);
+            return panel;
+        }
+
+        /// <summary>
+        /// 右列三行与左列三张图逐行对应：第一行上线扫+其PLC，第二行下线扫+其PLC，
+        /// 第三行尺寸工位+其PLC。每行内部再左右各半，避免“整表上工位、下PLC”的错位。
+        /// </summary>
+        private Control BuildStationRows()
+        {
+            TableLayoutPanel rows = new BufferedTableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 3,
+                Padding = new Padding(0),
+            };
+
+            for (int i = 0; i < 3; i++)
+            {
+                rows.RowStyles.Add(new RowStyle(SizeType.Percent, 100F / 3));
+                rows.Controls.Add(BuildStationRow(i), 0, i);
+            }
+
+            return rows;
+        }
+
+        private Control BuildStationRow(int index)
+        {
+            TableLayoutPanel row = new BufferedTableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                Margin = new Padding(2),
+                Padding = new Padding(0),
+            };
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+
+            _titleLabels[index] = CreateTitle(_fallbackTitles[index] + " · 帧处理");
+            _stageLabels[index] = CreateBody("—");
+            _queueLabels[index] = CreateBody("—");
+
+            row.Controls.Add(WrapWithTitle(_titleLabels[index], _stageLabels[index]), 0, 0);
+            row.Controls.Add(WrapWithTitle(CreateTitle("PLC 发送队列"), _queueLabels[index]), 1, 0);
+            return row;
         }
 
         private Panel BuildTopBar()
@@ -64,7 +182,9 @@ namespace Frame_Simulation.View
                 Width = 90,
                 Minimum = 1,
                 Maximum = 6000,
-                Value = _runtime == null ? 30 : Math.Max(1, _runtime.Config.CapacityPerMinute)
+                Value = _runtime == null
+                    ? SimulationConfig.DefaultCapacityPerMinute
+                    : Math.Max(1, _runtime.Config.CapacityPerMinute)
             };
 
             Button btnApply = new Button { Text = "应用", Location = new Point(250, 12), Width = 70 };
@@ -82,19 +202,53 @@ namespace Frame_Simulation.View
                 BorderStyle = BorderStyle.FixedSingle,
             };
 
+            // 仅五金仿真注入了 PLC 链路开关；激光没有业务 PLC 通道，不显示该按钮。
+            if (_runtime != null && _runtime.PlcLinkSwitcher != null)
+            {
+                _btnPlcLink = new Button
+                {
+                    Location = new Point(800, 12),
+                    Width = 130,
+                    Text = "PLC断开连接",
+                };
+                _btnPlcLink.Click += (s, e) => TogglePlcLink();
+            }
+
             UpdateIntervalLabel();
             UpdatePlcLabel();
+            UpdatePlcLinkButton();
 
             top.Controls.AddRange(new Control[]
             {
                 labCap, _numCapacity, btnApply, _labInterval, _labPlc, labBeat, _heartbeat
             });
+            if (_btnPlcLink != null) top.Controls.Add(_btnPlcLink);
             return top;
+        }
+
+        /// <summary>仿真断链/重连：心跳停止、结果发布 3 次失败后暂停，重连后恢复发送。</summary>
+        private void TogglePlcLink()
+        {
+            if (_runtime == null) return;
+
+            bool suspend = !_runtime.PlcLinkSuspended;
+            if (!_runtime.SetPlcLinkSuspended(suspend)) return;
+
+            UpdatePlcLinkButton();
+            UpdatePlcLabel();
+        }
+
+        private void UpdatePlcLinkButton()
+        {
+            if (_btnPlcLink == null || _runtime == null) return;
+
+            string text = _runtime.PlcLinkSuspended ? "重新连接" : "PLC断开连接";
+            if (_btnPlcLink.Text != text) _btnPlcLink.Text = text;
         }
 
         private Control BuildStationGrid()
         {
-            TableLayoutPanel grid = new TableLayoutPanel
+            TableLayoutPanel grid = new BufferedTableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 3,
@@ -122,28 +276,44 @@ namespace Frame_Simulation.View
             return grid;
         }
 
+        /// <summary>原底部状态行。五金仿真放进右列底部，激光仿真仍贴窗体底部。</summary>
+        private Panel BuildStatusBar()
+        {
+            Panel panel = new BufferedPanel { Dock = DockStyle.Fill, Padding = new Padding(12, 2, 8, 2) };
+
+            if (_labCommon == null)
+            {
+                _labCommon = new BufferedLabel
+                {
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    ForeColor = Color.DimGray,
+                    AutoEllipsis = true,
+                    Text = "等待仿真运行…",
+                };
+            }
+
+            _labCommon.Dock = DockStyle.Fill;
+            panel.Controls.Add(_labCommon);
+            return panel;
+        }
+
         private Panel BuildBottomBar()
         {
-            Panel bottom = new Panel { Dock = DockStyle.Bottom, Height = 26, Padding = new Padding(12, 4, 12, 4) };
-            _labCommon = new Label
-            {
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleLeft,
-                ForeColor = Color.DimGray,
-                Text = "等待仿真运行…",
-            };
-            bottom.Controls.Add(_labCommon);
+            Panel bottom = BuildStatusBar();
+            bottom.Dock = DockStyle.Bottom;
+            bottom.Height = 26;
             return bottom;
         }
 
-        private static Label CreateBody(string text)
+        private Label CreateBody(string text)
         {
-            return new Label
+            bool hasTiming = _runtime != null && _runtime.TimingProvider != null;
+            return new BufferedLabel
             {
                 Dock = DockStyle.Fill,
                 AutoSize = false,
-                Font = new Font("Consolas", 10F),
-                Padding = new Padding(10),
+                Font = new Font("Consolas", hasTiming ? 9F : 10F),
+                Padding = new Padding(hasTiming ? 6 : 10),
                 TextAlign = ContentAlignment.TopLeft,
                 Text = text,
             };
@@ -151,7 +321,7 @@ namespace Frame_Simulation.View
 
         private static Label CreateTitle(string title)
         {
-            return new Label
+            return new BufferedLabel
             {
                 Text = title,
                 Dock = DockStyle.Top,
@@ -165,12 +335,40 @@ namespace Frame_Simulation.View
 
         private static Control WrapWithTitle(Label lab, Control body)
         {
-            Panel panel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(4) };
+            Panel panel = new BufferedPanel { Dock = DockStyle.Fill, Padding = new Padding(4) };
 
             body.Dock = DockStyle.Fill;
             panel.Controls.Add(body);
             panel.Controls.Add(lab);
             return panel;
+        }
+
+        /// <summary>
+        /// 右列文本每帧都会变；普通 Label 先擦背景再画字，在深色面板上表现为整列闪烁。
+        /// 自绘控件树统一开双缓冲，配合 RefreshStations 的“文本未变不赋值”。
+        /// </summary>
+        private sealed class BufferedLabel : Label
+        {
+            public BufferedLabel()
+            {
+                DoubleBuffered = true;
+            }
+        }
+
+        private sealed class BufferedPanel : Panel
+        {
+            public BufferedPanel()
+            {
+                DoubleBuffered = true;
+            }
+        }
+
+        private sealed class BufferedTableLayoutPanel : TableLayoutPanel
+        {
+            public BufferedTableLayoutPanel()
+            {
+                DoubleBuffered = true;
+            }
         }
     }
 }

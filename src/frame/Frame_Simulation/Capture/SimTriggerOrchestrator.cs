@@ -212,9 +212,8 @@ namespace Frame_Simulation.Capture
             lock (_sync)
             {
                 // 送达时刻从"下线接受"起算，不引用上线触发队列。
-                // 曾改成用上线出生时刻配对，但下线会丢帧（片距未满足、超前丢弃），
-                // 出生时刻队列只进不出地积压，取到的是很久以前那一片，
-                // DueAt 落在过去 → 立即送达 → 尺寸与下线同步变化。
+                // 上下线独立后下线每帧都被接受，令牌与下线号一一对应；
+                // 尺寸拿到的是更早下线的那一片，输送延时由 DueAt 表达。
                 _pending.Enqueue(new Delivery
                 {
                     FrameId = frameId,
@@ -401,8 +400,8 @@ namespace Frame_Simulation.Capture
             if (slot == null || _stop.WaitOne(0)) return;
             if (_paused) return;
 
-            // 令牌改由上线帧号分配处发出（LineScan.NextUp → UpFrameAssigned），
-            // 这里只放行图像，不再凭空造号。
+            // 令牌由下线帧号分配处发出（LineScan.NextDown → DownFrameAssigned），
+            // 这里只放行图像，不凭空造号。
 
             try { slot.Signal.Set(); }
             catch (ObjectDisposedException) { }

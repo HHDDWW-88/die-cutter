@@ -3,6 +3,7 @@ using Frame_Core.业务类;
 using Frame_MetalRun;
 using LogTool;
 using System;
+using System.Collections.Generic;
 using System.Threading;
 
 namespace Mef_VisionFrame
@@ -37,6 +38,11 @@ namespace Mef_VisionFrame
 
         private readonly object _publisherSync = new object();
 
+        // 队列溢出告警按通道只提示一次，直到成功入队/换卷/结束排空。
+        // 只靠 五金模切告警 的 pending 去重不够：用户关掉窗口后会再次弹，队列满时就会刷屏。
+        private readonly object _overflowAlertSync = new object();
+        private readonly HashSet<string> _overflowAlerted = new HashSet<string>();
+
         public bool StartResultPublisher()
         {
             lock (_publisherSync)
@@ -54,6 +60,23 @@ namespace Mef_VisionFrame
                     message => AppLog.Error(message));
                 return _resultPublisher.Start();
             }
+        }
+
+        /// <summary>
+        /// 仿真链路恢复：把因 3 次写失败而暂停的结果通道拉回，通知发布器重新发送，
+        /// 并撤掉暂停告警。发布器本身不重建，队列原样保留。
+        /// </summary>
+        public void ResumeResultPublisherAfterPlcLinkRestored()
+        {
+            foreach (PlcResultChannel channel in AllResultChannels)
+            {
+                channel.Resume();
+                五金模切告警.Dismiss("PLC发布暂停_" + channel.Name);
+                Form_五金告警.CloseByKey("PLC发布暂停_" + channel.Name);
+            }
+
+            ClearOverflowAlertSuppression();
+            _resultPublisher?.Notify();
         }
 
         /// <summary>停止发布器。返回 false 表示线程仍未退出；此时保留实例，禁止重新启动。</summary>
@@ -118,7 +141,7 @@ namespace Mef_VisionFrame
 
             // 停机后不再入队：停机已把点位写回 0，再发一条会把 0 覆盖成结果
             if (!Project.Instance.Is_Run) return false;
-            if (!Frame_Core.业务参数类.五金模切帧序号.IsLive(frameId)) return false;
+            if (!Frame_Core.业务参数类.五金模切帧序号.IsLive(frameId, station)) return false;
 
             if (!Frame_Core.业务参数类.FrameSettlement.TryClaim(frameId, station, verdict, source, reason))
             {
@@ -126,6 +149,10 @@ namespace Mef_VisionFrame
                     $"[五金帧结算] 帧 {frameId} {station} 已有结论，忽略本次 {source}：{reason}");
                 return false;
             }
+
+            // 判定结果已经出现：视觉耗时到此为止。后面的结果入队/PLC 发送不计入。
+            // verdict 随样本保存，图表据此逐点着色（OK/NG/待检）。
+            Frame_Core.业务参数类.五金模切帧计时.End(frameId, station, verdict);
 
             PlcResultChannel channel =
                 station == Frame_Core.业务参数类.五金模切帧序号.FrameStation.上线扫 ? UpResultChannel :
@@ -168,16 +195,46 @@ namespace Mef_VisionFrame
         {
             if (!channel.Enqueue(frameId, value))
             {
-                五金模切告警.Raise(
-                    "PLC结果队列溢出_" + channel.Name,
-                    "结果队列溢出",
-                    $"{channel.Name} 帧 {frameId} 未能入队：队列已满（{channel.Count}/{channel.Capacity}）。" +
-                    "发布速度跟不上视觉产出，请检查通讯。");
+                bool first;
+                lock (_overflowAlertSync) { first = _overflowAlerted.Add(channel.Name); }
+
+                // 同一通道的溢出只提示一次，避免队列满时每帧都弹窗、挡住主界面操作。
+                if (first)
+                {
+                    五金模切告警.Raise(
+                        "PLC结果队列溢出_" + channel.Name,
+                        "结果队列溢出",
+                        $"{channel.Name} 帧 {frameId} 未能入队：队列已满（{channel.Count}/{channel.Capacity}）。" +
+                        "发布速度跟不上视觉产出，请检查通讯。");
+                }
                 return false;
+            }
+
+            // 恢复入队后撤掉该通道的溢出告警，下一次溢出可以重新提示。
+            bool hadAlert;
+            lock (_overflowAlertSync) { hadAlert = _overflowAlerted.Remove(channel.Name); }
+            if (hadAlert)
+            {
+                string key = "PLC结果队列溢出_" + channel.Name;
+                五金模切告警.Dismiss(key);
+                Form_五金告警.CloseByKey(key);
             }
 
             _resultPublisher?.Notify();
             return true;
+        }
+
+        /// <summary>换卷/结束排空/重新连接时清掉溢出告警抑制与窗口，避免旧卷告警带入下一卷。</summary>
+        private void ClearOverflowAlertSuppression()
+        {
+            lock (_overflowAlertSync) { _overflowAlerted.Clear(); }
+
+            foreach (PlcResultChannel channel in AllResultChannels)
+            {
+                string key = "PLC结果队列溢出_" + channel.Name;
+                五金模切告警.Dismiss(key);
+                Form_五金告警.CloseByKey(key);
+            }
         }
     }
 }

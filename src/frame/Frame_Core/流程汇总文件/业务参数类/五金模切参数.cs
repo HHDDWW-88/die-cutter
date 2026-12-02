@@ -14,7 +14,7 @@ namespace Frame_Core.业务参数类
     /// <summary>
     /// 五金线扫相机（模切主 / 从）的业务参数。
     ///
-    /// 与基类的唯一差别是帧号来源：上线按下发号，下线与上线对齐。
+    /// 与基类的唯一差别是帧号来源：上线、下线两个独立工位各自自增。
     /// 入队、销毁、信号量这些既有逻辑仍由基类执行，这里只决定"这一帧要不要、号是多少"。
     /// </summary>
     public sealed class 五金模切LineScanParam : DieCutParam
@@ -44,42 +44,11 @@ namespace Frame_Core.业务参数类
                 return false;
             }
 
-            int frameId;
-            if (_side == 线扫安装位.上线)
-            {
-                frameId = 五金模切帧序号.LineScan.NextUp();
-            }
-            else
-            {
-                int upFrameId = 五金模切帧序号.LineScan.UpFrameId;
-                if (!五金模切帧序号.LineScan.TryNextDown(out frameId, out FrameRejectReason reason))
-                {
-                    // 这一帧没有帧号：后续流程拿不到它，PLC 也不能收它。
-                    // 序号已在 TryNextDown 内钳位，下一次触发即应对齐。
-                    // 启动预热不提示：片距为 N 时前 N 片下线本来就没有对应产品，
-                    // 每次都弹窗会把正常冷启动当成故障。
-                    if (reason != FrameRejectReason.启动预热 &&
-                        reason != FrameRejectReason.单步恢复)
-                    {
-                        五金模切告警.Raise(
-                            五金模切告警.线扫帧号错位,
-                            "线扫帧号错位",
-                            $"下线扫丢帧：{reason}。上线帧号={upFrameId}，" +
-                            $"下线已接受={五金模切帧序号.LineScan.DownFrameId}。已钳位，下一帧应对齐。");
-                    }
-                    image.Dispose();
-                    return false;
-                }
-                else if (reason != FrameRejectReason.无)
-                {
-                    // 滞后已被接受（跳号对齐，不丢片），只提示一次，不阻断
-                    五金模切告警.Raise(
-                        五金模切告警.线扫帧号错位,
-                        "线扫帧号重对齐",
-                        $"下线扫帧号跳号：{reason}。上线帧号={upFrameId}，" +
-                        $"本帧已按 {frameId} 接受（未丢片）。");
-                }
-            }
+            // 上下线两个独立工位：各自自增，互不校验。
+            // 产品未到视野时这一帧是黑图，交由 EA 流程判 NG，不在这里丢帧。
+            int frameId = _side == 线扫安装位.上线
+                ? 五金模切帧序号.LineScan.NextUp()
+                : 五金模切帧序号.LineScan.NextDown();
 
             image.image_ID = frameId;
             五金模切帧序号.Register(frameId, _side == 线扫安装位.上线
@@ -91,8 +60,6 @@ namespace Frame_Core.业务参数类
                 五金模切帧序号.ProductEnteredLineScan();
             }
 
-            // 恢复正常后自动撤销提示，避免操作员对着一条已经不复存在的故障排查
-            if (_side == 线扫安装位.下线) 五金模切告警.Dismiss(五金模切告警.线扫帧号错位);
             return true;
         }
 

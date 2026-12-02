@@ -282,7 +282,7 @@ namespace Mef_VisionFrame
 
         #region 缺陷工位合片与结果发送
 
-        /// <summary>外观工位 A/B 两面的判定结果队列，合片线程按 EA 号配对。</summary>
+        /// <summary>外观工位 A/B 两面的判定结果队列，合片线程按到达顺序配对。</summary>
         public QueuePackage<ProductDataResult> ALine_DieCutEAProduct { get; } = new QueuePackage<ProductDataResult>();
         public QueuePackage<ProductDataResult> BLine_DieCutEAProduct { get; } = new QueuePackage<ProductDataResult>();
 

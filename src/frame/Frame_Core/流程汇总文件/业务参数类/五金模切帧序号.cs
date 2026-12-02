@@ -49,9 +49,9 @@ namespace Frame_Core.业务参数类
         /// <summary>
         /// 帧号来源。默认 null = 本序号器自增（真机走这条，行为一字不改）。
         ///
-        /// 仿真注入"产品令牌"取号器：号来自上线放行时发出的令牌，
-        /// 因此尺寸帧号必然落后于上线帧号；落后几片 = 输送延时 / 节拍，
-        /// 由队列深度自然决定，这里不计算也不硬编码。
+        /// 仿真注入"产品令牌"取号器：号来自下线接受时发出的令牌，
+        /// 因此尺寸帧号落后于下线号；上下线是两个独立工位，与上线号无关。
+        /// 落后几片 = 输送延时 / 节拍，由队列深度自然决定，这里不计算也不硬编码。
         /// </summary>
         public Func<int> NextFrameIdProvider { get; set; }
 
@@ -179,9 +179,16 @@ namespace Frame_Core.业务参数类
         public static readonly SizeFrameSequencer Size = new SizeFrameSequencer();
 
         private static readonly object _genSync = new object();
-        private static readonly System.Collections.Generic.HashSet<int> _liveFrames =
-            new System.Collections.Generic.HashSet<int>();
+        // 键必须带工位：上下线独立计数后同号是常态，只按帧号会把两路混成一个存活集合。
+        private static readonly System.Collections.Generic.HashSet<long> _liveFrames =
+            new System.Collections.Generic.HashSet<long>();
         private static int _generation;
+
+        /// <summary>存活帧键：工位 + 帧号。上下线同号时互不影响。</summary>
+        private static long LiveKey(int frameId, FrameStation station)
+        {
+            return ((long)station << 32) | (uint)frameId;
+        }
 
         // 在途产品：上线取号 +1，尺寸首次取到该帧号 -1。只用于结束确认提示。
         private static readonly object _inFlightSync = new object();
@@ -189,7 +196,10 @@ namespace Frame_Core.业务参数类
             new System.Collections.Generic.HashSet<int>();
         private static int _inFlightProducts;
 
-        /// <summary>已过线扫、尚未产生尺寸帧的产品数。仿真模式不使用该计数。</summary>
+        /// <summary>
+        /// 上线已取号、尺寸尚未取号的产品数。仿真模式不使用该计数。
+        /// 上下线独立后与下线号没有对应关系，只是结束确认用的近似值。
+        /// </summary>
         public static int InFlightProducts
         {
             get { return Math.Max(0, System.Threading.Volatile.Read(ref _inFlightProducts)); }
@@ -247,11 +257,20 @@ namespace Frame_Core.业务参数类
         /// <summary>登记一帧属于当前代际。序号器分配帧号后立即调用。</summary>
         public static void Register(int frameId, FrameStation station)
         {
-            lock (_genSync) { _liveFrames.Add(frameId); }
+            int generation;
 
-            // 结算守卫在同一时刻登记：只有登记过的帧才允许认领终态，
-            // 这样才能把「被接受但从未结算」的帧暴露出来，而不是等它永远停在待检
-            FrameSettlement.Begin(frameId, station);
+            // 存活登记与结算登记必须在同一把代际锁内完成：
+            // 否则停机/换卷的代际切换插在两步之间，会出现“结算已登记、存活集已被清空”
+            // 的迟到帧，SettleAndEnqueue 会因 IsLive=false 永远不结算。
+            lock (_genSync)
+            {
+                generation = _generation;
+                _liveFrames.Add(LiveKey(frameId, station));
+                FrameSettlement.Begin(frameId, station);
+            }
+
+            // 代际号随帧一起捕获：计时入口据此丢弃旧卷的迟到帧。
+            五金模切帧计时.Begin(frameId, station, generation);
 
             Action<int, FrameStation> handler = FrameAssigned;
             if (handler == null) return;
@@ -264,9 +283,9 @@ namespace Frame_Core.业务参数类
         /// 这是为了防止"停机瞬间已出队、随后才判完"的迟到结果
         /// 把停机时写下的 0 覆盖成 OK/NG。
         /// </summary>
-        public static bool IsLive(int frameId)
+        public static bool IsLive(int frameId, FrameStation station)
         {
-            lock (_genSync) { return _liveFrames.Contains(frameId); }
+            lock (_genSync) { return _liveFrames.Contains(LiveKey(frameId, station)); }
         }
 
         /// <summary>
@@ -337,15 +356,15 @@ namespace Frame_Core.业务参数类
 
         private static void BumpGeneration()
         {
+            // 存活集与结算守卫在同一把代际锁内换代：Register 也按同一顺序加锁，
+            // 不会出现“一边已换代、另一边还把帧登记进旧代际”的窗口。
             lock (_genSync)
             {
                 _generation++;
                 _liveFrames.Clear();
+                FrameSettlement.NewGeneration();
+                五金模切帧计时.NewGeneration(_generation);
             }
-
-            // 结算守卫跟着换代：不复用帧号时旧终态会挡住新帧。
-            // 必须在 _genSync 之外调用，避免两把锁嵌套顺序反转。
-            FrameSettlement.NewGeneration();
         }
     }
 

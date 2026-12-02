@@ -23,6 +23,12 @@ namespace Frame_Core
         public bool InitState = false;
 
         /// <summary>
+        /// 仿真专用：true 时所有 PLC 写调用直接失败/跳过，模拟现场断链。
+        /// 真机永远为 false；由仿真界面的“PLC断开连接/重新连接”按钮切换。
+        /// </summary>
+        public static volatile bool SimulationLinkDown = false;
+
+        /// <summary>
         /// 本机型需要在符号型服务端（CIP）预注册的地址。
         /// 基类不猜：默认空，由持有地址表的子类覆写。
         /// 仿真侧据此注册符号，因此不需要认识任何具体机型。
@@ -276,6 +282,8 @@ namespace Frame_Core
         public void Write(CommunicationData<bool> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            // 仿真断链：心跳/多次NG 静默失败，不累计停机报警，也不产生服务端收包。
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -294,6 +302,7 @@ namespace Frame_Core
         public void Write(CommunicationData<bool[]> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -312,6 +321,8 @@ namespace Frame_Core
         public void Write(CommunicationData<short> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            // 心跳/多次NG/复位都走 short 写；断链时静默跳过。
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -345,6 +356,8 @@ namespace Frame_Core
         public bool TryWriteWithoutAlarm(CommunicationData<short> data, log4net.ILog log)
         {
             if (!InitState || data == null) return false;
+            // 仿真断链：结果写直接返回失败，发布器连续 3 次后暂停通道，队列只增不减。
+            if (SimulationLinkDown) return false;
 
             // 上一次写失败过：先断开，让本次写在干净连接上发生
             if (_resultWriteTimedOut)
@@ -375,6 +388,7 @@ namespace Frame_Core
         public void Write(CommunicationData<short[]> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -393,6 +407,7 @@ namespace Frame_Core
         public void Write(CommunicationData<int> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -410,6 +425,7 @@ namespace Frame_Core
         public void Write(CommunicationData<int[]> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -428,6 +444,7 @@ namespace Frame_Core
         public void Write(CommunicationData<long> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -445,6 +462,7 @@ namespace Frame_Core
         public void Write(CommunicationData<long[]> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -463,6 +481,7 @@ namespace Frame_Core
         public void Write(CommunicationData<ushort> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -480,6 +499,7 @@ namespace Frame_Core
         public void Write(CommunicationData<ushort[]> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -498,6 +518,7 @@ namespace Frame_Core
         public void Write(CommunicationData<uint> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -515,6 +536,7 @@ namespace Frame_Core
         public void Write(CommunicationData<uint[]> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -533,6 +555,7 @@ namespace Frame_Core
         public void Write(CommunicationData<ulong> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -550,6 +573,7 @@ namespace Frame_Core
         public void Write(CommunicationData<ulong[]> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -568,6 +592,7 @@ namespace Frame_Core
         public void Write(CommunicationData<float> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -585,6 +610,7 @@ namespace Frame_Core
         public void Write(CommunicationData<float[]> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -603,6 +629,7 @@ namespace Frame_Core
         public void Write(CommunicationData<double> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -620,6 +647,7 @@ namespace Frame_Core
         public void Write(CommunicationData<double[]> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -638,6 +666,7 @@ namespace Frame_Core
         public void Write(CommunicationData<byte[]> data, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {
@@ -656,6 +685,7 @@ namespace Frame_Core
         public void Write(CommunicationData<string> data, int length, bool isSaveLog, log4net.ILog log)
         {
             if (!InitState) return;
+            if (SimulationLinkDown) return;
             string message = data.Name;
             try
             {

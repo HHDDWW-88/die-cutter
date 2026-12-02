@@ -12,8 +12,11 @@ namespace Frame_Simulation.Config
     [Serializable]
     public class SimulationConfig
     {
+        /// <summary>仿真产能默认值，片/分。所有兜底与配置初始值都引用这里。</summary>
+        public const int DefaultCapacityPerMinute = 100;
+
         /// <summary>仿真产能，片/分。帧延时 = 60000 / 产能。</summary>
-        public int CapacityPerMinute { get; set; } = 30;
+        public int CapacityPerMinute { get; set; } = DefaultCapacityPerMinute;
 
         /// <summary>仿真数据根目录名。空则用 SimTest。</summary>
         public string DataRootName { get; set; } = "SimTest";
@@ -28,8 +31,9 @@ namespace Frame_Simulation.Config
         public int RecorderCapacity { get; set; } = 5000;
 
         /// <summary>
-        /// 相机名 → 触发偏移（毫秒）。语义是<b>固定物理距离</b>：offset = 相机间距 / 线速，常量。
-        /// 落后片数 = offset / FrameIntervalMs，随产能变化——这是物理事实，不是错位。
+        /// 相机名 → 触发偏移（毫秒）。语义是<b>相位差</b>：0 表示与共同节拍同拍触发，
+        /// 大于 0 表示该相机比共同节拍晚多少毫秒。上下线扫是两个完全独立的工位，
+        /// 默认同拍（0），不再用偏移制造先后顺序；尺寸三路的 10000ms 表示输送延时。
         ///
         /// 为什么按名字而不按相机 ID：实测 ID 是 1/2/8/9/10（持久化 ID，不等于工位顺序），
         /// 按 ID 索引会让上线扫拿到尺寸的偏移、尺寸三路拿到 0，表现就是所有工位同刻出图。
@@ -41,7 +45,7 @@ namespace Frame_Simulation.Config
         public Dictionary<string, int> TriggerOffsetMs { get; set; } = new Dictionary<string, int>
         {
             { "上线扫", 0 },
-            { "下线扫", 500 },
+            { "下线扫", 0 },
             { "左上", 10000 },
             { "左下", 10000 },
             { "右下", 10000 },

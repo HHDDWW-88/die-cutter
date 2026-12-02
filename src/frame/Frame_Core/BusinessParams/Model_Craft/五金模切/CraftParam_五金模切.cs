@@ -408,7 +408,7 @@ namespace Frame_Core
 
             // 上下线两台线扫相机之间隔几片：0 = 看同一片（不隔片），N = 下线比上线晚 N 片。
             // 稳态下 下线帧号 = 上线帧号 - 该值；仿真的下线触发偏移也按它计算。
-            target.AddVariableByOrder(loaded, "下线片距", "上下线相机之间隔几片，0=同一片；下线帧号=上线帧号-该值", DataTypeEnum.Int, "0");
+            target.AddVariableByOrder(loaded, "下线片距", "已废弃：上下线独立计数，不再使用固定片距", DataTypeEnum.Int, "0");
 
             target.AddVariableByOrder(loaded, "PieWidth", "(缺陷相机)极片宽度(mm)", DataTypeEnum.Double, "0");
             target.AddVariableByOrder(loaded, "PieHeight", "(缺陷相机)极片高度(mm)", DataTypeEnum.Double, "0");

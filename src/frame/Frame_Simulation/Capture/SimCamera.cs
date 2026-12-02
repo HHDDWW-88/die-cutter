@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using DevMgmt.Cameras.SDK;
 using FrameCommunity.Data;
+using Frame_Simulation.Config;
 using HalconDotNet;
 using LogTool;
 
@@ -42,7 +43,7 @@ namespace Frame_Simulation.Capture
         {
             _name = string.IsNullOrEmpty(name) ? "SimCamera" : name;
             _imageDir = imageDir;
-            _pacer = pacer ?? new FramePacer(30);
+            _pacer = pacer ?? new FramePacer(SimulationConfig.DefaultCapacityPerMinute);
             _recorder = recorder;
             HOperatorSet.GenEmptyObj(out _image);
             _isExist = true;

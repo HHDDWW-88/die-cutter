@@ -88,7 +88,7 @@ namespace Mef_VisionFrame
             thd_Communication.PerformWork -= Communication;
             thd_Communication.PerformWork += Communication;
 
-            // 合片：70ms 一次，A/B 两面按 EA 号配对后进结果队列
+            // 合片：70ms 一次，A/B 两面按到达顺序配对后进结果队列
             thd_DataProcess.Start(70, "thd_DataProcess");
             thd_DataProcess.PerformWork -= DataProcess;
             thd_DataProcess.PerformWork += DataProcess;
@@ -113,7 +113,7 @@ namespace Mef_VisionFrame
                 int backSide = Data.Craft?.Get_GlobalVariableItem("BackSideCount")?.Value.ToInt() ?? 0;
                 if (frontSide == 0 && backSide == 0)
                 {
-                    MessageNotify.AddErrorLog("五金模切：正面/背面片数均为 0，缺陷工位只能靠 A/B 同号合片，配不上时良率不会增长");
+                    MessageNotify.AddErrorLog("五金模切：正面/背面片数均为 0，缺陷工位只能靠 A/B 到达顺序合片，配不上时良率不会增长");
                 }
 
                 if (!StartResultPublisher())
@@ -406,6 +406,16 @@ namespace Mef_VisionFrame
 
             try
             {
+                // ForceNgReason 以前只写不读；这里统一显示在 EA 窗口，抓边失败/模块失败都可见。
+                if (product.ForceNg && !string.IsNullOrWhiteSpace(product.ForceNgReason))
+                {
+                    window.m_messageShowInfos.Add(new MessageShowInfo()
+                    {
+                        m_strMessage = product.ForceNgReason,
+                        m_stuGetColor = HalconColor.red,
+                    });
+                }
+
                 HOperatorSet.CountSeconds(out product.detectionTime.Data_StartTime);
 
                 DefectFrameResult result = JudgeAppearanceDefects(camIndex, product, window);
@@ -459,7 +469,7 @@ namespace Mef_VisionFrame
                     detailQueue.Enqueue(row, 200);
                 }
 
-                // 结果入 A/B 队列，由合片线程按 EA 号配对；统计在合片后按“一片”计，不在这里算
+                // 结果入 A/B 队列，由合片线程按到达顺序配对；统计在合片后按“一片”计，不在这里算
                 product.productDataResult.m_nImageFrameID = frameId;
                 product.productDataResult.m_nProductID = window.m_nProductID;
                 product.productDataResult.IsNG = isNG;
@@ -682,7 +692,7 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>
-        /// 合片：外观工位 A/B 两面按 EA 号配成一片。
+        /// 合片：外观工位 A/B 两面按到达顺序配成一片。
         /// 片差 = 背面片数 - 正面片数（配方），配对成功后进结果队列等 PLC 取走。
         /// </summary>
         public override void DataProcess()
@@ -712,8 +722,8 @@ namespace Mef_VisionFrame
             if (Data.BLine_DieCutEAProduct.Count == 0) return false;
 
             // 按到达顺序配对，不看帧号。
-            // 上下线帧号只保证"下线不超前"（LineScanFrameSequencer.TryNextDown），两者之间的在途
-            // 片数 = 相机间距 / 皮带速度，是不定值。按帧号相等配对会把不同片配成一对，且无法察觉。
+            // 上下线是独立工位，各自计数，帧号互不相关；两者之间的在途片数由触发相位决定。
+            // 按帧号相等配对会把不同片配成一对，且无法察觉。
             // 调用方持有 _mergeLock，Count→Dequeue 之间不会被清场线程插队。
             ProductDataResult aLine = Data.ALine_DieCutEAProduct.Dequeue();
             ProductDataResult bLine = Data.BLine_DieCutEAProduct.Dequeue();

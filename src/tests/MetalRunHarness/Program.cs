@@ -43,7 +43,9 @@ namespace MetalRunHarness
             TestPublisherDrainMode();
             TestFrameGate();
             TestSizeManualFrameId();
-            TestManualStepClampSuppression();
+            TestLineScanIndependentCounters();
+            TestLiveFramesStationScoped();
+            TestFrameTiming();
             TestFrameSettlement();
             TestSettlementPipeline();
 
@@ -553,26 +555,108 @@ namespace MetalRunHarness
             Check(sequencer.Acquire() == 43, "下一窗口回到自增");
         }
 
-        private static void TestManualStepClampSuppression()
+        /// <summary>上下线是两个独立工位：各自自增，互不读取、互不校验。</summary>
+        private static void TestLineScanIndependentCounters()
         {
             LineScanFrameSequencer sequencer = new LineScanFrameSequencer();
-            int frameId;
-            FrameRejectReason reason;
 
-            sequencer.NextUp();   // 上线=1
-            Check(sequencer.TryNextDown(out frameId, out reason) && frameId == 1, "下线正常接受");
+            for (int i = 1; i <= 5; i++)
+                Check(sequencer.NextUp() == i, "上线独立自增 " + i);
 
-            sequencer.SuppressLeadClampOnce();
-            Check(!sequencer.TryNextDown(out frameId, out reason) &&
-                  reason == FrameRejectReason.单步恢复, "单步后首次钳位不告警");
-            Check(!sequencer.TryNextDown(out frameId, out reason) &&
-                  reason == FrameRejectReason.下线超前, "后续钳位恢复正常告警");
+            Check(sequencer.NextDown() == 1, "下线从 1 开始，不受上线 5 影响");
+            Check(sequencer.NextDown() == 2, "下线继续自增");
+            Check(sequencer.NextUp() == 6, "上线继续自增，不受下线影响");
+
+            sequencer.Reset();
+            Check(sequencer.UpFrameId == 0 && sequencer.DownFrameId == 0, "Reset 后上下线都归零");
+            Check(sequencer.NextDown() == 1, "Reset 后下线重新从 1 开始");
+        }
+
+        /// <summary>存活帧按 (工位, 帧号) 区分：上线帧 5 不能让下线帧 5 通过。</summary>
+        private static void TestLiveFramesStationScoped()
+        {
+            五金模切帧序号.Reset();
+            五金模切帧序号.Register(5, 五金模切帧序号.FrameStation.上线扫);
+
+            Check(五金模切帧序号.IsLive(5, 五金模切帧序号.FrameStation.上线扫),
+                "上线帧 5 存活");
+            Check(!五金模切帧序号.IsLive(5, 五金模切帧序号.FrameStation.下线扫),
+                "上线帧 5 不代表下线帧 5 存活");
+        }
+
+        /// <summary>视觉耗时：三工位独立、尺寸三路只记一次、暂停不采样、换代清空。</summary>
+        private static void TestFrameTiming()
+        {
+            const 五金模切帧序号.FrameStation Up = 五金模切帧序号.FrameStation.上线扫;
+            const 五金模切帧序号.FrameStation Down = 五金模切帧序号.FrameStation.下线扫;
+            const 五金模切帧序号.FrameStation Size = 五金模切帧序号.FrameStation.尺寸;
+
+            五金模切帧计时.Enabled = false;
+            五金模切帧计时.NewGeneration(0);
+            五金模切帧计时.Begin(1, Up, 0);
+            五金模切帧计时.End(1, Up, FrameSettlementState.Ng);
+            Check(五金模切帧计时.GetSnapshot()[0].Count == 0, "未启用时不采样");
+
+            五金模切帧计时.Enabled = true;
+            五金模切帧计时.NewGeneration(0);
+
+            五金模切帧计时.Begin(1, Up, 0);
+            Thread.Sleep(15);
+            五金模切帧计时.End(1, Up, FrameSettlementState.Ok);
+            FrameTimingSnapshot up = 五金模切帧计时.GetSnapshot()[0];
+            Check(up.Count == 1 && up.FrameIds[0] == 1 && up.LastMs >= 10, "上线完成一帧并记录耗时");
+            Check(up.Verdicts[0] == FrameSettlementState.Ok, "样本携带 OK 判定");
+            Check(up.DurationMs >= up.LastMs && up.DurationMs > 0, "累计统计时长覆盖首帧");
+
+            五金模切帧计时.End(1, Up, FrameSettlementState.Ok);
+            Check(五金模切帧计时.GetSnapshot()[0].Count == 1, "重复 End 不产生第二条样本");
+
+            // 上下线同号是常态：两个工位各记各的
+            五金模切帧计时.Begin(1, Down, 0);
+            Thread.Sleep(5);
+            五金模切帧计时.End(1, Down, FrameSettlementState.Ng);
+            Check(五金模切帧计时.GetSnapshot()[0].Count == 1, "下线同号不影响上线");
+            Check(五金模切帧计时.GetSnapshot()[1].Count == 1, "下线同号独立记录");
+            Check(五金模切帧计时.GetSnapshot()[1].Verdicts[0] == FrameSettlementState.Ng, "样本携带 NG 判定");
+
+            // 尺寸三路重复 Register/ Begin，只产生一个起点
+            五金模切帧计时.Begin(7, Size, 0);
+            五金模切帧计时.Begin(7, Size, 0);
+            五金模切帧计时.Begin(7, Size, 0);
+            Thread.Sleep(5);
+            五金模切帧计时.End(7, Size, FrameSettlementState.Review);
+            Check(五金模切帧计时.GetSnapshot()[2].Count == 1, "尺寸三路同号只记一次");
+            Check(五金模切帧计时.GetSnapshot()[2].Verdicts[0] == FrameSettlementState.Review, "样本携带待检判定");
+
+            // 暂停期间不采样
+            五金模切帧计时.Suspend();
+            五金模切帧计时.Begin(2, Up, 0);
+            五金模切帧计时.End(2, Up, FrameSettlementState.Ok);
+            Check(五金模切帧计时.GetSnapshot()[0].Count == 1, "暂停期间不产生样本");
+            五金模切帧计时.Resume();
+
+            // 换代清空
+            五金模切帧计时.NewGeneration(1);
+            Check(五金模切帧计时.GetSnapshot()[0].Count == 0 &&
+                  五金模切帧计时.GetSnapshot()[1].Count == 0 &&
+                  五金模切帧计时.GetSnapshot()[2].Count == 0, "换代清空三工位样本");
+
+            // 新代际的帧可以重新开始；旧代际迟到帧不能清掉新数据
+            五金模切帧计时.Begin(1, Up, 0);
+            Check(五金模切帧计时.GetSnapshot()[0].Count == 0, "旧代际 Begin 被忽略");
+            五金模切帧计时.Begin(1, Up, 1);
+            Thread.Sleep(5);
+            五金模切帧计时.End(1, Up, FrameSettlementState.Ok);
+            Check(五金模切帧计时.GetSnapshot()[0].Count == 1, "新代际重新采样");
+
+            五金模切帧计时.Enabled = false;
         }
 
         /// <summary>结算守卫：一帧只允许一次终态，尺寸三路同号共享一次结算。</summary>
         private static void TestFrameSettlement()
         {
             const 五金模切帧序号.FrameStation LineScan = 五金模切帧序号.FrameStation.上线扫;
+            const 五金模切帧序号.FrameStation DownLine = 五金模切帧序号.FrameStation.下线扫;
             const 五金模切帧序号.FrameStation Size = 五金模切帧序号.FrameStation.尺寸;
 
             FrameSettlement.NewGeneration();
@@ -592,6 +676,16 @@ namespace MetalRunHarness
             Check(!FrameSettlement.Begin(0, LineScan), "帧号 0 不能登记");
             Check(!FrameSettlement.TryClaim(0, LineScan, true, SettlementSource.ServerJudge, "0"),
                 "帧号 0 不能结算");
+
+            // 上下线独立后同号是常态：同一帧号在两个工位是两个独立结算项
+            FrameSettlement.Begin(3, LineScan);
+            FrameSettlement.Begin(3, DownLine);
+            Check(FrameSettlement.TryClaim(3, DownLine, true, SettlementSource.Appearance, "下线 NG"),
+                "下线同号独立认领成功");
+            Check(FrameSettlement.Query(3, LineScan) == FrameSettlementState.Open,
+                "下线结算不影响上线同号帧");
+            Check(FrameSettlement.TryClaim(3, LineScan, false, SettlementSource.Appearance, "上线 OK"),
+                "上线同号独立认领成功");
 
             // 尺寸三路共用帧号：登记三次仍只有一次结算机会
             FrameSettlement.Begin(7, Size);

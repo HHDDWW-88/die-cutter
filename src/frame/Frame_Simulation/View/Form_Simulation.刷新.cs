@@ -28,7 +28,7 @@ namespace Frame_Simulation.View
             if (_runtime.Recorder != null) _runtime.Recorder.Recorded += OnRecorded;
 
             _flushTimer = new Timer { Interval = 200 };
-            _flushTimer.Tick += (s, e) => { RefreshStations(); RefreshHeartbeat(); };
+            _flushTimer.Tick += (s, e) => { RefreshStations(); RefreshHeartbeat(); RefreshTimings(); };
             _flushTimer.Start();
         }
 
@@ -63,26 +63,59 @@ namespace Frame_Simulation.View
                 // 标题只写工位名（上线扫/下线扫/尺寸工位）。相机名不再拼进标题——
                 // 按创建顺序取名字会取到别列的那台，标题就变成"上线扫 · 下线扫"这种两个工位的假象。
                 // 相机改由正文第一行"相机"给出，且由宿主按角色填好。
-                if (s != null && !string.IsNullOrEmpty(s.Name) && _titleLabels[i] != null)
-                    _titleLabels[i].Text = s.Name;
+                if (s != null && !string.IsNullOrEmpty(s.Name)) SetLabelText(_titleLabels[i], s.Name);
 
-                _stageLabels[i].Text = s == null ? "未接入状态源" : FormatStage(s);
-                _queueLabels[i].Text = s == null ? "—" : FormatQueue(s);
+                SetLabelText(_stageLabels[i], s == null ? "未接入状态源" : FormatStage(s));
+                SetLabelText(_queueLabels[i], s == null ? "—" : FormatQueue(s));
 
-                // 不能写死 Color.Black：窗体已被 WinFormsThemeApplier 下发深色主题，
-                // 黑字落在深色面板上等于看不见。非暂停态交回主题（父容器的 ForeColor），
-                // 只有暂停才覆盖成深浅背景都可见的橙色。
-                if (s != null && s.QueueState == "已暂停") _queueLabels[i].ForeColor = Color.OrangeRed;
-                else _queueLabels[i].ResetForeColor();
+                // 颜色只在暂停状态变化时改；每拍无脑赋值会触发重绘，叠加深色背景就是闪烁。
+                bool paused = s != null && s.QueueState == "已暂停";
+                if (_queuePaused[i] != paused)
+                {
+                    _queuePaused[i] = paused;
+                    if (paused) _queueLabels[i].ForeColor = Color.OrangeRed;
+                    else _queueLabels[i].ResetForeColor();
+                }
             }
 
             UpdatePlcLabel();
+            UpdatePlcLinkButton();
+        }
+
+        /// <summary>文本没变就不赋值；Label.Text 每次赋值都可能触发一次重绘。</summary>
+        private static void SetLabelText(Label label, string text)
+        {
+            if (label == null) return;
+            if (label.Text == text) return;
+            label.Text = text;
+        }
+
+        /// <summary>
+        /// 三张耗时图：沿用“定时拉快照”，不订阅业务事件。
+        /// 取快照失败时保持上一帧，不让异常打断 200ms 定时器。
+        /// </summary>
+        private void RefreshTimings()
+        {
+            if (_timingCharts == null || _runtime == null || _runtime.TimingProvider == null) return;
+
+            IReadOnlyList<SimStationTimingState> states;
+            try { states = _runtime.TimingProvider(); }
+            catch { return; }
+
+            if (states == null) return;
+
+            for (int i = 0; i < _timingCharts.Length && i < states.Count; i++)
+            {
+                _timingCharts[i].Apply(states[i]);
+            }
         }
 
         private static string FormatStage(SimStationState s)
         {
+            string frameQueue = s.FrameQueueDepth < 0 ? "—" : s.FrameQueueDepth.ToString();
             return "相机      " + (string.IsNullOrEmpty(s.Cameras) ? "—" : s.Cameras) + Environment.NewLine +
                    "帧号      " + s.FrameId + Environment.NewLine +
+                   "帧队列    " + frameQueue + Environment.NewLine +
                    "状态      " + (string.IsNullOrEmpty(s.Stage) ? "—" : s.Stage);
         }
 
@@ -101,7 +134,7 @@ namespace Frame_Simulation.View
         /// </summary>
         private void RefreshHeartbeat()
         {
-            if (_runtime == null || _runtime.PlcServer == null)
+            if (_runtime == null || _runtime.PlcServer == null || _runtime.PlcLinkSuspended)
             {
                 _heartbeat.BackColor = Color.Gainsboro;
                 return;
@@ -136,12 +169,28 @@ namespace Frame_Simulation.View
 
         private void UpdatePlcLabel()
         {
-            if (_runtime == null || _runtime.PlcServer == null) { _labPlc.Text = "PLC：未启动"; return; }
+            string text;
+            Color color;
 
-            _labPlc.Text = _runtime.PlcServer.IsStarted
-                ? string.Format("PLC：监听 {0}", _runtime.PlcServer.Port)
-                : "PLC：未启动";
-            _labPlc.ForeColor = _runtime.PlcServer.IsStarted ? Color.SeaGreen : Color.Firebrick;
+            if (_runtime != null && _runtime.PlcLinkSuspended)
+            {
+                text = "PLC：仿真断开";
+                color = Color.Firebrick;
+            }
+            else if (_runtime == null || _runtime.PlcServer == null)
+            {
+                text = "PLC：未启动";
+                color = Color.DimGray;
+            }
+            else
+            {
+                bool started = _runtime.PlcServer.IsStarted;
+                text = started ? string.Format("PLC：监听 {0}", _runtime.PlcServer.Port) : "PLC：未启动";
+                color = started ? Color.SeaGreen : Color.Firebrick;
+            }
+
+            SetLabelText(_labPlc, text);
+            if (_labPlc != null && _labPlc.ForeColor != color) _labPlc.ForeColor = color;
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)

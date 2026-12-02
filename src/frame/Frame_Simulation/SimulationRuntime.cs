@@ -51,6 +51,12 @@ namespace Frame_Simulation
         /// <summary>处理中/最近完成的帧号。</summary>
         public int FrameId { get; set; }
 
+        /// <summary>
+        /// 该工位帧队列当前排队数（alreadyDealGrabImage）。-1 表示该工位没有帧队列
+        /// （尺寸工位）或尚未接入。
+        /// </summary>
+        public int FrameQueueDepth { get; set; } = -1;
+
         /// <summary>处理阶段文字，例如"处理中 帧12"/"空闲"。</summary>
         public string Stage { get; set; }
 
@@ -87,6 +93,29 @@ namespace Frame_Simulation
         public List<SimCamera> Cameras { get; private set; }
         public SimPlcServerBase PlcServer { get; private set; }
         public SimCheckResult CheckResult { get; private set; }
+
+        /// <summary>
+        /// 仿真 PLC 断链开关。参数 connected=true 表示重新连接，false 表示断开。
+        /// 由宿主注入：宿主负责设置 PLC 客户端的仿真断链位并恢复结果通道；
+        /// 仿真层因此仍不需要认识 Frame_Core/业务 Server。
+        /// </summary>
+        public Func<bool, bool> PlcLinkSwitcher { get; set; }
+
+        /// <summary>当前是否处于仿真断链状态。</summary>
+        public bool PlcLinkSuspended { get; private set; }
+
+        /// <summary>切换仿真 PLC 链路。返回 false 表示宿主拒绝或未接入。</summary>
+        public bool SetPlcLinkSuspended(bool suspended)
+        {
+            if (suspended == PlcLinkSuspended) return true;
+            if (PlcLinkSwitcher == null) return false;
+            if (!PlcLinkSwitcher(!suspended)) return false;
+
+            PlcLinkSuspended = suspended;
+            Recorder.Plc(SimRecordKind.Info, "[PLC]",
+                suspended ? "仿真 PLC 链路已断开" : "仿真 PLC 链路已恢复");
+            return true;
+        }
 
         /// <summary>
         /// 相机是否"被触发"。由宿主注入（通常是"流程是否在运行"），
@@ -128,6 +157,12 @@ namespace Frame_Simulation
         /// 不注入时界面显示"未接入"，激光保持原样不受影响。
         /// </summary>
         public Func<IReadOnlyList<SimStationState>> StationStateProvider { get; set; }
+
+        /// <summary>
+        /// 三工位视觉耗时快照来源。仅五金仿真注入；不注入时界面保持旧布局，
+        /// 激光仿真不受影响。
+        /// </summary>
+        public Func<IReadOnlyList<SimStationTimingState>> TimingProvider { get; set; }
 
         private bool _started;
 
@@ -200,9 +235,9 @@ namespace Frame_Simulation
                 SimCamera cam = new SimCamera(spec.Name, spec.ImageDir, Pacer, Recorder);
                 cam.TriggerWhen = TriggerWhen;
 
-                // 触发偏移由宿主按物理位置给定（spec.OffsetMs）。
-                // 不能按创建顺序推：实测创建顺序是 下线→上线→尺寸，
-                // 按顺序给偏移会让下线比上线早 500ms 触发，与产线方向相反。
+                // 触发偏移由宿主按相机配置给定（spec.OffsetMs），只表达相位差。
+                // 上下线扫是两个独立工位，默认同为 0ms 同拍触发；不能按创建顺序推，
+                // 实测创建顺序是 下线→上线→尺寸，按顺序推会凭空造出一条不存在的先后关系。
                 int offsetMs = spec.OffsetMs;
                 cam.SlotIndex = Orchestrator.Register(offsetMs, spec.Role);
                 cam.WaitTurn = stop => Orchestrator.WaitTurn(cam.SlotIndex, stop);
@@ -222,6 +257,19 @@ namespace Frame_Simulation
             Orchestrator.SetInterval(Pacer.IntervalMs);
             Recorder.Cam(SimRecordKind.Info, "[产能]",
                 string.Format("调整为 {0} 片/分（每 {1} ms 一张）", capacityPerMinute, Pacer.IntervalMs));
+
+            // 点击“应用”即持久化，下次启动由 SimulationConfig.Load 读回。
+            // 保存失败不能让运行时崩溃：内存里的新产能已经生效，只记录告警。
+            try
+            {
+                Config.Save();
+                Recorder.Cam(SimRecordKind.Info, "[产能]", "产能配置已保存");
+            }
+            catch (Exception ex)
+            {
+                Recorder.Cam(SimRecordKind.Warning, "[产能]",
+                    "产能配置保存失败：" + ex.Message);
+            }
         }
 
         /// <summary>相机配置里的仿真路径改了之后调用，避免必须重启。</summary>

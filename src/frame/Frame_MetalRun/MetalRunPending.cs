@@ -30,8 +30,9 @@ namespace Frame_MetalRun
         public int PlcResultCount { get; set; }
 
         /// <summary>
-        /// 在途产品：已过线扫、尚未产生尺寸帧的产品。
-        /// 仿真取产品令牌数；自动模式取上线取号减尺寸新帧号。只用于结束确认提示。
+        /// 在途产品：上线已取号、尺寸尚未取号的产品。
+        /// 仿真取"下线令牌 + 未送达"；自动模式取上线取号 +1、尺寸首次取号 -1 的近似计数。
+        /// 上下线独立后不再有帧号对应关系，只用于结束确认提示。
         /// </summary>
         public int InFlightProductCount { get; set; }
 

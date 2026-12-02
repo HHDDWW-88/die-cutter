@@ -17,7 +17,6 @@ namespace Frame_Core.业务类
     /// </summary>
     public static class 五金模切告警
     {
-        public const string 线扫帧号错位 = "线扫帧号错位";
         public const string 尺寸帧号错位 = "尺寸帧号错位";
         public const string 帧结算异常 = "帧结算异常";
 

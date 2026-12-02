@@ -59,6 +59,11 @@ namespace Mef_VisionFrame
                     return SwitchRollResult.Failed;
                 }
 
+                // 换卷也视为新卷：清旧告警并恢复仿真断链位，避免新卷继续按断开状态写失败。
+                ClearOverflowAlertSuppression();
+                Form_五金告警.CloseAll();
+                RestoreSimulationPlcLinkForNewRoll();
+
                 // Is_MojuanStart 仍为 true，统计落旧卷路径
                 DrainStatsOfCurrentRoll();
 

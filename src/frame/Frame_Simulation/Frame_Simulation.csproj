@@ -45,6 +45,14 @@
       <SpecificVersion>False</SpecificVersion>
       <HintPath>..\..\..\packages\Newtonsoft.Json.13.0.3\lib\net45\Newtonsoft.Json.dll</HintPath>
     </Reference>
+    <Reference Include="ScottPlot, Version=4.1.74.0, Culture=neutral, PublicKeyToken=86698dc10387c39e, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>..\..\..\packages\ScottPlot.4.1.74\lib\net472\ScottPlot.dll</HintPath>
+    </Reference>
+    <Reference Include="ScottPlot.WinForms, Version=4.1.74.0, Culture=neutral, PublicKeyToken=86698dc10387c39e, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>..\..\..\packages\ScottPlot.WinForms.4.1.74\lib\net472\ScottPlot.WinForms.dll</HintPath>
+    </Reference>
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.Drawing" />
@@ -63,11 +71,15 @@
     <Compile Include="Plc\SimPlcServerFins.cs" />
     <Compile Include="Plc\SimPlcServerCip.cs" />
     <Compile Include="SimulationRuntime.cs" />
+    <Compile Include="Timing\SimStationTimingState.cs" />
     <Compile Include="View\Form_Simulation.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="View\Form_Simulation.刷新.cs">
       <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="View\SimTimingChart.cs">
+      <SubType>Component</SubType>
     </Compile>
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>

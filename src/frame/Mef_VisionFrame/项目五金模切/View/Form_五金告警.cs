@@ -32,7 +32,9 @@ namespace Mef_VisionFrame
             StartPosition = FormStartPosition.CenterScreen;
             Size = new Size(560, 230);
             MinimumSize = new Size(420, 200);
-            TopMost = true;
+            // 非置顶：告警不能挡住主界面上的“结束膜卷”等操作。
+            // 新告警 Show/Activate 时仍在最前，操作员切回主界面后它不会赖在最上层。
+            TopMost = false;
             ShowInTaskbar = true;
             BackColor = Color.White;
 
@@ -61,15 +63,22 @@ namespace Mef_VisionFrame
                 TabStop = true,
             };
 
-            Panel footer = new Panel { Dock = DockStyle.Bottom, Height = 48 };
+            // 用流式布局，不再写死按钮坐标：DPI 缩放/窗口变窄时“重试”也不会被裁掉。
+            FlowLayoutPanel footer = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 52,
+                FlowDirection = FlowDirection.RightToLeft,
+                WrapContents = false,
+                Padding = new Padding(8, 8, 8, 8),
+                BackColor = Color.White,
+            };
 
             Button ok = new Button
             {
                 Text = "知道了",
                 DialogResult = DialogResult.OK,
                 Size = new Size(96, 32),
-                Anchor = AnchorStyles.Right | AnchorStyles.Top,
-                    Location = new Point(444, 8),
             };
             ok.Click += (s, e) => Close();
 
@@ -83,8 +92,6 @@ namespace Mef_VisionFrame
                 {
                     Text = "重试",
                     Size = new Size(96, 32),
-                    Anchor = AnchorStyles.Right | AnchorStyles.Top,
-                    Location = new Point(340, 8),
                 };
                 again.Click += (s, e) =>
                 {
@@ -133,6 +140,37 @@ namespace Mef_VisionFrame
             }
 
             existing.Show();
+        }
+
+        /// <summary>链路恢复时撤掉指定告警窗；没有打开的窗口就只清 pending 标记。</summary>
+        public static void CloseByKey(string key)
+        {
+            Form_五金告警 existing = null;
+            lock (_open) { _open.TryGetValue(key, out existing); }
+
+            if (existing != null && !existing.IsDisposed)
+            {
+                if (existing.InvokeRequired) existing.BeginInvoke(new Action(existing.Close));
+                else existing.Close();
+            }
+
+            Frame_Core.业务类.五金模切告警.Dismiss(key);
+        }
+
+        /// <summary>结束膜卷/换卷时关闭所有告警窗，避免旧卷告警挡住下一次操作。</summary>
+        public static void CloseAll()
+        {
+            List<Form_五金告警> windows;
+            lock (_open) { windows = new List<Form_五金告警>(_open.Values); }
+
+            foreach (Form_五金告警 window in windows)
+            {
+                if (window == null || window.IsDisposed) continue;
+                if (window.InvokeRequired) window.BeginInvoke(new Action(window.Close));
+                else window.Close();
+            }
+
+            Frame_Core.业务类.五金模切告警.DismissAll();
         }
     }
 }

@@ -242,6 +242,11 @@ namespace Mef_VisionFrame
                     return false;
                 }
 
+                // 新卷开始：清掉上一卷遗留的告警窗/溢出抑制，再恢复仿真链路。
+                ClearOverflowAlertSuppression();
+                Form_五金告警.CloseAll();
+                RestoreSimulationPlcLinkForNewRoll();
+
                 if (!StartRun())
                 {
                     reason = "启动流程线程失败。";
@@ -279,6 +284,20 @@ namespace Mef_VisionFrame
             }
         }
 
+        /// <summary>
+        /// 开始膜卷/换卷的生命周期点：仿真下恢复 PLC 链路。
+        /// 放在运行宿主而不是结果发布器里，避免未来新增启动路径漏掉。
+        /// </summary>
+        private static void RestoreSimulationPlcLinkForNewRoll()
+        {
+            if (!Simulation.SimBootstrap.IsSimulation) return;
+
+            var runtime = Simulation.SimBootstrap.Runtime;
+            if (runtime == null || !runtime.PlcLinkSuspended) return;
+
+            runtime.SetPlcLinkSuspended(false);
+        }
+
         public bool PauseProduction(out string reason)
         {
             reason = null;
@@ -295,6 +314,9 @@ namespace Mef_VisionFrame
                 {
                     if (service != null) service.Suspend();
                 }
+
+                // 暂停期间的墙钟时间不是视觉耗时：丢弃在途起点，恢复后重新开始。
+                Frame_Core.业务参数类.五金模切帧计时.Suspend();
 
                 return true;
             }
@@ -327,6 +349,9 @@ namespace Mef_VisionFrame
                              "，请结束膜卷后重新开始。";
                     return false;
                 }
+
+                // 先恢复采样再放行流程：恢复瞬间开始的帧不会落在“流程已跑、计时仍暂停”的窗口里。
+                Frame_Core.业务参数类.五金模切帧计时.Resume();
 
                 五金模切帧门控.SetPaused(false);
                 Frame_Core.业务类.五金模切告警.Dismiss("暂停积压已满");
@@ -603,6 +628,10 @@ namespace Mef_VisionFrame
         {
             reason = null;
 
+            // 结束膜卷时先关掉所有告警窗，避免旧卷告警挡住下一次操作。
+            ClearOverflowAlertSuppression();
+            Form_五金告警.CloseAll();
+
             // 入口由调用方关闭；这里只关不开，防止清场失败后意外恢复进帧。
             五金模切帧门控.CloseIntake();
             // 一旦进入硬停，就不允许后台合片线程继续消费 A/B
@@ -853,8 +882,8 @@ namespace Mef_VisionFrame
                         runtime.Orchestrator.ManualStep = false;
                     }
 
-                    // 不能用 DownFrameId 判断是否接受：下线超前时它会被钳位，
-                    // 看起来“变了”但这一帧其实已被丢弃。看下线帧队列是否真的多了一帧。
+                    // 不能用 DownFrameId 判断是否接受：帧号在入队前分配，
+                    // 被 50ms 去抖或积压上限拒绝时号也不会进入流程。看下线帧队列是否真的多了一帧。
                     int downAcceptedId = 0;
                     if (downParam != null)
                     {
@@ -906,8 +935,6 @@ namespace Mef_VisionFrame
                 if (!StepGroup(new ProcessKind[] { ProcessKind.极片EA }, 5000, out reason)) return false;
                 if (!StepGroup(new ProcessKind[] { ProcessKind.极片尺寸检测, ProcessKind.极片尺寸带极耳检测 }, 5000, out reason)) return false;
 
-                // 单步后恢复运行会有一次正常的下线钳位；标记为静默，避免弹“线扫帧号错位”
-                五金模切帧序号.LineScan.SuppressLeadClampOnce();
                 return true;
             }
             catch (Exception ex)
