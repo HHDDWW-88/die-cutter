@@ -157,9 +157,12 @@ namespace Mef_VisionFrame.调试设置.WPF
                 return;
             }
 
+            CraftParam_DieCutBase craft = Project.Instance.craftBase as CraftParam_DieCutBase;
             foreach (IPlugin module in currentModules)
             {
-                Button btn = cardFactory.CreateSelectedModuleCard(module, module == selectedModule);
+                bool disabledByCraft = craft != null && module != null
+                    && craft.IsModuleDisabledByCraft(module.moduleInfo?.ModuleName);
+                Button btn = cardFactory.CreateSelectedModuleCard(module, module == selectedModule, disabledByCraft);
                 btn.Tag = module;
                 btn.Click += ModuleCard_Click;
                 btn.MouseDoubleClick += ModuleCard_DoubleClick;
@@ -362,19 +365,24 @@ namespace Mef_VisionFrame.调试设置.WPF
             if (Project.Instance.Is五金模切)
             {
                 MetalRunController run = MetalRun;
-                if (run != null && run.State == MetalRunState.Running)
+                if (run != null &&
+                    (run.State == MetalRunState.Running ||
+                     run.State == MetalRunState.Stopping ||
+                     run.State == MetalRunState.Faulted))
                 {
-                    MessageBox.Show("生产运行中不能单次执行模块，请先在主工具栏点【暂停】。", "提示");
+                    MessageBox.Show("生产运行/停止/故障状态下不能单次执行模块。", "提示");
                     return;
                 }
             }
 
+            CraftParam_DieCutBase craft = Project.Instance.craftBase as CraftParam_DieCutBase;
             await Task.Run(() =>
             {
                 foreach (IPlugin module in currentProcess.m_ModuleObjList)
                 {
                     if (module == null || module.moduleInfo == null) continue;
                     if (!module.moduleInfo.IsUse) continue;
+                    if (craft != null && craft.IsModuleDisabledByCraft(module.moduleInfo.ModuleName)) continue;
 
                     SubscribeModule(module);
                     module.ExecuteObj();

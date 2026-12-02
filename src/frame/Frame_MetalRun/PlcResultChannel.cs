@@ -81,6 +81,23 @@ namespace Frame_MetalRun
             }
         }
 
+        /// <summary>
+        /// 只移除指定的队首项。发布器先 Peek 再写；若期间通道被其它线程清空并换了新队首，
+        /// 无参 Complete 会把新项误删，这里用引用相等挡住。
+        /// </summary>
+        public bool Complete(PlcResultItem expected)
+        {
+            lock (_sync)
+            {
+                if (expected == null || _items.Count == 0) return false;
+                if (!ReferenceEquals(_items.First.Value, expected)) return false;
+
+                LastCompletedFrameId = expected.FrameId;
+                _items.RemoveFirst();
+                return true;
+            }
+        }
+
         public int RecordFailure()
         {
             lock (_sync)

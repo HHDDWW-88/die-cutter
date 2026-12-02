@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 
 namespace Plugin.DefectCoat.Services
@@ -6,6 +6,10 @@ namespace Plugin.DefectCoat.Services
     /// <summary>
     /// 统一生成 Demo 和后续插件集成使用的默认参数路径。
     /// 默认放在软件根目录下的 Config\Plugin.DefectCoat，用户仍可在界面手动改到其他模块路径。
+    ///
+    /// 注意：基础设施 DefectRuleClassifier 有独立的同名服务，默认是
+    /// Config\DefectDetectProcessDemo\FeatureRuleClassifierConfig.xml；本类默认是 .json。
+    /// 两者服务于不同工具，不要互相替换。
     /// </summary>
     public static class DefaultConfigPathService
     {
@@ -49,6 +53,21 @@ namespace Plugin.DefectCoat.Services
         public static string EnsureFeatureRulePath(string path)
         {
             return string.IsNullOrWhiteSpace(path) ? GetDefaultFeatureRulePath() : path;
+        }
+
+        /// <summary>
+        /// 运行期加载前使用：配置路径存在则保留，不存在则回退默认路径。
+        /// 界面编辑路径时仍用 EnsureFeatureRulePath，避免把用户刚输入、尚未保存的新路径改掉。
+        /// </summary>
+        public static string EnsureRuntimeFeatureRulePath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return GetDefaultFeatureRulePath();
+
+            string resolved = ResolvePath(path);
+            string withJson = resolved.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                ? resolved
+                : resolved + ".json";
+            return File.Exists(withJson) ? path : GetDefaultFeatureRulePath();
         }
 
         /// <summary>

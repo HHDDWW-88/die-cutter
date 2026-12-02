@@ -1,4 +1,4 @@
-using NLog.Config;
+﻿using NLog.Config;
 using NLog.Time;
 using System;
 using System.Collections.Generic;
@@ -53,6 +53,23 @@ namespace Mef_VisionFrame
         public virtual void ViewToParam()
         {
 
+        }
+
+        /// <summary>
+        /// 保存前校验：返回 false 时保存按钮中止。
+        /// 工艺窗体可在此检查配方冲突；默认通过。
+        /// </summary>
+        public virtual bool ValidateBeforeSave()
+        {
+            return true;
+        }
+
+        /// <summary>当前窗体是否有未写回/未保存的修改；配方切行、关闭窗体前用。</summary>
+        public virtual bool HasUnsavedChanges => false;
+
+        /// <summary>配方保存成功后清除脏标记。</summary>
+        public virtual void MarkSaved()
+        {
         }
     }
 }

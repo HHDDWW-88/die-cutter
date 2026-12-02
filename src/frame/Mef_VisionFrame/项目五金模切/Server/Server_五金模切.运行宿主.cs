@@ -1,5 +1,6 @@
 using Frame_Core;
 using Frame_Core.业务参数类;
+using FrameCommunity.Data;
 using Frame_MetalRun;
 using Frame_Simulation;
 using Frame_Simulation.Capture;
@@ -169,14 +170,23 @@ namespace Mef_VisionFrame
                     return false;
                 }
 
-                五金模切帧门控.Accepting = false;
+                五金模切帧门控.CloseIntake();
                 五金模切帧门控.ResetForRun();
                 Frame_Core.业务类.五金模切告警.Dismiss("暂停积压已满");
 
                 // 上一次异常可能留下发布器实例，先幂等停掉，避免第二份发布线程
-                StopResultPublisher();
+                if (!StopResultPublisher())
+                {
+                    reason = "上一次 PLC 发布线程尚未退出，请重启软件。";
+                    return false;
+                }
 
-                Data.Init();
+                // 清 A/B 前先停合片消费，避免后台线程与 Data.Init 并发 Dequeue
+                _mergeConsumersStopped = true;
+                lock (_mergeLock)
+                {
+                    Data.Init();
+                }
                 ClearConsecutiveCounts();
                 ClearCumulativeNgCounts();
                 ResetAllResults();
@@ -210,6 +220,7 @@ namespace Mef_VisionFrame
                     Simulation.SimBootstrap.Runtime.Orchestrator.ClearProducts();
                 }
 
+                _mergeConsumersStopped = false;
                 return true;
             }
             catch (Exception ex)
@@ -225,7 +236,11 @@ namespace Mef_VisionFrame
             try
             {
                 // 异常残留的发布器先停掉，避免第二份发布线程
-                StopResultPublisher();
+                if (!StopResultPublisher())
+                {
+                    reason = "上一次 PLC 发布线程尚未退出，请重启软件。";
+                    return false;
+                }
 
                 if (!StartRun())
                 {
@@ -244,7 +259,7 @@ namespace Mef_VisionFrame
                 }
 
                 五金模切帧门控.ResetForRun();
-                五金模切帧门控.Accepting = true;
+                五金模切帧门控.OpenIntake(false);
 
                 // 解冻放到开准入之后：StartRun 已把 Is_Run 打开，过早解冻的触发会被 !Accepting 丢弃
                 if (IsSimulation && Simulation.SimBootstrap.Runtime != null)
@@ -348,6 +363,183 @@ namespace Mef_VisionFrame
             return true;
         }
 
+        public bool CloseFrameTrigger(out string reason)
+        {
+            reason = null;
+            try
+            {
+                五金模切帧门控.CloseIntake();
+                Frame_Core.业务类.五金模切告警.Dismiss("暂停积压已满");
+
+                if (IsSimulation && Simulation.SimBootstrap.Runtime != null)
+                {
+                    Simulation.SimBootstrap.Runtime.PauseTriggers();
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                reason = "关闭帧触发异常：" + ex.Message;
+                return false;
+            }
+        }
+
+        public bool OpenFrameTrigger(bool paused, out string reason)
+        {
+            reason = null;
+            try
+            {
+                五金模切帧门控.OpenIntake(paused);
+                Frame_Core.业务类.五金模切告警.Dismiss("暂停积压已满");
+
+                if (IsSimulation && Simulation.SimBootstrap.Runtime != null)
+                {
+                    if (paused) Simulation.SimBootstrap.Runtime.PauseTriggers();
+                    else Simulation.SimBootstrap.Runtime.ResumeTriggers();
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                reason = "打开帧触发异常：" + ex.Message;
+                return false;
+            }
+        }
+
+        public bool BeginStopDrain(out string reason)
+        {
+            reason = null;
+            try
+            {
+                五金模切帧门控.CloseIntake();
+                Frame_Core.业务类.五金模切告警.Dismiss("暂停积压已满");
+
+                if (IsSimulation && Simulation.SimBootstrap.Runtime != null)
+                {
+                    Simulation.SimBootstrap.Runtime.PauseTriggers();
+                }
+
+                EnterResultPublisherDrainMode();
+                DiscardUnacceptedFrames();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                reason = "进入停止排空异常：" + ex.Message;
+                return false;
+            }
+        }
+
+        public bool ResumeFlowThreadsForDrain(out string reason)
+        {
+            reason = null;
+            try
+            {
+                bool allAlive = true;
+                foreach (ProcessServices service in Project.Instance.m_ProcessList)
+                {
+                    if (service == null) continue;
+                    if (!service.GetThreadStatus())
+                    {
+                        allAlive = false;
+                        if (service.process != null && service.process.processInfo != null)
+                        {
+                            reason = "流程线程已停止：" + service.process.processInfo.ProcessName;
+                        }
+                    }
+                    service.Resume();
+                }
+                return allAlive;
+            }
+            catch (Exception ex)
+            {
+                reason = "恢复排空流程异常：" + ex.Message;
+                return false;
+            }
+        }
+
+        public bool QuiesceForStop(int timeoutMs, out string reason)
+        {
+            reason = null;
+            try
+            {
+                foreach (ProcessServices service in Project.Instance.m_ProcessList)
+                {
+                    if (service != null) service.Suspend();
+                }
+
+                if (!WaitAllIdle(timeoutMs))
+                {
+                    reason = "流程仍在处理当前帧。";
+                    return false;
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                reason = "静默流程异常：" + ex.Message;
+                return false;
+            }
+        }
+
+        public void DiscardUnacceptedFrames()
+        {
+            foreach (KeyValuePair<int, BaseProParam> pair in Project.Instance.baseProDevice.m_DicCamOperaParam)
+            {
+                BaseProParam param = pair.Value;
+                if (param == null) continue;
+
+                List<ImageInfo> pending = param.QueueGrabImage.DequeueAll();
+                if (pending == null || pending.Count == 0) continue;
+
+                foreach (ImageInfo image in pending) image?.Dispose();
+                AppLog.Info("五金清场：丢弃未验收原始帧 " + pending.Count + " 张（" + param.strCamreaName + "）");
+            }
+        }
+
+        public int GetInFlightProductCount()
+        {
+            if (IsSimulation)
+            {
+                SimulationRuntime runtime = Simulation.SimBootstrap.Runtime;
+                return runtime != null && runtime.Orchestrator != null
+                    ? runtime.Orchestrator.PendingDeliveryCount
+                    : 0;
+            }
+
+            return 五金模切帧序号.InFlightProducts;
+        }
+
+        public int GetProcessQuiesceTimeoutMs()
+        {
+            return Math.Max(10000, ReadSizeWaitMs() + 2000);
+        }
+
+        public int GetStopDrainTimeoutMs()
+        {
+            return Math.Max(15000, GetProcessQuiesceTimeoutMs() * 2);
+        }
+
+        public bool ClearSimInFlight(out string reason)
+        {
+            reason = null;
+            if (!IsSimulation) return true;
+            try
+            {
+                SimulationRuntime runtime = Simulation.SimBootstrap.Runtime;
+                if (runtime != null && runtime.Orchestrator != null)
+                {
+                    runtime.Orchestrator.ClearProducts();
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                reason = "丢弃仿真在途产品异常：" + ex.Message;
+                return false;
+            }
+        }
+
         #endregion
 
         #region 结束与回滚
@@ -356,26 +548,41 @@ namespace Mef_VisionFrame
         {
             MetalRunPending pending = new MetalRunPending();
             List<string> details = new List<string>();
-            int frames = 0;
+            int rawFrames = 0;
+            int acceptedFrames = 0;
 
             foreach (KeyValuePair<int, BaseProParam> pair in Project.Instance.baseProDevice.m_DicCamOperaParam)
             {
                 BaseProParam param = pair.Value;
                 if (param == null) continue;
 
-                int count = param.QueueGrabImage.Count + param.alreadyDealGrabImage.Count;
-                if (count > 0)
+                int raw = param.QueueGrabImage.Count;
+                int accepted = param.alreadyDealGrabImage.Count;
+                rawFrames += raw;
+                acceptedFrames += accepted;
+
+                if (raw + accepted > 0)
                 {
-                    frames += count;
-                    details.Add(param.strCamreaName + " " + count);
+                    details.Add(param.strCamreaName + " " + (raw + accepted) +
+                                "（未验收 " + raw + " / 已验收 " + accepted + "）");
                 }
 
                 DieCutParam cut = param as DieCutParam;
-                if (cut != null) pending.EaQueueCount += cut.imageEAInfos.Count;
+                if (cut != null)
+                {
+                    // imageEAInfos 是裸 List，裁图线程会 Add；Count 必须与入队共用同一把锁
+                    lock (cut.m_lImgInfolock)
+                    {
+                        pending.EaQueueCount += cut.imageEAInfos.Count;
+                    }
+                }
             }
 
-            pending.FrameQueueCount = frames;
+            pending.RawFrameCount = rawFrames;
+            pending.AcceptedFrameCount = acceptedFrames;
+            pending.FrameQueueCount = rawFrames + acceptedFrames;
             pending.FrameDetail = string.Join(" / ", details.ToArray());
+            pending.CallbackInFlight = 五金模切帧门控.ActiveCallbackCount;
 
             lock (SizeSyncLock)
             {
@@ -386,12 +593,7 @@ namespace Mef_VisionFrame
 
             // 合片在途：已判定、等待另一面配对。Data.Init 会丢弃，必须计入确认快照
             pending.MergeQueueCount = Data.ALine_DieCutEAProduct.Count + Data.BLine_DieCutEAProduct.Count;
-
-            if (IsSimulation && Simulation.SimBootstrap.Runtime != null &&
-                Simulation.SimBootstrap.Runtime.Orchestrator != null)
-            {
-                pending.SimInFlightCount = Simulation.SimBootstrap.Runtime.Orchestrator.PendingDeliveryCount;
-            }
+            pending.InFlightProductCount = GetInFlightProductCount();
 
             pending.DroppedFrameCount = 五金模切帧门控.DropCount;
             return pending;
@@ -401,98 +603,111 @@ namespace Mef_VisionFrame
         {
             reason = null;
 
-            // 阶段一：先确认能停下来。失败就恢复帧准入，保持 Paused，允许继续或重试结束；
-            // 只有停止成功才进入不可逆的清场，避免“流程还在跑、相机已被 Dispose”。
-            五金模切帧门控.Accepting = false;
+            // 入口由调用方关闭；这里只关不开，防止清场失败后意外恢复进帧。
+            五金模切帧门控.CloseIntake();
+            // 一旦进入硬停，就不允许后台合片线程继续消费 A/B
+            _mergeConsumersStopped = true;
 
-            // 双保险：控制器结束前已 WaitAllIdle，这里再等一次，防止直接调用时清场撞上在途帧
-            if (!WaitAllIdle(3000))
-            {
-                reason = "流程仍在处理当前帧，清场已中止。";
-                五金模切帧门控.Accepting = true;
-                return StopClearResult.StopFailed;
-            }
-
-            string stopError;
-            if (!StopProductionOnly(out stopError))
-            {
-                reason = string.IsNullOrEmpty(stopError) ? "停止流程/发布器失败。" : stopError;
-                五金模切帧门控.Accepting = true;
-                return StopClearResult.StopFailed;
-            }
-
-            // 生产已停后的复位；失败也不恢复 Accepting，交由控制器降级 Idle。
-            bool resetOk = ResetProductionAfterStop(out string resetError);
-
-            // 阶段二：生产已停止，后续清理尽力完成；单项失败只记日志，不回退状态。
             try
             {
-                // 确认弹窗停留期间仍可能按暂停上限入队；清场前留痕，避免“静默丢弃”
-                int framesAtClear = 0;
-                foreach (KeyValuePair<int, BaseProParam> pair in Project.Instance.baseProDevice.m_DicCamOperaParam)
+                // 换卷降级调用时流程可能仍在连续运行；WaitIdle 只有 Suspend 后才可能成功。
+                foreach (ProcessServices service in Project.Instance.m_ProcessList)
                 {
-                    BaseProParam param = pair.Value;
-                    if (param != null)
-                        framesAtClear += param.QueueGrabImage.Count + param.alreadyDealGrabImage.Count;
-                }
-                if (framesAtClear > 0)
-                {
-                    AppLog.Info("结束膜卷清场：帧队列仍有 " + framesAtClear + " 帧未处理，随清场丢弃");
+                    if (service != null && service.GetThreadStatus()) service.Suspend();
                 }
 
-                if (IsSimulation && Simulation.SimBootstrap.Runtime != null)
+                if (!WaitAllIdle(GetProcessQuiesceTimeoutMs()))
                 {
-                    Simulation.SimBootstrap.Runtime.PauseTriggers();
+                    reason = "流程仍在处理当前帧，清场已中止。";
+                    return StopClearResult.StopFailed;
                 }
 
-                // 显示/保存队列：结束也清，避免上一卷画面残留；统计表保留
-                for (int i = 0; i < Data.Cams.Length; i++)
+                string stopError;
+                if (!StopProductionOnly(out stopError))
                 {
-                    Data.Cams[i].Dispose();
+                    reason = string.IsNullOrEmpty(stopError) ? "停止流程/发布器失败。" : stopError;
+                    return StopClearResult.StopFailed;
                 }
 
-                // Is_MojuanStart 仍为 true 时排空统计 CSV 保存队列
-                int guard = 0;
-                while ((Data.DefectStation_BindingDatasSave.Count > 0 ||
-                        Data.SizeStation_BindingDatasSave.Count > 0) && guard++ < 50)
+                bool resetOk = ResetProductionAfterStop(out string resetError);
+
+                // 阶段二：生产已停止，后续清理尽力完成；单项失败只记日志，不回退状态。
+                try
                 {
-                    DataSave();
+                    int framesAtClear = 0;
+                    foreach (KeyValuePair<int, BaseProParam> pair in Project.Instance.baseProDevice.m_DicCamOperaParam)
+                    {
+                        BaseProParam param = pair.Value;
+                        if (param != null)
+                            framesAtClear += param.QueueGrabImage.Count + param.alreadyDealGrabImage.Count;
+                    }
+                    if (framesAtClear > 0)
+                    {
+                        AppLog.Info("结束膜卷清场：帧队列仍有 " + framesAtClear + " 帧未处理，随清场丢弃");
+                    }
+
+                    if (IsSimulation && Simulation.SimBootstrap.Runtime != null)
+                    {
+                        Simulation.SimBootstrap.Runtime.PauseTriggers();
+                    }
+
+                    // 先停合片消费再清 A/B，避免后台合片线程与清场并发 Dequeue。
+                    StopMergeConsumersAndClear();
+
+                    // 显示/保存队列：结束也清，避免上一卷画面残留；统计表保留
+                    for (int i = 0; i < Data.Cams.Length; i++)
+                    {
+                        Data.Cams[i].Dispose();
+                    }
+
+                    // Is_MojuanStart 仍为 true 时排空统计 CSV 保存队列
+                    int guard = 0;
+                    while ((Data.DefectStation_BindingDatasSave.Count > 0 ||
+                            Data.SizeStation_BindingDatasSave.Count > 0) && guard++ < 50)
+                    {
+                        DataSave();
+                    }
                 }
+                catch (Exception ex)
+                {
+                    AppLog.Error("结束膜卷清理异常（流程已停止）", ex);
+                }
+                finally
+                {
+                    Project.Instance.Is_MojuanStart = false;
+                    五金模切帧门控.ResetForRun();
+                    Frame_Core.业务类.五金模切告警.Dismiss("暂停积压已满");
+                }
+
+                if (!resetOk)
+                {
+                    reason = string.IsNullOrEmpty(resetError)
+                        ? "生产已停止，但清场复位失败，请重启软件。"
+                        : resetError;
+                    return StopClearResult.DegradedToIdle;
+                }
+
+                return StopClearResult.Completed;
             }
             catch (Exception ex)
             {
-                AppLog.Error("结束膜卷清理异常（流程已停止）", ex);
+                reason = "结束膜卷清场异常：" + ex.Message;
+                return StopClearResult.StopFailed;
             }
-            finally
-            {
-                Project.Instance.Is_MojuanStart = false;
-                五金模切帧门控.ResetForRun();
-                Frame_Core.业务类.五金模切告警.Dismiss("暂停积压已满");
-            }
-
-            if (!resetOk)
-            {
-                reason = string.IsNullOrEmpty(resetError)
-                    ? "生产已停止，但清场复位失败，请重启软件。"
-                    : resetError;
-                return StopClearResult.DegradedToIdle;
-            }
-
-            return StopClearResult.Completed;
         }
 
         public void RollbackStart()
         {
             try
             {
-                五金模切帧门控.Accepting = false;
+                五金模切帧门控.CloseIntake();
 
                 // 启动失败时可能已有流程在跑；先挂起再等，WaitIdle 才能等到线程真正停泊
                 foreach (ProcessServices service in Project.Instance.m_ProcessList)
                 {
                     if (service != null && service.GetThreadStatus()) service.Suspend();
                 }
-                if (!WaitAllIdle(3000))
+                if (!WaitAllIdle(GetProcessQuiesceTimeoutMs()))
                 {
                     AppLog.Error("五金开始回滚：等待流程空闲超时");
                 }
@@ -501,6 +716,8 @@ namespace Mef_VisionFrame
                 {
                     AppLog.Error("五金开始回滚：停止流程/发布器失败");
                 }
+
+                StopMergeConsumersAndClear();
 
                 if (IsSimulation && Simulation.SimBootstrap.Runtime != null)
                 {
@@ -568,7 +785,7 @@ namespace Mef_VisionFrame
                     return false;
                 }
 
-                if (!WaitAllIdle(3000))
+                if (!WaitAllIdle(GetProcessQuiesceTimeoutMs()))
                 {
                     reason = "流程仍在处理当前帧，请稍后重试。";
                     return false;

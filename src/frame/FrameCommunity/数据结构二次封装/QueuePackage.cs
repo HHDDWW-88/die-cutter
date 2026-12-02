@@ -57,6 +57,22 @@ namespace FrameCommunity
             }
         }
 
+        /// <summary>原子判空并出队。多消费者场景用这个，避免 Count→Dequeue 之间被插队。</summary>
+        public bool TryDequeue(out T item)
+        {
+            lock (lockObject)
+            {
+                if (queue.Count == 0)
+                {
+                    item = default(T);
+                    return false;
+                }
+
+                item = queue.Dequeue();
+                return true;
+            }
+        }
+
         // 出队方法
         public List<T> DequeueAll()
         {

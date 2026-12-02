@@ -5,6 +5,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading;
 
 namespace Mef_VisionFrame
 {
@@ -137,6 +138,11 @@ namespace Mef_VisionFrame
         public StatisticalData Station1_StatisticalData { get; set; } = new StatisticalData();
         public StatisticalData Station3_StatisticalData { get; set; } = new StatisticalData();
 
+        /// <summary>缺陷工位待检事件计数（命中/连续触发/累计触发）。</summary>
+        public ReviewStatCounters DefectReviewCounters { get; } = new ReviewStatCounters();
+        /// <summary>尺寸工位待检事件计数。</summary>
+        public ReviewStatCounters SizeReviewCounters { get; } = new ReviewStatCounters();
+
         /// <summary>尺寸曲线：键是配方里的尺寸项 Name。</summary>
         public Dictionary<string, ScotPotUIUser> chartUIUser { get; } = new Dictionary<string, ScotPotUIUser>();
 
@@ -148,14 +154,20 @@ namespace Mef_VisionFrame
         public ConcurrentDictionary<string, int> SizeDefectCounts { get; } = new ConcurrentDictionary<string, int>();
 
         /// <summary>
-        /// 统计表最上面三行的固定名称。与激光模切一致：这两张表不是纯缺陷分布，
-        /// 前 3 行是"这一卷检了多少片、其中多少 OK/NG"，下面才是各检测项占了多少片。
+        /// 统计表固定行：总数/OK数/NG数 + 三个待检事件行（命中/连续触发/累计触发），
+        /// 下面才是各检测项占了多少片。尺寸工位的总数 = 生产总片数（结算出口累计），外观仍取帧号。
         /// </summary>
         public const string StatTotal = "总数";
         public const string StatOk = "OK数";
         public const string StatNg = "NG数";
-        /// <summary>待检数：亮缺陷/暗缺陷兜底，需要人工复检，不计入良率分母。</summary>
-        public const string StatReview = "待检数";
+
+        // 六个待检事件计数行：口径是“命中/触发次数”，不是片数，因此占比列固定显示“—”。
+        public const string StatReviewDefectHit = "缺陷待检数";
+        public const string StatReviewDefectContinuous = "连续缺陷待检数";
+        public const string StatReviewDefectAccumulate = "累计缺陷待检数";
+        public const string StatReviewSizeHit = "尺寸待检数";
+        public const string StatReviewSizeContinuous = "连续尺寸待检数";
+        public const string StatReviewSizeAccumulate = "累计尺寸待检数";
 
         /// <summary>
         /// 把累计计数刷进两张统计表。必须在界面线程调用（由 UC 的刷新定时器驱动），
@@ -163,16 +175,17 @@ namespace Mef_VisionFrame
         /// </summary>
         public void ApplyCounts()
         {
-            ApplyCountsTo(DefectStation_BindingDatas, DefectCounts, Station1_StatisticalData);
-            ApplyCountsTo(SizeStation_BindingDatas, SizeDefectCounts, Station3_StatisticalData);
+            ApplyCountsTo(DefectStation_BindingDatas, DefectCounts, Station1_StatisticalData, DefectReviewCounters, false);
+            ApplyCountsTo(SizeStation_BindingDatas, SizeDefectCounts, Station3_StatisticalData, SizeReviewCounters, true);
         }
 
-        private static void ApplyCountsTo(BindingList<QualityData> rows, ConcurrentDictionary<string, int> counts, StatisticalData data)
+        private static void ApplyCountsTo(BindingList<QualityData> rows,
+            ConcurrentDictionary<string, int> counts, StatisticalData data,
+            ReviewStatCounters reviewCounters, bool isSizeStation)
         {
             double total = data?.SumupCount ?? 0;
             double okCount = data?.OKCount ?? 0;
             double ngCount = data?.NGCount ?? 0;
-            double reviewCount = data?.ReviewCount ?? 0;
 
             // 配方里没有、流程却报出来的缺陷名追加到表尾。
             // 不追加的话它在表里"查无此项"，良率掉了却找不到是哪一类。
@@ -187,10 +200,15 @@ namespace Mef_VisionFrame
             foreach (QualityData row in rows)
             {
                 double count;
+                string ratioOverride = null;
                 if (row.Name == StatTotal) count = total;
                 else if (row.Name == StatOk) count = okCount;
                 else if (row.Name == StatNg) count = ngCount;
-                else if (row.Name == StatReview) count = reviewCount;
+                else if (TryGetReviewStatValue(row.Name, reviewCounters, isSizeStation, out count))
+                {
+                    // 事件计数不是片数，和总数相除会超过 100%，不显示占比
+                    ratioOverride = "—";
+                }
                 else
                 {
                     int value;
@@ -199,23 +217,63 @@ namespace Mef_VisionFrame
                 }
 
                 row.Count = (int)count;
-                row.Ratio = row.Name == StatTotal ? "100%"
-                    : total > 0 ? (count / total * 100).ToString("0.00") + "%" : "";
+                row.Ratio = ratioOverride
+                    ?? (row.Name == StatTotal ? "100%"
+                        : total > 0 ? (count / total * 100).ToString("0.00") + "%" : "");
+            }
+        }
+
+        /// <summary>六个待检事件行的取值；行名按工位区分，避免缺陷表里出现尺寸计数。</summary>
+        private static bool TryGetReviewStatValue(string name, ReviewStatCounters counters,
+            bool isSizeStation, out double value)
+        {
+            value = 0;
+            if (counters == null || string.IsNullOrEmpty(name)) return false;
+
+            if (isSizeStation)
+            {
+                if (name == StatReviewSizeHit) { value = counters.Hit; return true; }
+                if (name == StatReviewSizeContinuous) { value = counters.Continuous; return true; }
+                if (name == StatReviewSizeAccumulate) { value = counters.Accumulate; return true; }
+                return false;
+            }
+
+            if (name == StatReviewDefectHit) { value = counters.Hit; return true; }
+            if (name == StatReviewDefectContinuous) { value = counters.Continuous; return true; }
+            if (name == StatReviewDefectAccumulate) { value = counters.Accumulate; return true; }
+            return false;
+        }
+
+        private static void AddReviewRows(IList<QualityData> rows, ReviewStatCounters counters, bool isSizeStation)
+        {
+            long hit = counters?.Hit ?? 0;
+            long continuous = counters?.Continuous ?? 0;
+            long accumulate = counters?.Accumulate ?? 0;
+            if (isSizeStation)
+            {
+                rows.Add(new QualityData { Name = StatReviewSizeHit, Count = (int)hit, Ratio = "—" });
+                rows.Add(new QualityData { Name = StatReviewSizeContinuous, Count = (int)continuous, Ratio = "—" });
+                rows.Add(new QualityData { Name = StatReviewSizeAccumulate, Count = (int)accumulate, Ratio = "—" });
+            }
+            else
+            {
+                rows.Add(new QualityData { Name = StatReviewDefectHit, Count = (int)hit, Ratio = "—" });
+                rows.Add(new QualityData { Name = StatReviewDefectContinuous, Count = (int)continuous, Ratio = "—" });
+                rows.Add(new QualityData { Name = StatReviewDefectAccumulate, Count = (int)accumulate, Ratio = "—" });
             }
         }
 
         /// <summary>
-        /// 生成当前统计快照，供落盘使用。
-        /// 与 <see cref="ApplyCountsTo"/> 同一套行序与占比算法（含前 3 行的总数/OK/NG），
-        /// 保证 CSV 与界面看到的一致；在判定线程调用，所以只读并发字典、不碰 BindingList。
+        /// 生成当前统计快照，供落盘使用。固定行 + 分布行；事件行占比填“—”。
+        /// 在判定线程调用，只读并发字典与 Interlocked 计数器，不碰 BindingList。
         /// </summary>
-        public static List<QualityData> Snapshot(ConcurrentDictionary<string, int> counts, StatisticalData data)
+        public List<QualityData> Snapshot(ConcurrentDictionary<string, int> counts,
+            StatisticalData data, bool isSizeStation)
         {
             List<QualityData> rows = new List<QualityData>();
             double total = data?.SumupCount ?? 0;
             double okCount = data?.OKCount ?? 0;
             double ngCount = data?.NGCount ?? 0;
-            double reviewCount = data?.ReviewCount ?? 0;
 
             rows.Add(new QualityData { Name = StatTotal, Count = (int)total, Ratio = "100%" });
             rows.Add(new QualityData
@@ -230,12 +288,8 @@ namespace Mef_VisionFrame
                 Count = (int)ngCount,
                 Ratio = total > 0 ? (ngCount / total * 100).ToString("0.00") + "%" : "",
             });
-            rows.Add(new QualityData
-            {
-                Name = StatReview,
-                Count = (int)reviewCount,
-                Ratio = total > 0 ? (reviewCount / total * 100).ToString("0.00") + "%" : "",
-            });
+
+            AddReviewRows(rows, isSizeStation ? SizeReviewCounters : DefectReviewCounters, isSizeStation);
 
             foreach (KeyValuePair<string, int> item in counts)
             {
@@ -363,6 +417,8 @@ namespace Mef_VisionFrame
             // 界面上的"良率"于是永远不可能回到 100%。
             Station1_StatisticalData = new StatisticalData();
             Station3_StatisticalData = new StatisticalData();
+            DefectReviewCounters.Reset();
+            SizeReviewCounters.Reset();
         }
 
         #endregion
@@ -374,7 +430,7 @@ namespace Mef_VisionFrame
         /// </summary>
         public void Reset_StationStatistics()
         {
-            BuildStatisticsRows(DefectStation_BindingDatas, Craft?.Get_Station1_DefectNames_Runtime() ?? new List<string>());
+            BuildStatisticsRows(DefectStation_BindingDatas, Craft?.Get_Station1_DefectNames_Runtime() ?? new List<string>(), false);
 
             if (Craft != null)
             {
@@ -386,39 +442,55 @@ namespace Mef_VisionFrame
                 {
                     if (!names.Contains(name)) names.Add(name);
                 }
-                BuildStatisticsRows(SizeStation_BindingDatas, names);
+                BuildStatisticsRows(SizeStation_BindingDatas, names, true);
             }
             else
             {
-                BuildStatisticsRows(SizeStation_BindingDatas, new List<string>());
+                BuildStatisticsRows(SizeStation_BindingDatas, new List<string>(), true);
             }
 
             Station1_StatisticalData = new StatisticalData();
             Station3_StatisticalData = new StatisticalData();
+            DefectReviewCounters.Reset();
+            SizeReviewCounters.Reset();
 
             DefectCounts.Clear();
             SizeDefectCounts.Clear();
         }
 
         /// <summary>
-        /// 按"总数/OK数/NG数 + 检测项"重建一张统计表。
-        /// 前 3 行是这一卷的产量与良率，固定在最上面，与激光模切的行序一致——
-        /// 两台机的统计 CSV 才能直接对照。
+        /// 按"总数/OK数/NG数 + 三个待检事件行 + 检测项"重建一张统计表。
+        /// 尺寸工位的总数由结算出口显式累计（生产总片数 = OK+NG+待检）；外观工位仍用帧号。
         /// </summary>
-        private static void BuildStatisticsRows(BindingList<QualityData> rows, IEnumerable<string> names)
+        private static void BuildStatisticsRows(BindingList<QualityData> rows, IEnumerable<string> names,
+            bool isSizeStation)
         {
             rows.Clear();
             rows.Add(new QualityData { Name = StatTotal, Count = 0, Ratio = "" });
             rows.Add(new QualityData { Name = StatOk, Count = 0, Ratio = "" });
             rows.Add(new QualityData { Name = StatNg, Count = 0, Ratio = "" });
-            rows.Add(new QualityData { Name = StatReview, Count = 0, Ratio = "" });
+            AddReviewRows(rows, new ReviewStatCounters(), isSizeStation);
 
             foreach (string name in names)
             {
                 if (string.IsNullOrEmpty(name)) continue;
-                if (name == StatTotal || name == StatOk || name == StatNg || name == StatReview) continue;
+                if (IsFixedStatRowName(name, isSizeStation)) continue;
                 rows.Add(new QualityData { Name = name, Count = 0, Ratio = "" });
             }
+        }
+
+        private static bool IsFixedStatRowName(string name, bool isSizeStation)
+        {
+            if (name == StatTotal || name == StatOk || name == StatNg) return true;
+            if (isSizeStation)
+            {
+                return name == StatReviewSizeHit
+                    || name == StatReviewSizeContinuous
+                    || name == StatReviewSizeAccumulate;
+            }
+            return name == StatReviewDefectHit
+                || name == StatReviewDefectContinuous
+                || name == StatReviewDefectAccumulate;
         }
 
         #endregion
@@ -463,6 +535,43 @@ namespace Mef_VisionFrame
             Station3_SizeShowQueue.Clear();
             Station1_SendShowQueue.Clear();
             Station3_SendShowQueue.Clear();
+        }
+    }
+
+    /// <summary>
+    /// 待检事件计数：命中次数 / 连续阈值触发次数 / 累计阈值触发次数。
+    /// 流程线程写、界面与落盘线程读，用 Interlocked 保证读改写原子。
+    /// </summary>
+    public sealed class ReviewStatCounters
+    {
+        private long hit;
+        private long continuous;
+        private long accumulate;
+
+        public void AddHit(int count)
+        {
+            if (count > 0) Interlocked.Add(ref hit, count);
+        }
+
+        public void AddContinuousTrigger()
+        {
+            Interlocked.Increment(ref continuous);
+        }
+
+        public void AddAccumulateTrigger()
+        {
+            Interlocked.Increment(ref accumulate);
+        }
+
+        public long Hit { get { return Interlocked.Read(ref hit); } }
+        public long Continuous { get { return Interlocked.Read(ref continuous); } }
+        public long Accumulate { get { return Interlocked.Read(ref accumulate); } }
+
+        public void Reset()
+        {
+            Interlocked.Exchange(ref hit, 0);
+            Interlocked.Exchange(ref continuous, 0);
+            Interlocked.Exchange(ref accumulate, 0);
         }
     }
 }

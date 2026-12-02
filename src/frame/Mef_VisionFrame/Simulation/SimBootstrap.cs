@@ -172,7 +172,9 @@ namespace Mef_VisionFrame.Simulation
                 // 激光保持原来的“运行即产图”，不增加门控。
                 bool metal = Project.Instance.systemInfo.CraftType == MaterialCrafEnum.五金模切;
                 Runtime.TriggerWhen = metal
-                    ? (Func<bool>)(() => Project.Instance.Is_Run && !Runtime.TriggerPaused)
+                    ? (Func<bool>)(() => Project.Instance.Is_Run
+                        && !Runtime.TriggerPaused
+                        && Frame_Core.业务参数类.五金模切帧门控.Accepting)
                     : (() => Project.Instance.Is_Run);
 
                 // 五金：把三路工位的帧序号与发送队列做成只读快照给界面。

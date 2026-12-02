@@ -42,6 +42,7 @@
     <Compile Include="MetalRunButtons.cs" />
     <Compile Include="IMetalRunHost.cs" />
     <Compile Include="MetalRunController.cs" />
+    <Compile Include="StopDrainSession.cs" />
     <Compile Include="PlcResult.cs" />
     <Compile Include="PlcResultChannel.cs" />
     <Compile Include="PlcResultPublisher.cs" />

@@ -11,19 +11,34 @@ namespace Frame_MetalRun
 
         /// <summary>已暂停。流程线程存活但跳过执行；自动模式帧继续入队，PLC 发布继续。</summary>
         Paused = 2,
+
+        /// <summary>
+        /// 正在停止：帧触发已关闭，流程线程只负责排空已验收帧与 PLC 结果队列。
+        /// 排空完成后才进入 StopAndClear。
+        /// </summary>
+        Stopping = 3,
+
+        /// <summary>
+        /// 故障态：停止流程反复失败或换卷降级失败，生产状态不确定。
+        /// 所有生产操作禁用，必须重启软件。
+        /// </summary>
+        Faulted = 4,
     }
 
-    /// <summary>结束膜卷的三种结果。</summary>
+    /// <summary>结束膜卷的结果。</summary>
     public enum EndRollResult
     {
         /// <summary>已经结束并清场。</summary>
         Completed = 0,
 
-        /// <summary>存在未处理项，需要界面确认是否丢弃。</summary>
+        /// <summary>存在在途产品，需要界面确认是否忽略。</summary>
         NeedsConfirm = 1,
 
-        /// <summary>操作失败（等待超时、宿主异常、复位失败等）；复位失败时状态已降级 Idle。</summary>
+        /// <summary>操作失败（宿主异常、排空失败、复位失败等）；复位失败时状态已降级 Idle。</summary>
         Failed = 2,
+
+        /// <summary>已接受结束请求，后台正在排空与清场。最终结果通过 EndRollFinished 事件通知。</summary>
+        Stopping = 3,
     }
 
     /// <summary>

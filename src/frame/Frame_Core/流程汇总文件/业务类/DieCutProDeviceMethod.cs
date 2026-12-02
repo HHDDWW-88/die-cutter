@@ -1,4 +1,4 @@
-using Frame_Core;
+﻿using Frame_Core;
 using Frame_Core.pluginParams;
 using FrameCommunity.Data;
 using HalconDotNet;
@@ -171,7 +171,10 @@ namespace Frame_Core.业务类
                 ModuleName = modName,
                 LineInfo1 = lineInfo1,
                 LineInfo2 = lineInfo2,
-                point = pointBase
+                point = pointBase,
+                reference_point = paramsFindIntersection.m_bUseReferencePoint
+                    ? new PointInfo { Row = paramsFindIntersection.m_fReferenceRow, Col = paramsFindIntersection.m_fReferenceCol, bIsSuccess = true, ModuleName = modName, nProcessID = processID }
+                    : new PointInfo { ModuleName = modName, nProcessID = processID }
             };
             crossPointInfos.Add(outCrossGroup);
 
@@ -193,7 +196,7 @@ namespace Frame_Core.业务类
            int processID,
            List<OutCrossGroup> crossPointInfos,
            ShowHalconWindow showWindow, out OutCrossGroup PointCross, PointInfo Point基准,
-           PointInfo Point跟随,
+           PointInfo Point跟随, PointInfo Point示教点,
            string moduleName = null, bool defaultFalg = false, bool follow = false)
         {
             PointCross = new OutCrossGroup();
@@ -210,8 +213,8 @@ namespace Frame_Core.业务类
             paramsFindIntersection.m_fBaseCol = Point基准.Col;
             paramsFindIntersection.m_fBaseRow = Point基准.Row;
             paramsFindIntersection.m_fBaseAngle = 0;
-            paramsFindIntersection.m_fCurrentCol = Point跟随.Col;
-            paramsFindIntersection.m_fCurrentRow = Point跟随.Row;
+            paramsFindIntersection.m_fCurrentCol = Point跟随.Col-Point示教点.Col;
+            paramsFindIntersection.m_fCurrentRow = Point跟随.Row-Point示教点.Row;
             paramsFindIntersection.m_fCurrentAngle = 0;
 
 
@@ -340,7 +343,10 @@ namespace Frame_Core.业务类
                 LineInfo1 = lineInfo1,
                 LineInfo2 = lineInfo2,
                 point = pointCurrent,
-                bIsSuccess=pointCurrent.bIsSuccess
+                bIsSuccess=pointCurrent.bIsSuccess,
+                reference_point = paramsFindIntersection.m_bUseReferencePoint
+                    ? new PointInfo { Row = paramsFindIntersection.m_fReferenceRow, Col = paramsFindIntersection.m_fReferenceCol, bIsSuccess = true, ModuleName = modName, nProcessID = processID }
+                    : new PointInfo { ModuleName = modName, nProcessID = processID }
             };
             crossPointInfos.Add(outCrossGroup);
 
@@ -510,7 +516,10 @@ namespace Frame_Core.业务类
                 LineInfo1 = lineInfo1,
                 LineInfo2 = lineInfo2,
                 point = pointCurrent,
-                bIsSuccess= pointCurrent.bIsSuccess
+                bIsSuccess= pointCurrent.bIsSuccess,
+                reference_point = paramsFindIntersection.m_bUseReferencePoint
+                    ? new PointInfo { Row = paramsFindIntersection.m_fReferenceRow, Col = paramsFindIntersection.m_fReferenceCol, bIsSuccess = true, ModuleName = modName, nProcessID = processID }
+                    : new PointInfo { ModuleName = modName, nProcessID = processID }
             };
          
 

@@ -1,4 +1,4 @@
-using DefectRuleClassifier.Core.Models;
+﻿using DefectRuleClassifier.Core.Models;
 using Extensions;
 using Frame_Core.pluginParams;
 using Frame_Core.业务参数类;
@@ -285,7 +285,6 @@ namespace Frame_Core.业务类
             int ProcessID = process.processInfo.ProcessID;
             int camID = (int)CameraEnum.Cam1;
             int tabISLeft = m_craft.Get_GlobalVariableItem("极耳在左侧").Value.ToInt();
-            bool isAT = m_craft.Get_GlobalVariableItem("带AT").Value.ToBool();
 
             try
             {
@@ -315,22 +314,20 @@ namespace Frame_Core.业务类
                 //Params = Plugin.PluginParams as ParamsMeasureLine; //里氏转换
                 //process.AddModuleObj(Plugin);
 
-                if(isAT)
-                {
-                    pluginName = "直线抓边工具";
-                    Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
-                    Plugin.moduleInfo.ModuleName = "AT抓边定位";
-                    Plugin.moduleInfo.PluginName = pluginName;
-                    Params = Plugin.PluginParams as ParamsMeasureLine; //里氏转换
-                    process.AddModuleObj(Plugin);
+                // AT 插件常驻创建：关闭时由 IsModuleDisabledByCraft 灰显，并由运行期 if(isAT) 跳过执行
+                pluginName = "直线抓边工具";
+                Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
+                Plugin.moduleInfo.ModuleName = "AT抓边定位";
+                Plugin.moduleInfo.PluginName = pluginName;
+                Params = Plugin.PluginParams as ParamsMeasureLine; //里氏转换
+                process.AddModuleObj(Plugin);
 
-                    pluginName = "Blob分析工具";
-                    Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
-                    Plugin.moduleInfo.ModuleName = "AT漏金属检测模块";
-                    Plugin.moduleInfo.PluginName = pluginName;
-                    ParamsBlobAnalysis paramsATBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
-                    process.AddModuleObj(Plugin);
-                }
+                pluginName = "Blob分析工具";
+                Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
+                Plugin.moduleInfo.ModuleName = "AT漏金属检测模块";
+                Plugin.moduleInfo.PluginName = pluginName;
+                ParamsBlobAnalysis paramsATBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
+                process.AddModuleObj(Plugin);
 
  
 
@@ -438,7 +435,6 @@ namespace Frame_Core.业务类
             int ProcessID = process.processInfo.ProcessID;
             int camID = (int)CameraEnum.Cam1;
             int tabISLeft = m_craft.Get_GlobalVariableItem("极耳在左侧").Value.ToInt();
-            bool isAT = m_craft.Get_GlobalVariableItem("带AT").Value.ToBool();
 
             try
             {
@@ -485,16 +481,13 @@ namespace Frame_Core.业务类
                 process.AddModuleObj(Plugin);
 
 
-                if(isAT)
-                {
-                    pluginName = "直线抓边工具";
-                    Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
-                    Plugin.moduleInfo.ModuleName = "极片AT抓边";
-                    Plugin.moduleInfo.PluginName = pluginName;
-                    Params = Plugin.PluginParams as ParamsMeasureLine; //里氏转换
-                    process.AddModuleObj(Plugin);
-
-                }
+                // AT 插件常驻创建：关闭时由 IsModuleDisabledByCraft 灰显，并由运行期 if(isAT) 跳过执行
+                pluginName = "直线抓边工具";
+                Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
+                Plugin.moduleInfo.ModuleName = "极片AT抓边";
+                Plugin.moduleInfo.PluginName = pluginName;
+                Params = Plugin.PluginParams as ParamsMeasureLine; //里氏转换
+                process.AddModuleObj(Plugin);
 
 
 
@@ -2035,7 +2028,7 @@ namespace Frame_Core.业务类
                                     HOperatorSet.SmallestRectangle1(temp, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
                                     HOperatorSet.CropPart(EAimageInfo.ho_image, out HObject imagePart, item.m_fCenterRow, item.m_fCenterCol, (col1 - col2).TupleAbs() > 68 ? (col1 - col2).TupleAbs() : (HTuple)68, (row1 - row2).TupleAbs() * 1.1 > 68 ? (row1 - row2).TupleAbs() * 1.1 : (HTuple)68);
                                     NgDefectResult ngDefect = new NgDefectResult();
-                                    ngDefect.ClassName = "边缘破损";
+                                    ngDefect.ClassName = DieCutDefectCatalog.边缘破损;
                                     ngDefect.Area = item.m_fArea * Calipix_x * Calipix_y;
                                     ngDefect.HeightPx = (row1 - row2).TupleAbs();
                                     ngDefect.WidthPx = (col1 - col2).TupleAbs();
@@ -2123,7 +2116,7 @@ namespace Frame_Core.业务类
                                         HOperatorSet.SmallestRectangle1(temp, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
                                         HOperatorSet.CropPart(EAimageInfo.ho_image, out HObject imagePart, item.m_fCenterRow, item.m_fCenterCol, (col1 - col2).TupleAbs() > 68 ? (col1 - col2).TupleAbs() : (HTuple)68, (row1 - row2).TupleAbs() * 1.1 > 68 ? (row1 - row2).TupleAbs() * 1.1 : (HTuple)68);
                                         NgDefectResult ngDefect = new NgDefectResult();
-                                        ngDefect.ClassName = "AT漏金属";
+                                        ngDefect.ClassName = DieCutDefectCatalog.AT漏金属;
                                         ngDefect.Area = item.m_fArea * Calipix_x * Calipix_y;
                                         ngDefect.HeightPx = (row1 - row2).TupleAbs();
                                         ngDefect.WidthPx = (col1 - col2).TupleAbs();
@@ -2257,7 +2250,7 @@ namespace Frame_Core.业务类
                     //极耳左侧交点//默认line2为水平方向
 
                     PluginIntersection = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"极耳左侧交点");
-                    success = ProcessCoarseLocation(InfoImgInfo, PluginIntersection, ProcessID, Product尺寸.CrossPointInfos, ShowHalconWindow, out OutCrossGroup Cross极耳左侧交点Info, point基准, Cross粗定位工具PointInfo.point, "极耳左侧交点", true, true);
+                    success = ProcessCoarseLocation(InfoImgInfo, PluginIntersection, ProcessID, Product尺寸.CrossPointInfos, ShowHalconWindow, out OutCrossGroup Cross极耳左侧交点Info, point基准, Cross粗定位工具PointInfo.point, Cross粗定位工具PointInfo.reference_point,"极耳左侧交点", true, true);
                     if (!success)
                     {
                         Log4netRecord.ErrorLog.Debug($"流程{PluginIntersection.moduleInfo.ProcessID}的{PluginIntersection.moduleInfo.ModuleName}执行失败");
@@ -2673,7 +2666,7 @@ namespace Frame_Core.业务类
                                             HOperatorSet.SmallestRectangle1(temp, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
                                             HOperatorSet.CropPart(InfoImgInfo.ho_image, out HObject imagePart, item.m_fCenterRow, item.m_fCenterCol, (col1 - col2).TupleAbs() > 68 ? (col1 - col2).TupleAbs() : (HTuple)68, (row1 - row2).TupleAbs() * 1.1 > 68 ? (row1 - row2).TupleAbs() * 1.1 : (HTuple)68);
                                             NgDefectResult ngDefect = new NgDefectResult();
-                                            ngDefect.ClassName = "V角检测有无";
+                                            ngDefect.ClassName = DieCutDefectCatalog.V角检测有无;
                                             ngDefect.Area = item.m_fArea * Calipix_x * Calipix_y;
                                             ngDefect.HeightPx = (row1 - row2).TupleAbs();
                                             ngDefect.WidthPx = (col1 - col2).TupleAbs();
@@ -2750,7 +2743,7 @@ namespace Frame_Core.业务类
                                                 HOperatorSet.SmallestRectangle1(temp, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
                                                 HOperatorSet.CropPart(InfoImgInfo.ho_image, out HObject imagePart, item.m_fCenterRow, item.m_fCenterCol, (col1 - col2).TupleAbs() > 68 ? (col1 - col2).TupleAbs() : (HTuple)68, (row1 - row2).TupleAbs() * 1.1 > 68 ? (row1 - row2).TupleAbs() * 1.1 : (HTuple)68);
                                                 NgDefectResult ngDefect = new NgDefectResult();
-                                                ngDefect.ClassName = "V角检测有无";
+                                                ngDefect.ClassName = DieCutDefectCatalog.V角检测有无;
                                                 ngDefect.Area = item.m_fArea * Calipix_x * Calipix_y;
                                                 ngDefect.HeightPx = (row1 - row2).TupleAbs();
                                                 ngDefect.WidthPx = (col1 - col2).TupleAbs();
@@ -2823,7 +2816,7 @@ namespace Frame_Core.业务类
                                         HOperatorSet.SmallestRectangle1(temp, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
                                         HOperatorSet.CropPart(InfoImgInfo.ho_image, out HObject imagePart, item.m_fCenterRow, item.m_fCenterCol, (col1 - col2).TupleAbs() > 68 ? (col1 - col2).TupleAbs() : (HTuple)68, (row1 - row2).TupleAbs() * 1.1 > 68 ? (row1 - row2).TupleAbs() * 1.1 : (HTuple)68);
                                         NgDefectResult ngDefect = new NgDefectResult();
-                                        ngDefect.ClassName = "极片有无";
+                                        ngDefect.ClassName = DieCutDefectCatalog.极片有无;
                                         ngDefect.Area = item.m_fArea * Calipix_x * Calipix_y;
                                         ngDefect.HeightPx = (row1 - row2).TupleAbs();
                                         ngDefect.WidthPx = (col1 - col2).TupleAbs();
@@ -2897,7 +2890,7 @@ namespace Frame_Core.业务类
                                                   HOperatorSet.SmallestRectangle1(temp, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
                                                   HOperatorSet.CropPart(InfoImgInfo.ho_image, out HObject imagePart, item.m_fCenterRow, item.m_fCenterCol, (col1 - col2).TupleAbs() > 68 ? (col1 - col2).TupleAbs() : (HTuple)68, (row1 - row2).TupleAbs() * 1.1 > 68 ? (row1 - row2).TupleAbs() * 1.1 : (HTuple)68);
                                                   NgDefectResult ngDefect = new NgDefectResult();
-                                                  ngDefect.ClassName = "极耳翻折检测";
+                                                  ngDefect.ClassName = DieCutDefectCatalog.极耳翻折检测;
                                                   ngDefect.Area = item.m_fArea * Calipix_x * Calipix_y;
                                                   ngDefect.HeightPx = (row1 - row2).TupleAbs();
                                                   ngDefect.WidthPx = (col1 - col2).TupleAbs();
@@ -2971,7 +2964,7 @@ namespace Frame_Core.业务类
                                                         HOperatorSet.SmallestRectangle1(temp, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
                                                         HOperatorSet.CropPart(InfoImgInfo.ho_image, out HObject imagePart, item.m_fCenterRow, item.m_fCenterCol, (col1 - col2).TupleAbs() > 68 ? (col1 - col2).TupleAbs() : (HTuple)68, (row1 - row2).TupleAbs() * 1.1 > 68 ? (row1 - row2).TupleAbs() * 1.1 : (HTuple)68);
                                                         NgDefectResult ngDefect = new NgDefectResult();
-                                                        ngDefect.ClassName = "极耳余料检测";
+                                                        ngDefect.ClassName = DieCutDefectCatalog.极耳余料检测;
                                                         ngDefect.Area = item.m_fArea * Calipix_x * Calipix_y;
                                                         ngDefect.HeightPx = (row1 - row2).TupleAbs();
                                                         ngDefect.WidthPx = (col1 - col2).TupleAbs();
@@ -3047,7 +3040,7 @@ namespace Frame_Core.业务类
                                                         HOperatorSet.SmallestRectangle1(temp, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
                                                         HOperatorSet.CropPart(InfoImgInfo.ho_image, out HObject imagePart, item.m_fCenterRow, item.m_fCenterCol, (col1 - col2).TupleAbs() > 68 ? (col1 - col2).TupleAbs() : (HTuple)68, (row1 - row2).TupleAbs() * 1.1 > 68 ? (row1 - row2).TupleAbs() * 1.1 : (HTuple)68);
                                                         NgDefectResult ngDefect = new NgDefectResult();
-                                                        ngDefect.ClassName = "极耳涂布内翻检测";
+                                                        ngDefect.ClassName = DieCutDefectCatalog.极耳涂布内翻检测;
                                                         ngDefect.Area = item.m_fArea * Calipix_x * Calipix_y;
                                                         ngDefect.HeightPx = (row1 - row2).TupleAbs();
                                                         ngDefect.WidthPx = (col1 - col2).TupleAbs();
@@ -3364,7 +3357,7 @@ namespace Frame_Core.业务类
                                             HOperatorSet.SmallestRectangle1(temp, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
                                             HOperatorSet.CropPart(InfoImgInfo.ho_image, out HObject imagePart, item.m_fCenterRow, item.m_fCenterCol, (col1 - col2).TupleAbs() > 68 ? (col1 - col2).TupleAbs() : (HTuple)68, (row1 - row2).TupleAbs() * 1.1 > 68 ? (row1 - row2).TupleAbs() * 1.1 : (HTuple)68);
                                             NgDefectResult ngDefect = new NgDefectResult();
-                                            ngDefect.ClassName = "极片有无";
+                                            ngDefect.ClassName = DieCutDefectCatalog.极片有无;
                                             ngDefect.Area = item.m_fArea * Calipix_x * Calipix_y;
                                             ngDefect.HeightPx = (row1 - row2).TupleAbs();
                                             ngDefect.WidthPx = (col1 - col2).TupleAbs();
@@ -3436,7 +3429,7 @@ namespace Frame_Core.业务类
                                         HOperatorSet.SmallestRectangle1(temp, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
                                         HOperatorSet.CropPart(InfoImgInfo.ho_image, out HObject imagePart, item.m_fCenterRow, item.m_fCenterCol, (col1 - col2).TupleAbs() > 68 ? (col1 - col2).TupleAbs() : (HTuple)68, (row1 - row2).TupleAbs() * 1.1 > 68 ? (row1 - row2).TupleAbs() * 1.1 : (HTuple)68);
                                         NgDefectResult ngDefect = new NgDefectResult();
-                                        ngDefect.ClassName = "V角检测有无";
+                                        ngDefect.ClassName = DieCutDefectCatalog.V角检测有无;
                                         ngDefect.Area = item.m_fArea * Calipix_x * Calipix_y;
                                         ngDefect.HeightPx = (row1 - row2).TupleAbs();
                                         ngDefect.WidthPx = (col1 - col2).TupleAbs();

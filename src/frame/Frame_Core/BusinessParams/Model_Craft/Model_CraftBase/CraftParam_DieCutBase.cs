@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace Frame_Core
@@ -52,6 +52,63 @@ namespace Frame_Core
         public bool IsAT
         {
             get { return GetGlobalVariableValue("带AT").ToTryBool(false); }
+        }
+
+        /// <summary>
+        /// 是否支持待检缺陷配置（工位1）。默认不支持，五金模切重写为 true。
+        /// 界面据此决定是否创建/显示“待检缺陷”页，运行期不依赖它。
+        /// </summary>
+        public virtual bool SupportsReviewCraft()
+        {
+            return false;
+        }
+
+        /// <summary>
+        /// 工位1待检缺陷规则；默认 null，五金重写返回实际列表。
+        /// 只用于配方界面，运行期由机型自己的查询方法取。
+        /// </summary>
+        public virtual List<DefectCraft_DieCuttingCut> GetReviewDefectCrafts()
+        {
+            return null;
+        }
+
+        /// <summary>
+        /// 待检缺陷行集跟随“缺陷检测”同步；不支持待检的机型空实现。
+        /// 界面在缺陷项增删/排序后调用，加载时由机型自己的 Init 调用。
+        /// </summary>
+        public virtual void SyncStation1ReviewDefects()
+        {
+        }
+
+        /// <summary>工位缺陷页签标题；共享窗体据此区分工位1/3，不写机型文案。</summary>
+        public virtual string GetDefectTabTitle(int stationIndex)
+        {
+            return stationIndex == 3 ? "缺陷检测（极片工位）" : "缺陷检测（缺陷工位）";
+        }
+
+        /// <summary>
+        /// 本工位已知缺陷类名；默认 null 表示不提供候选与未知类名警告（激光保持现状）。
+        /// 五金在派生类里按配方分类规则返回工位1候选，并返回工位3固定五类。
+        /// </summary>
+        public virtual DefectNameCatalog GetKnownDefectNames(int stationIndex)
+        {
+            return null;
+        }
+
+        /// <summary>流程中属于 AT 功能的模块名（五金/裁片/激光共用）。新增 AT 模块必须同步加到这里。</summary>
+        public static readonly string[] AT模块名 =
+        {
+            "AT抓边定位", "AT漏金属检测模块", "极片AT抓边",
+        };
+
+        /// <summary>
+        /// 模块是否被配方开关禁用。派生值，不落盘、不改 ModuleInfo.IsUse：
+        /// 调试界面据此灰显，ProcessManager 预热据此跳过；运行期仍由流程里的 if(isAT) 拦截。
+        /// </summary>
+        public virtual bool IsModuleDisabledByCraft(string moduleName)
+        {
+            if (string.IsNullOrEmpty(moduleName)) return false;
+            return !IsAT && Array.IndexOf(AT模块名, moduleName) >= 0;
         }
 
         /// <summary>

@@ -111,7 +111,7 @@ namespace Frame_Core
 
 
         //状态
-        public bool Is_MojuanStart = false;//膜卷开始标志
+        public volatile bool Is_MojuanStart = false;//膜卷开始标志（跨相机/流程/排空线程读写）
         /// <summary>
         /// 是否仿真模式。派生自启动期读取的运行模式配置，运行期不可修改。
         /// 旧的 Is_simulation 字段可写，是"运行中切换模式"那一套的残留。
@@ -384,6 +384,10 @@ namespace Frame_Core
 
                 //【3】加载 配方参数
                 craftBase = Craft_ModelService.GetCraft(paramPathSet.CraftPath, systemInfo.CraftType, systemInfo.RecipeName);
+
+                // 流程加载/自动 Save 前注入配方开关判断：AT/V角 关闭时预热不执行对应模块
+                Process流程插件管理者.ModuleDisabledPredicate =
+                    name => (craftBase as CraftParam_DieCutBase)?.IsModuleDisabledByCraft(name) ?? false;
 
                 //【4】加载图像保存参数（机型层：按相机数生成）
                 M_NewImageSaveParamer = M_NewImageSaveParamer.ReadExtension<NewImageSaveParamer>(paramPathSet.MachinePath, $"ImageSaveParamer", M_CamParam.l_CameraDevs.Count);

@@ -1,4 +1,4 @@
-using Frame_UI.Wpf;
+﻿using Frame_UI.Wpf;
 using System;
 using System.ComponentModel;
 using System.IO;
@@ -22,6 +22,7 @@ namespace Frame_Core
         private readonly PluginViewSlot viewSlot = new PluginViewSlot();
         private bool beforeCloseCalled;
         private bool executeCompletedSubscribed;
+        private bool pluginActionsAttached;
 
         public LanguageEnum FormLanguage;
         public IPlugin pluginsObjBase { get; set; }
@@ -44,6 +45,7 @@ namespace Frame_Core
             {
                 viewSlot.Attach(value);
                 SetContent(value);
+                TryAttachPluginActions();
             }
         }
 
@@ -59,6 +61,7 @@ namespace Frame_Core
             Title = pluginsObjBase.moduleInfo.ModuleName;
             SetStatus("模块：" + pluginsObjBase.moduleInfo.ModuleName);
             SubscribeExecuteCompleted();
+            TryAttachPluginActions();
         }
 
         public virtual void Btn_RUN_Click(object sender, EventArgs e)
@@ -206,6 +209,30 @@ namespace Frame_Core
             // Release 幂等：OnClosing 已释放过时本次为空操作。
             viewSlot.Release();
             SetContent(null);
+        }
+
+        /// <summary>
+        /// 页面若实现 IPluginActionProvider，就把它上报的按钮加到底部动作条（「执行」左侧）。
+        /// 幂等：内容设置与 Init 可能各调一次。
+        /// </summary>
+        private void TryAttachPluginActions()
+        {
+            if (pluginActionsAttached) return;
+
+            IPluginActionProvider provider = PluginView as IPluginActionProvider;
+            if (provider == null) return;
+
+            var items = provider.GetActionButtons();
+            if (items != null)
+            {
+                foreach (PluginActionButton item in items)
+                {
+                    if (item == null) continue;
+                    AddActionButton(item.Text, item.Click);
+                }
+            }
+
+            pluginActionsAttached = true;
         }
 
         private void SubscribeExecuteCompleted()

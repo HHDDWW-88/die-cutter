@@ -1,4 +1,4 @@
-using AntdUI;
+﻿using AntdUI;
 using Frame_Core;
 using LogTool;
 using NPOI.SS.Formula.Functions;
@@ -30,7 +30,7 @@ namespace Mef_VisionFrame
             M_FormCraftBase = Craft_ViewService.GetView(M_FormCraftBase, _systemInfo.CraftType);
             VM = new VM_Craft(_systemInfo, craftBase, craftBasePath);
             InitTableColumns();
-
+            this.FormClosing += Form_CraftFrame_FormClosing;
         }
 
         /// <summary>
@@ -355,6 +355,18 @@ namespace Mef_VisionFrame
                 return;
             }
 
+            if (M_FormCraftBase != null && M_FormCraftBase.HasUnsavedChanges)
+            {
+                DialogResult unsaved = MessageBox.Show(
+                    "当前配方有未保存的修改，切换生产配方后将丢失。是否继续？",
+                    "未保存的修改", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                if (unsaved != DialogResult.Yes)
+                {
+                    RestoreCurrentRecipeRow();
+                    return;
+                }
+            }
+
             CraftBase target = Craft_ModelService.GetCraft(VM.CraftBasePath, MachineType, row.CraftName);
             if (target == null)
             {
@@ -373,6 +385,7 @@ namespace Mef_VisionFrame
             }
 
             Project.Instance.craftBase = target;
+            M_FormCraftBase?.MarkSaved();
             VM.systemInfo.RecipeName = target.RecipeName;
             VM.systemInfo.Save();
             this.Hide();
@@ -402,10 +415,61 @@ namespace Mef_VisionFrame
         /// </summary>
         public void Update_ParamToView(MaterialCrafEnum craftType, string recipeName)
         {
+            if (M_FormCraftBase != null && M_FormCraftBase.HasUnsavedChanges)
+            {
+                DialogResult result = MessageBox.Show(
+                    "当前配方有未保存的修改，切换后将丢失。是否继续？",
+                    "未保存的修改", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                if (result != DialogResult.Yes)
+                {
+                    RestoreCurrentRecipeRow();
+                    return;
+                }
+            }
+
             CurrentCraftBase = Craft_ModelService.GetCraft(VM.CraftBasePath, craftType, recipeName);
 
             M_FormCraftBase.Init(CurrentCraftBase);
             M_FormCraftBase.ParamToView();
+        }
+
+        /// <summary>取消配方行切换时，把表格选中项恢复到当前生产配方。</summary>
+        private void RestoreCurrentRecipeRow()
+        {
+            if (tableCrafts == null || tableCrafts.Rows.Count == 0) return;
+
+            for (int i = 0; i < tableCrafts.Rows.Count; i++)
+            {
+                CraftRow row = GetSelectRecipeInfo(i);
+                if (row == null || !row.IsCurrent) continue;
+
+                tableCrafts.CurrentCell = tableCrafts.Rows[i].Cells[0];
+                tableCrafts.Rows[i].Selected = true;
+                return;
+            }
+        }
+
+        /// <summary>配方保存后重建主界面的统计行/明细列，避免继续显示旧配方的死行。</summary>
+        private static void RefreshMainProjectView()
+        {
+            try
+            {
+                ProjectFactory.F_View?.ProjectView?.InitView();
+            }
+            catch
+            {
+                // 主界面尚未建好或已释放时忽略；下次进主界面会正常初始化
+            }
+        }
+
+        private void Form_CraftFrame_FormClosing(object sender, FormClosingEventArgs e)
+        {
+            if (M_FormCraftBase == null || !M_FormCraftBase.HasUnsavedChanges) return;
+
+            if (MessageBox.Show(
+                    "当前配方有未保存的修改，确定关闭？",
+                    "未保存的修改", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                e.Cancel = true;
         }
 
         private void btn_SaveCurrentCraft_Click(object sender, EventArgs e)
@@ -417,11 +481,30 @@ namespace Mef_VisionFrame
                     CaptureRestartRequiredValues(CurrentCraftBase);
 
                 M_FormCraftBase.ViewToParam();
+                if (!M_FormCraftBase.ValidateBeforeSave()) return;
+
+                string backupFailure = null;
+                try
+                {
+                    CraftExtension.BackupRecipeFile(CurrentCraftBase.fileFullPath, "bak-auto");
+                }
+                catch (Exception ex)
+                {
+                    backupFailure = ex.Message;
+                }
+
+                if (!string.IsNullOrEmpty(backupFailure) &&
+                    MessageBox.Show("配方备份失败：\r\n" + backupFailure + "\r\n\r\n仍要保存吗？",
+                                                "备份失败", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    return;
+
                 List<string> changed = DiffRestartRequiredValues(restartValues, CurrentCraftBase);
 
                 CurrentCraftBase.SaveCraft(VM.CraftBasePath, CurrentCraftBase.CraftType, CurrentCraftBase.RecipeName);
+                M_FormCraftBase.MarkSaved();
                 VM.M_craftBase = Craft_ModelService.GetCraft(VM.CraftBasePath, VM.systemInfo.CraftType, VM.systemInfo.RecipeName);
                 Project.Instance.craftBase = VM.M_craftBase;
+                RefreshMainProjectView();
 
                 if (changed.Count > 0)
                 {

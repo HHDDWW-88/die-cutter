@@ -10,6 +10,12 @@ namespace Frame_MetalRun
         /// <summary>运行中显示“暂停”，其余显示“继续”。</summary>
         public string PauseText { get; set; }
 
+        /// <summary>结束按钮文本：结束膜卷 / 取消结束 / 全部中断 / 需重启。</summary>
+        public string EndRollText { get; set; }
+
+        /// <summary>故障态：所有生产入口禁用，必须重启软件。</summary>
+        public bool Faulted { get; set; }
+
         public bool CanStepPrev { get; set; }
         public bool CanStepNext { get; set; }
 

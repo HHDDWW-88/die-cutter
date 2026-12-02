@@ -1,4 +1,4 @@
-using Frame_Core;
+﻿using Frame_Core;
 using FrameCommunity.DataOperation;
 using System;
 using System.Collections.Generic;
@@ -168,11 +168,8 @@ namespace Frame_Core
 
 
 
-            l_DefectCraftStation_3.AppVariableByOrder("V角检测有无");
-            l_DefectCraftStation_3.AppVariableByOrder("极片有无");
-            l_DefectCraftStation_3.AppVariableByOrder("极耳翻折检测");
-            l_DefectCraftStation_3.AppVariableByOrder("极耳余料检测");
-            l_DefectCraftStation_3.AppVariableByOrder("极耳涂布内翻检测");
+            foreach (string name in DieCutDefectCatalog.Station3DefectNames)
+                l_DefectCraftStation_3.AppVariableByOrder(name);
 
             for (int j = 0; j < l_DefectCraftStation_3.Count; j++)
             {
@@ -337,7 +334,8 @@ namespace Frame_Core
         }
 
         /// <summary>
-        /// 保存后必须重启才能生效的全局变量：`带AT` 决定流程模块装配，Init 之后不再重算。
+        /// 保存后必须重启才能生效的全局变量：`带AT` 已不再决定插件装配（AT 插件常驻），
+        /// 但尺寸项装配和右侧表/曲线仍按加载时配方构建。
         /// </summary>
         public override IReadOnlyList<string> GetRestartRequiredGlobalVariableNames()
         {

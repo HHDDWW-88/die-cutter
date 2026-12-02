@@ -183,6 +183,50 @@ namespace Frame_Core.业务参数类
             new System.Collections.Generic.HashSet<int>();
         private static int _generation;
 
+        // 在途产品：上线取号 +1，尺寸首次取到该帧号 -1。只用于结束确认提示。
+        private static readonly object _inFlightSync = new object();
+        private static readonly System.Collections.Generic.HashSet<int> _sizeProductsCounted =
+            new System.Collections.Generic.HashSet<int>();
+        private static int _inFlightProducts;
+
+        /// <summary>已过线扫、尚未产生尺寸帧的产品数。仿真模式不使用该计数。</summary>
+        public static int InFlightProducts
+        {
+            get { return Math.Max(0, System.Threading.Volatile.Read(ref _inFlightProducts)); }
+        }
+
+        /// <summary>上线扫取号成功：一个产品已进入检测链路。</summary>
+        public static void ProductEnteredLineScan()
+        {
+            System.Threading.Interlocked.Increment(ref _inFlightProducts);
+        }
+
+        /// <summary>
+        /// 尺寸工位首次为该帧号取号：产品已到达尺寸工位。
+        /// 同一帧号三路重复调用会去重，只扣一次。
+        /// </summary>
+        public static void ProductReachedSize(int frameId)
+        {
+            if (frameId <= 0) return;
+
+            lock (_inFlightSync)
+            {
+                if (!_sizeProductsCounted.Add(frameId)) return;
+            }
+
+            while (true)
+            {
+                int current = System.Threading.Volatile.Read(ref _inFlightProducts);
+                if (current <= 0) return;
+
+                if (System.Threading.Interlocked.CompareExchange(
+                        ref _inFlightProducts, current - 1, current) == current)
+                {
+                    return;
+                }
+            }
+        }
+
         /// <summary>当前代际。停机 / 换卷 / 复位各 +1。</summary>
         public static int Generation { get { lock (_genSync) { return _generation; } } }
 
@@ -272,6 +316,12 @@ namespace Frame_Core.业务参数类
             Size.Reset();
             BumpGeneration();
 
+            lock (_inFlightSync)
+            {
+                _sizeProductsCounted.Clear();
+                System.Threading.Interlocked.Exchange(ref _inFlightProducts, 0);
+            }
+
             Action handler = OnProductsCleared;
             if (handler != null) handler();
         }
@@ -312,8 +362,40 @@ namespace Frame_Core.业务参数类
 
         private static int _dropCount;
         private static int _alarmRaised;
+        private static int _activeCallbacks;
 
         public static int DropCount { get { return System.Threading.Volatile.Read(ref _dropCount); } }
+
+        /// <summary>正在执行的相机取图回调数。关闭触发后必须等它归零，才不会再往队列塞图。</summary>
+        public static int ActiveCallbackCount
+        {
+            get { return System.Threading.Volatile.Read(ref _activeCallbacks); }
+        }
+
+        /// <summary>关闭帧入口：清场/停止期间拒绝新帧，不计数、不告警。</summary>
+        public static void CloseIntake()
+        {
+            Accepting = false;
+            Paused = false;
+        }
+
+        /// <summary>打开帧入口；paused=true 时保留普通暂停的每相机上限。</summary>
+        public static void OpenIntake(bool paused)
+        {
+            Accepting = true;
+            Paused = paused;
+        }
+
+        /// <summary>相机回调进入业务侧。与 ExitCallback 必须成对。</summary>
+        public static void EnterCallback()
+        {
+            System.Threading.Interlocked.Increment(ref _activeCallbacks);
+        }
+
+        public static void ExitCallback()
+        {
+            System.Threading.Interlocked.Decrement(ref _activeCallbacks);
+        }
 
         /// <summary>
         /// 返回 false 表示这一帧必须丢弃（不占帧号、不产生待检）。

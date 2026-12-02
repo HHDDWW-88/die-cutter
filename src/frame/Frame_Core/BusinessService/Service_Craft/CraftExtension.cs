@@ -1,4 +1,4 @@
-using NPOI.SS.Formula.Functions;
+﻿using NPOI.SS.Formula.Functions;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -49,6 +49,49 @@ namespace Frame_Core
                 return Path.Combine(typeDir, $"{recipeName}");
             }
         }
+        /// <summary>
+        /// 保存前备份配方 JSON。tag 区分清理备份与自动保存备份；自动备份只保留最近 10 份。
+        /// 返回备份文件路径；源文件不存在时返回 null。
+        /// </summary>
+        public static string BackupRecipeFile(string recipeJsonPath, string tag = "bak")
+        {
+            if (string.IsNullOrWhiteSpace(recipeJsonPath) || !File.Exists(recipeJsonPath)) return null;
+
+            string suffix = string.IsNullOrWhiteSpace(tag) ? "bak" : tag.Trim();
+            string directory = Path.GetDirectoryName(recipeJsonPath);
+            string fileName = Path.GetFileName(recipeJsonPath);
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            string backup = Path.Combine(directory, $"{fileName}.{suffix}-{stamp}");
+
+            int index = 1;
+            while (File.Exists(backup))
+                backup = Path.Combine(directory, $"{fileName}.{suffix}-{stamp}-{index++}");
+
+            File.Copy(recipeJsonPath, backup, false);
+
+            if (string.Equals(suffix, "bak-auto", StringComparison.OrdinalIgnoreCase))
+                TrimAutoBackups(directory, fileName, 10);
+
+            return backup;
+        }
+
+        private static void TrimAutoBackups(string directory, string fileName, int keep)
+        {
+            try
+            {
+                string[] files = Directory.GetFiles(directory, fileName + ".bak-auto-*");
+                Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < files.Length - keep; i++)
+                {
+                    try { File.Delete(files[i]); } catch { }
+                }
+            }
+            catch
+            {
+                // 清理旧备份失败不影响本次保存
+            }
+        }
+
         public static void SaveCraft(this CraftBase craftBase, string CraftBasePath, MaterialCrafEnum craftType, string recipeName)
         {
             if (craftBase == null) return;

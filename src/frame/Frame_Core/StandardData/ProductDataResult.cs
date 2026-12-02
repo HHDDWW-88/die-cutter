@@ -53,6 +53,12 @@ namespace Frame_Core
         public List<DefectSummary> defectSummaries { get; set; } = new List<DefectSummary>();
 
         /// <summary>
+        /// 本片命中的待检缺陷类名。A/B 两面各一份，合片后按去重类名做累计待检。
+        /// 只在整片结论为待检且结算认领成功时写入。
+        /// </summary>
+        public List<string> reviewDefectNames { get; set; } = new List<string>();
+
+        /// <summary>
         /// 所有尺寸信息
         /// </summary>
         public List<SizeInfo> sizeInfos { get; set; } = new List<SizeInfo>();

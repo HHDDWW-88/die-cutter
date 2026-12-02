@@ -1,4 +1,4 @@
-using NPOI.SS.Formula.Functions;
+﻿using NPOI.SS.Formula.Functions;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -20,11 +20,30 @@ namespace Mef_VisionFrame
         ModelEnum currentModel = ModelEnum.编辑;
         List<DefectCraft_DieCuttingCut> defectCrafts = null;
         DefectCraft_DieCuttingCut currentDefectCraft = null;
-        public Form_DefectRules(List<DefectCraft_DieCuttingCut> _defectCrafts, int index)
+
+        /// <summary>待检模式：隐藏条件1，只编辑有无检测与条件2~4。</summary>
+        private readonly bool reviewMode;
+
+        /// <summary>添加模式：本工位已知类名候选；空表示不提供候选。</summary>
+        private readonly IReadOnlyList<string> knownNames = new List<string>();
+        /// <summary>添加模式：当前工位已有名称，用于查重。</summary>
+        private readonly List<string> existingNames = new List<string>();
+        /// <summary>knownNames 是否来自配方绑定且可读的分类规则；false 时不做未知类名硬警告。</summary>
+        private readonly bool knownNamesAuthoritative;
+        /// <summary>填充候选时抑制 SelectedIndexChanged，避免自动把第一项填进名称框。</summary>
+        private bool suppressCandidateEvent;
+
+        public Form_DefectRules(List<DefectCraft_DieCuttingCut> _defectCrafts, int index, bool reviewMode = false)
         {
             InitializeComponent();
+            this.reviewMode = reviewMode;
+            // 编辑模式保持“应用后不关窗”的连续编辑流程，按钮文案必须与行为一致。
+            btnOk.Text = "应用";
+            btnCancel.Text = "关闭";
+            CreateEditHintLabel();
             Frame_Core.FormStylingHook.Style(this);
             Init();
+            ApplyReviewMode();
             defectCrafts = _defectCrafts;
             currentModel = ModelEnum.编辑;
             input_detectionItem.Enabled = false;
@@ -40,16 +59,98 @@ namespace Mef_VisionFrame
         }
 
 
-        public Form_DefectRules(DefectCraft_DieCuttingCut _currentDefectCraft)
+        public Form_DefectRules(DefectCraft_DieCuttingCut _currentDefectCraft, bool reviewMode = false,
+            IReadOnlyList<string> knownNames = null, IEnumerable<string> existingNames = null,
+            bool knownNamesAuthoritative = false, string stationHint = null)
         {
             InitializeComponent();
+            this.reviewMode = reviewMode;
+            this.knownNames = knownNames ?? new List<string>();
+            this.existingNames = (existingNames ?? Enumerable.Empty<string>())
+                .Select(DieCutDefectCatalog.NormalizeName)
+                .Where(p => p.Length > 0)
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            this.knownNamesAuthoritative = knownNamesAuthoritative;
+            if (!reviewMode) CreateStationHintLabel(stationHint);
             Frame_Core.FormStylingHook.Style(this);
             Init();
+            ApplyReviewMode();
             currentDefectCraft = _currentDefectCraft;
             currentModel = ModelEnum.添加;
-            select_detectionItem.Enabled = false;
+            SetupKnownNameCandidates();
 
             ParamToView(currentDefectCraft);
+        }
+
+        /// <summary>编辑模式底部提示：说明“应用”与“关闭”的区别，避免误以为按钮失效。</summary>
+        private void CreateEditHintLabel()
+        {
+            AntdUI.Label hint = new AntdUI.Label
+            {
+                Location = new Point(45, 563),
+                Size = new Size(840, 20),
+                Text = "下拉可切换检测项；“应用”保存当前项，“关闭”退出编辑",
+                ForeColor = Color.FromArgb(120, 120, 120),
+            };
+            Controls.Add(hint);
+        }
+
+        /// <summary>添加模式顶部提示：说明名称来源与后续还需设置的列。</summary>
+        private void CreateStationHintLabel(string stationHint)
+        {
+            AntdUI.Label hint = new AntdUI.Label
+            {
+                Location = new Point(45, 62),
+                Size = new Size(953, 16),
+                Text = string.IsNullOrWhiteSpace(stationHint)
+                    ? "名称必须与流程/插件输出的 ClassName 完全一致；新增后还需在表格设置剔片/重度/阈值"
+                    : stationHint,
+                ForeColor = Color.FromArgb(120, 120, 120),
+            };
+            Controls.Add(hint);
+        }
+
+        /// <summary>添加模式：把本工位已知类名放进下拉，排除已存在的名称；无候选时隐藏下拉。</summary>
+        private void SetupKnownNameCandidates()
+        {
+            select_detectionItem.Items.Clear();
+            HashSet<string> existing = new HashSet<string>(existingNames, StringComparer.Ordinal);
+            List<string> candidates = new List<string>();
+            foreach (string raw in knownNames)
+            {
+                string name = DieCutDefectCatalog.NormalizeName(raw);
+                if (name.Length == 0 || existing.Contains(name)) continue;
+                if (candidates.Any(p => string.Equals(p, name, StringComparison.Ordinal))) continue;
+                candidates.Add(name);
+            }
+
+            if (candidates.Count == 0)
+            {
+                select_detectionItem.Visible = false;
+                select_detectionItem.Enabled = false;
+                return;
+            }
+
+            suppressCandidateEvent = true;
+            try
+            {
+                select_detectionItem.Items.AddRange(candidates.ToArray());
+                try
+                {
+                    select_detectionItem.SelectedIndex = -1;
+                }
+                catch
+                {
+                    select_detectionItem.Text = string.Empty;
+                }
+                select_detectionItem.PlaceholderText = "选择已知类名（可选）";
+            }
+            finally
+            {
+                suppressCandidateEvent = false;
+            }
+            select_detectionItem.Enabled = true;
         }
 
         private void Form_DefectRules_Load(object sender, EventArgs e)
@@ -67,12 +168,35 @@ namespace Mef_VisionFrame
             {
                 if (currentModel == ModelEnum.添加)
                 {
-                    if (string.IsNullOrEmpty(input_detectionItem.Text.Trim()))
+                    string name = DieCutDefectCatalog.NormalizeName(input_detectionItem.Text);
+                    if (name.Length == 0)
                     {
                         MessageBox.Show("检测项名称不能为空");
                         e.Cancel = true;
-                        // 重置窗体结果，避免残留OK状态
                         this.DialogResult = DialogResult.None;
+                        return;
+                    }
+
+                    if (DieCutDefectCatalog.IsDuplicateName(name, existingNames))
+                    {
+                        MessageBox.Show("检测项名称已存在，不能重复添加");
+                        e.Cancel = true;
+                        this.DialogResult = DialogResult.None;
+                        return;
+                    }
+
+                    if (knownNamesAuthoritative && knownNames.Count > 0 &&
+                        !knownNames.Any(p => string.Equals(DieCutDefectCatalog.NormalizeName(p), name, StringComparison.Ordinal)))
+                    {
+                        DialogResult result = MessageBox.Show(
+                            $"“{name}”不在本工位已知输出类名中，运行期可能永远不会命中。\r\n仍要添加吗？",
+                            "未知类名", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                        if (result != DialogResult.Yes)
+                        {
+                            e.Cancel = true;
+                            this.DialogResult = DialogResult.None;
+                            return;
+                        }
                     }
                 }
                 else if (currentModel == ModelEnum.编辑)
@@ -83,6 +207,19 @@ namespace Mef_VisionFrame
                 }
             }
         }
+        /// <summary>待检模式：待检判定不使用条件1（膜区数量），隐藏并清零。</summary>
+        private void ApplyReviewMode()
+        {
+            if (!reviewMode) return;
+
+            label3.Visible = false;
+            label4.Visible = false;
+            Condition1_En.Visible = false;
+            Condition1_MembraneNum.Visible = false;
+            Condition1AndCondition2_Logic.Visible = false;
+            Condition1_En.Checked = false;
+        }
+
         private void Init()
         {
             Condition1AndCondition2_Logic.Items.Clear();
@@ -110,8 +247,8 @@ namespace Mef_VisionFrame
         {
             if (defectCraft == null) return;
             input_detectionItem.Text = defectCraft.Name;
-            Condition1_En.Checked = defectCraft.Condition1_En;
-            Condition1_MembraneNum.Value = defectCraft.Condition1_MembraneNum;
+            Condition1_En.Checked = reviewMode ? false : defectCraft.Condition1_En;
+            Condition1_MembraneNum.Value = reviewMode ? 0 : defectCraft.Condition1_MembraneNum;
 
             Condition1AndCondition2_Logic.SelectedIndex = (int)defectCraft.Condition1AndCondition2_Logic;
             Condition2_En.Checked = defectCraft.Condition2_En;
@@ -146,7 +283,7 @@ namespace Mef_VisionFrame
         private void ViewToParam(DefectCraft_DieCuttingCut defectCraft)
         {
             if (defectCraft == null) return;
-            defectCraft.Name = input_detectionItem.Text;
+            defectCraft.Name = DieCutDefectCatalog.NormalizeName(input_detectionItem.Text);
             defectCraft.Condition1_En = Condition1_En.Checked;
             defectCraft.Condition1_MembraneNum = (int)Condition1_MembraneNum.Value;
 
@@ -188,6 +325,17 @@ namespace Mef_VisionFrame
 
         private void detectionItem_SelectedIndexChanged(object sender, AntdUI.IntEventArgs e)
         {
+            if (suppressCandidateEvent) return;
+
+            if (currentModel == ModelEnum.添加)
+            {
+                string selected = Convert.ToString(select_detectionItem.SelectedValue);
+                if (string.IsNullOrWhiteSpace(selected)) selected = select_detectionItem.Text;
+                if (!string.IsNullOrWhiteSpace(selected))
+                    input_detectionItem.Text = DieCutDefectCatalog.NormalizeName(selected);
+                return;
+            }
+
             if (defectCrafts == null) return;
             int index = select_detectionItem.SelectedIndex;
             currentDefectCraft = defectCrafts[index];
@@ -200,7 +348,9 @@ namespace Mef_VisionFrame
             {
                 if (currentDefectCraft != null)
                 {
-                    input_ConditionalFormat.Text = currentDefectCraft.GetConditionalFormat();
+                    input_ConditionalFormat.Text = reviewMode
+                        ? currentDefectCraft.GetReviewConditionalFormat()
+                        : currentDefectCraft.GetConditionalFormat();
                 }
             }
             catch (Exception ex)

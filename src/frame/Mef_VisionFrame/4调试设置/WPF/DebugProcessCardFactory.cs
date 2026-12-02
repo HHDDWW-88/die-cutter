@@ -66,7 +66,7 @@ namespace Mef_VisionFrame.调试设置.WPF
                 selected ? ThemeScope.Brush("Selection.Background") : ThemeScope.Brush("Surface.PanelDeep"));
         }
 
-        public Button CreateSelectedModuleCard(IPlugin module, bool selected)
+        public Button CreateSelectedModuleCard(IPlugin module, bool selected, bool disabledByCraft)
         {
             string pluginName = module.moduleInfo.PluginName;
             PluginsInfo info;
@@ -83,13 +83,19 @@ namespace Mef_VisionFrame.调试设置.WPF
             Grid.SetColumn(icon, 0);
             grid.Children.Add(icon);
 
+            // 配方关闭的模块只弱化，不设 IsEnabled=false：双击仍要能进插件窗口
+            Brush nameBrush = disabledByCraft ? ThemeScope.Brush("Text.Hint") : ThemeScope.Brush("Text.Primary");
+            Brush infoBrush = disabledByCraft ? ThemeScope.Brush("Text.Hint") : ThemeScope.Brush("Accent.Muted");
+            Brush stateBrush = disabledByCraft ? ThemeScope.Brush("State.Idle") : ThemeScope.Brush("Text.Secondary");
+
             StackPanel stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            stack.Children.Add(CreateText(module.moduleInfo.ModuleName, 15, ThemeScope.Brush("Text.Primary")));
-            stack.Children.Add(CreateText("插件：" + pluginName, 12, ThemeScope.Brush("Accent.Muted")));
+            stack.Children.Add(CreateText(module.moduleInfo.ModuleName, 15, nameBrush));
+            stack.Children.Add(CreateText("插件：" + pluginName, 12, infoBrush));
             stack.Children.Add(CreateText(
-                "编号：" + module.moduleInfo.ModuleEncode + " / 启用：" + module.moduleInfo.IsUse,
+                "编号：" + module.moduleInfo.ModuleEncode
+                    + (disabledByCraft ? " / 未启用（配方关闭）" : " / 启用：" + module.moduleInfo.IsUse),
                 12,
-                ThemeScope.Brush("Text.Secondary")));
+                stateBrush));
             Grid.SetColumn(stack, 1);
             grid.Children.Add(stack);
 
@@ -99,7 +105,8 @@ namespace Mef_VisionFrame.调试设置.WPF
 
             return CreateCardButton(
                 grid,
-                selected ? ThemeScope.Brush("Accent.Secondary") : ThemeScope.Brush("Line.Normal"),
+                selected ? ThemeScope.Brush("Accent.Secondary")
+                    : disabledByCraft ? ThemeScope.Brush("Line.Subtle") : ThemeScope.Brush("Line.Normal"),
                 selected ? ThemeScope.Brush("Selection.Background") : ThemeScope.Brush("Surface.PanelDeep"));
         }
 

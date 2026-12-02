@@ -1,4 +1,4 @@
-using HalconDotNet;
+﻿using HalconDotNet;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -95,6 +95,14 @@ namespace Frame_Core
 
         [Description("交点")]
         public PointInfo point { get; set; }
+
+        /// <summary>
+        /// 基准点：界面「基准点」按钮记录下来的那个交点。
+        /// 每次运行由两线交点工具的 m_bUseReferencePoint / m_fReferenceRow / m_fReferenceCol 写入；
+        /// 未记录过基准点时 bIsSuccess = false，Row/Col 保持默认 -999。
+        /// </summary>
+        [Description("基准点")]
+        public PointInfo reference_point { get; set; } = new PointInfo();
 
         public OutCrossGroup Copy()
         {

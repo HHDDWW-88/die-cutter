@@ -277,11 +277,45 @@ namespace Mef_VisionFrame
             MetalRunController run = MetalRun;
             if (run != null)
             {
+                if (run.State == MetalRunState.Stopping)
+                {
+                    string abortError;
+                    if (!run.AbortStopping(out abortError))
+                        MessageBox.Show(abortError ?? "全部中断失败");
+                    return;
+                }
+
+                if (run.State == MetalRunState.Faulted)
+                {
+                    MessageBox.Show("当前为故障态，请重启软件。");
+                    return;
+                }
+
                 if (run.State == MetalRunState.Idle)
                 {
                     string startError;
                     if (!run.StartFilmRoll(input_FilmRoll.Text, out startError))
                         MessageBox.Show(startError ?? "开始膜卷失败");
+                    return;
+                }
+
+                if (run.IsEndPending)
+                {
+                    string cancelError;
+                    if (run.CancelEndRoll(out cancelError)) return;
+
+                    // 恢复运行失败（例如流程线程已退出）时不能把用户困在“取消结束”上。
+                    if (MessageBox.Show((cancelError ?? "取消结束失败") +
+                            Environment.NewLine + Environment.NewLine +
+                            "恢复运行失败，是否改为结束膜卷并清场？",
+                            "结束膜卷", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                            MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+                    {
+                        MetalRunPending ignored;
+                        string endError;
+                        if (run.EndFilmRoll(true, out ignored, out endError) == EndRollResult.Failed)
+                            MessageBox.Show(endError ?? "结束膜卷失败");
+                    }
                     return;
                 }
 
@@ -291,11 +325,19 @@ namespace Mef_VisionFrame
 
                 if (result == EndRollResult.NeedsConfirm)
                 {
-                    string message = "当前还有未处理项：" + Environment.NewLine + Environment.NewLine +
-                                     pending.ToDisplayText() + Environment.NewLine + Environment.NewLine +
-                                     "结束膜卷将丢弃这些数据，是否继续？";
-                    if (MessageBox.Show(message, "结束膜卷", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    string message =
+                        "当前有 " + pending.InFlightProductCount + " 片在途产品（已过线扫、尚未产生尺寸帧）。" +
+                        Environment.NewLine + Environment.NewLine +
+                        "是：忽略这些在途产品并停止，尺寸工位不再处理后续触发。" + Environment.NewLine +
+                        "否：取消结束，继续运行。";
+                    if (MessageBox.Show(message, "结束膜卷", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                            MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    {
+                        string cancelError;
+                        if (!run.CancelEndRoll(out cancelError))
+                            MessageBox.Show(cancelError ?? "取消结束失败");
                         return;
+                    }
 
                     result = run.EndFilmRoll(true, out pending, out error);
                 }
@@ -320,6 +362,15 @@ namespace Mef_VisionFrame
 
         public override void RefreshView()
         {
+            // StateChanged 可能来自后台排空线程；未建句柄或已释放时不能再 Invoke。
+            if (IsDisposed || !IsHandleCreated) return;
+            if (InvokeRequired)
+            {
+                try { BeginInvoke((MethodInvoker)RefreshView); }
+                catch (ObjectDisposedException) { }
+                return;
+            }
+
             ExecuteMethodClass.ExecuteMethod(() =>
             {
                 this.Invoke((EventHandler)delegate
@@ -434,6 +485,7 @@ namespace Mef_VisionFrame
             btn_FilmRollSwitch.Visible = true;
             btn_FilmRollSwitch.Enabled = buttons.CanStartRoll || buttons.CanEndRoll;
             btn_FilmRollSwitch.Checked = started;
+            btn_FilmRollSwitch.CheckedText = buttons.EndRollText;
             if (started && !input_FilmRoll.Focused) input_FilmRoll.Text = Project.Instance.systemInfo.currentMojuanhao;
 
             input_FilmRoll.Enabled = buttons.CanEditRollName;
@@ -458,6 +510,10 @@ namespace Mef_VisionFrame
             toolTips.SetToolTip(btn_run, run.State == MetalRunState.Running
                 ? "暂停（只暂停视觉流程，PLC 结果发布不停止）"
                 : "继续");
+            toolTips.SetToolTip(btn_FilmRollSwitch,
+                run.State == MetalRunState.Stopping ? "全部中断：清空剩余队列并结束膜卷" :
+                run.IsEndPending ? "取消结束：继续运行" :
+                buttons.EndRollText);
         }
 
         private void btn_ClearCutData_Click(object sender, EventArgs e)

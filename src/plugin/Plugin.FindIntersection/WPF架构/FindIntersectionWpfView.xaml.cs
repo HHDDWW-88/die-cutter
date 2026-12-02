@@ -1,4 +1,6 @@
+﻿using System.Collections.Generic;
 using System.Windows.Controls;
+using Frame_UI.Wpf;
 using Frame_Core;
 using Frame_Core.pluginParams;
 using Plugin.FindIntersection.ViewModels;
@@ -10,7 +12,7 @@ namespace Plugin.FindIntersection
     /// 基类不改的前提下，页面必须实现 IPluginWpfView，供宿主识别。
     /// 这里不写业务逻辑，只把宿主生命周期转发给 ToolVm。
     /// </summary>
-    public partial class FindIntersectionWpfView : UserControl, IPluginWpfView
+    public partial class FindIntersectionWpfView : UserControl, IPluginWpfView, IPluginActionProvider
     {
         private readonly ToolVm vm;
 
@@ -21,6 +23,18 @@ namespace Plugin.FindIntersection
             InitializeComponent();
             vm = new ToolVm();
             DataContext = vm;
+        }
+
+        /// <summary>
+        /// 向宿主底部动作条上报插件自己的按钮。当前只有一个「基准点」：
+        /// 点一下就把当前交点记成基准点，运行时会输出到 OutCrossGroup.reference_point。
+        /// </summary>
+        public IEnumerable<PluginActionButton> GetActionButtons()
+        {
+            return new[]
+            {
+                new PluginActionButton("基准点", delegate { vm.CaptureReferencePoint(); })
+            };
         }
 
         public IPlugin PluginObject { get { return vm.PluginObject; } }

@@ -1,5 +1,6 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.IO;
 
 namespace Frame_Core
 {
@@ -16,6 +17,58 @@ namespace Frame_Core
     [Serializable]
     public class CraftParam_五金模切 : CraftParam_DieCutBase
     {
+        /// <summary>
+        /// 工位1待检缺陷规则。复用 DefectCraft_DieCuttingCut：
+        /// 只使用 Name/Describe/有无检测/条件2~4 与连续、累计阈值；
+        /// DB/IsSevere/条件1（膜区数量）不参与待检判定。
+        /// shortcut: 待检规则若继续扩展独立字段，再抽取 DefectConditionBase。
+        /// </summary>
+        private List<DefectCraft_DieCuttingCut> _l_ReviewDefectCraftStation_1 = new List<DefectCraft_DieCuttingCut>();
+        public List<DefectCraft_DieCuttingCut> l_ReviewDefectCraftStation_1
+        {
+            get { return _l_ReviewDefectCraftStation_1; }
+            set { _l_ReviewDefectCraftStation_1 = value ?? new List<DefectCraft_DieCuttingCut>(); }
+        }
+
+        public override bool SupportsReviewCraft()
+        {
+            return true;
+        }
+
+        public override List<DefectCraft_DieCuttingCut> GetReviewDefectCrafts()
+        {
+            return _l_ReviewDefectCraftStation_1;
+        }
+
+        /// <summary>按类名取待检规则；未配置返回 null。</summary>
+        public DefectCraft_DieCuttingCut GetReviewDefectCraft(string name)
+        {
+            if (string.IsNullOrEmpty(name) || _l_ReviewDefectCraftStation_1 == null) return null;
+            return _l_ReviewDefectCraftStation_1.Find(p => p != null && p.Name == name);
+        }
+
+        /// <summary>
+        /// 工位3固定五类；工位1为“固定名 + 配方分类规则类名”。
+        /// 工位1分类规则读不到时仍返回固定候选，但标记为非权威，界面只提示不硬警告。
+        /// </summary>
+        public override DefectNameCatalog GetKnownDefectNames(int stationIndex)
+        {
+            if (stationIndex == 3)
+                return new DefectNameCatalog(DieCutDefectCatalog.Station3DefectNames, true);
+
+            if (stationIndex != 1)
+                return null;
+
+            string processDirectory = null;
+            if (!string.IsNullOrWhiteSpace(fileFullPath))
+            {
+                string recipeDirectory = Path.GetDirectoryName(fileFullPath);
+                if (!string.IsNullOrWhiteSpace(recipeDirectory))
+                    processDirectory = Path.Combine(recipeDirectory, "Process");
+            }
+            return DieCutDefectCatalog.GetWuJinStation1KnownNames(processDirectory);
+        }
+
         public override void Init(int length)
         {
             IDeviceProfile profile = DeviceProfileRegistry.Resolve(CraftType);
@@ -28,6 +81,7 @@ namespace Frame_Core
             if (Crafts.Count > slots.Count) Crafts.RemoveRange(slots.Count, Crafts.Count - slots.Count);
             InitCameraCrafts(slots);
             InitStation1Defects();
+            SyncStation1ReviewDefects();
 
             // 尺寸项按"角色"装，不按第几路：带极耳那一路可能是中间也可是最后一路，
             // 按位置装会把极耳类项指到只建了 V角凸点 的那一路上（恒 -999，不报错）。
@@ -133,6 +187,65 @@ namespace Frame_Core
 
         #region 工位
 
+        /// <summary>
+        /// 待检缺陷行集始终跟随“缺陷检测”：加载时按缺陷列表补齐缺失行、删除多余行并按缺陷顺序重排。
+        /// 行内数值只在补行时从缺陷项复制一份，之后两边各自编辑、互不同步。
+        /// 待检判定不使用条件1（膜区数量），复制时强制关闭。
+        /// </summary>
+        public override void SyncStation1ReviewDefects()
+        {
+            if (l_DefectCraftStation_1 == null) return;
+            if (l_ReviewDefectCraftStation_1 == null)
+                l_ReviewDefectCraftStation_1 = new List<DefectCraft_DieCuttingCut>();
+
+            List<DefectCraft_DieCuttingCut> review = l_ReviewDefectCraftStation_1;
+            List<DefectCraft_DieCuttingCut> defects = l_DefectCraftStation_1;
+
+            HashSet<string> defectNames = new HashSet<string>();
+            foreach (DefectCraft_DieCuttingCut defect in defects)
+            {
+                if (defect != null && !string.IsNullOrEmpty(defect.Name)) defectNames.Add(defect.Name);
+            }
+
+            // 缺陷检测里删掉的类型，待检页同步删掉
+            review.RemoveAll(p => p == null || !defectNames.Contains(p.Name));
+
+            // 按缺陷顺序重排；缺陷检测新增的类型补一份副本，之后数值独立
+            List<DefectCraft_DieCuttingCut> ordered = new List<DefectCraft_DieCuttingCut>(defects.Count);
+            HashSet<string> added = new HashSet<string>();
+            foreach (DefectCraft_DieCuttingCut defect in defects)
+            {
+                if (defect == null || string.IsNullOrEmpty(defect.Name)) continue;
+                if (!added.Add(defect.Name)) continue;
+
+                DefectCraft_DieCuttingCut exist = review.Find(p => p != null && p.Name == defect.Name);
+                ordered.Add(exist ?? CloneReviewDefect(defect));
+            }
+
+            review.Clear();
+            review.AddRange(ordered);
+            Reindex(review);
+        }
+
+        /// <summary>
+        /// 补行时只复制名称/描述：待检公式留空、默认不启用，
+        /// 由工艺人员按“与缺陷检测公式互补”的规则配置待检区间。
+        /// </summary>
+        private static DefectCraft_DieCuttingCut CloneReviewDefect(DefectCraft_DieCuttingCut defect)
+        {
+            return new DefectCraft_DieCuttingCut
+            {
+                Name = defect.Name,
+                Describe = defect.Describe,
+                // 新对象默认“条件1/条件2使能”，必须显式关掉，否则会带出一个默认公式
+                Condition1_En = false,
+                Condition2_En = false,
+                Condition3_En = false,
+                Condition4_En = false,
+                ReviewEnabled = false,
+            };
+        }
+
         /// <summary>TODO：默认缺陷项沿用激光模切，五金件的实际缺陷类型待工艺确认后替换。</summary>
         private void InitStation1Defects()
         {
@@ -152,8 +265,8 @@ namespace Frame_Core
             l_DefectCraftStation_1.AppVariableByOrder("涂布不良");
             // 流程里硬编码 emit 的另外两个类名（见 五金模切ProDevice.流程内容.cs：
             // 边缘破损检测模块、AT 抓边），不补这两项它们一律会走"未找到工艺类型 → 重度 NG"。
-            l_DefectCraftStation_1.AppVariableByOrder("边缘破损");
-            l_DefectCraftStation_1.AppVariableByOrder("AT漏金属");
+            l_DefectCraftStation_1.AppVariableByOrder(DieCutDefectCatalog.边缘破损);
+            l_DefectCraftStation_1.AppVariableByOrder(DieCutDefectCatalog.AT漏金属);
 
             Reindex(l_DefectCraftStation_1);
         }
@@ -254,11 +367,8 @@ namespace Frame_Core
         {
             if (l_DefectCraftStation_3 == null) l_DefectCraftStation_3 = new List<DefectCraft_DieCuttingCut>();
 
-            l_DefectCraftStation_3.AppVariableByOrder("V角检测有无");
-            l_DefectCraftStation_3.AppVariableByOrder("极片有无");
-            l_DefectCraftStation_3.AppVariableByOrder("极耳翻折检测");
-            l_DefectCraftStation_3.AppVariableByOrder("极耳余料检测");
-            l_DefectCraftStation_3.AppVariableByOrder("极耳涂布内翻检测");
+            foreach (string name in DieCutDefectCatalog.Station3DefectNames)
+                l_DefectCraftStation_3.AppVariableByOrder(name);
 
             Reindex(l_DefectCraftStation_3);
         }
@@ -326,7 +436,7 @@ namespace Frame_Core
         private const string V角凸点标识 = "V角凸点";
 
         /// <summary>缺陷项名，必须与流程 emit 的 NgDefectResult.ClassName 逐字一致。</summary>
-        private const string V角缺陷项名 = "V角检测有无";
+        private const string V角缺陷项名 = DieCutDefectCatalog.V角检测有无;
 
         /// <summary>流程中的 V角凸点测量模块名（带极耳侧 + plain 侧）。</summary>
         public static readonly string[] V角凸点模块名 =
@@ -353,6 +463,19 @@ namespace Frame_Core
                 GlobalVariableItem item = this.Get_GlobalVariableItem(V角检测开关名);
                 return item == null || item.Value.ToTryInt(1) == 1;
             }
+        }
+
+        /// <summary>V角 或 AT 关闭时，对应模块在调试界面显示未启用、预热点不执行。</summary>
+        public override bool IsModuleDisabledByCraft(string moduleName)
+        {
+            if (string.IsNullOrEmpty(moduleName)) return false;
+            if (!V角检测启用
+                && (Array.IndexOf(V角凸点模块名, moduleName) >= 0
+                    || Array.IndexOf(V角检测模块名, moduleName) >= 0))
+            {
+                return true;
+            }
+            return base.IsModuleDisabledByCraft(moduleName);
         }
 
         /// <summary>尺寸项是否依赖 V角凸点：DataSource1/2 任一端含“V角凸点”即算。</summary>
@@ -389,8 +512,8 @@ namespace Frame_Core
 
         /// <summary>
         /// 保存后必须重启软件才能生效的全局变量：
-        ///   极耳在左侧 / 带AT：决定流程模块与尺寸槽位装配，Init 之后不再重算；
-        ///   是否启用V角检测：执行开关每帧可读，但右侧表/曲线和插件启用位要重建才生效。
+        ///   极耳在左侧：决定 Init 时的尺寸槽位装配，之后不再重算；
+        ///   带AT / 是否启用V角检测：插件已常驻且运行期门禁即时，但尺寸项装配和右侧表/曲线仍按加载时配方构建。
         /// </summary>
         public static readonly string[] 需重启全局变量名 =
         {

@@ -26,8 +26,12 @@ namespace MetalRunHarness
             TestStartRoll();
             TestPauseResume();
             TestEndRoll();
+            TestEndRollCancelAndConfirm();
             TestEndRollFailure();
             TestEndRollDegraded();
+            TestStoppingButtonsAndAbort();
+            TestDrainCleanup();
+            TestInFlightCounter();
             TestSwitchRoll();
             TestSwitchRollRejects();
             TestSwitchRollConfirmAndFailures();
@@ -36,6 +40,7 @@ namespace MetalRunHarness
             TestStep();
             TestStepDiscardInFlight();
             TestPublisher();
+            TestPublisherDrainMode();
             TestFrameGate();
             TestSizeManualFrameId();
             TestManualStepClampSuppression();
@@ -57,6 +62,17 @@ namespace MetalRunHarness
                 _failed++;
                 Console.WriteLine("[FAIL] " + name);
             }
+        }
+
+        private static bool WaitState(MetalRunController run, MetalRunState state, int timeoutMs)
+        {
+            System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+            while (watch.ElapsedMilliseconds < timeoutMs)
+            {
+                if (run.State == state) return true;
+                Thread.Sleep(10);
+            }
+            return run.State == state;
         }
 
         private static void TestStateMachine()
@@ -117,26 +133,57 @@ namespace MetalRunHarness
             run.StartFilmRoll("R3", out error);
             host.Calls.Clear();
             host.Pending = new MetalRunPending();
-            Check(run.EndFilmRoll(false, out pending, out error) == EndRollResult.Completed, "无未处理项直接结束");
-            Check(run.State == MetalRunState.Idle, "结束后 Idle");
-            Check(host.Calls.Contains("stop"), "结束调用硬停清场");
+            Check(run.EndFilmRoll(false, out pending, out error) == EndRollResult.Stopping, "无在途产品直接进入 Stopping");
+            Check(run.State == MetalRunState.Stopping, "结束请求后状态为 Stopping");
+            Check(WaitState(run, MetalRunState.Idle, 5000), "排空后回到 Idle");
+            Check(host.Calls.Contains("closeTrigger"), "结束先关闭帧触发");
+            Check(host.Calls.Contains("beginDrain"), "结束后进入排空模式");
+            Check(host.Calls.Contains("stop"), "排空后调用硬停清场");
+            Check(host.Calls.IndexOf("closeTrigger") < host.Calls.IndexOf("beginDrain"), "关闭触发早于排空");
+            Check(host.Calls.IndexOf("beginDrain") < host.Calls.IndexOf("stop"), "排空早于硬停");
+        }
 
-            run.StartFilmRoll("R4", out error);
-            host.Pending = new MetalRunPending { FrameQueueCount = 2, PlcResultCount = 1 };
+        private static void TestEndRollCancelAndConfirm()
+        {
+            FakeHost host = new FakeHost { IsSimulation = true };
+            MetalRunController run = new MetalRunController(host);
+            string error;
+            MetalRunPending pending;
+
+            run.StartFilmRoll("C1", out error);
+            host.InFlight = 2;
+            host.Pending = new MetalRunPending { InFlightProductCount = 2 };
             host.Calls.Clear();
-            Check(run.EndFilmRoll(false, out pending, out error) == EndRollResult.NeedsConfirm, "有未处理项需要确认");
-            Check(run.State == MetalRunState.Paused, "取消前保持 Paused");
+
+            Check(run.EndFilmRoll(false, out pending, out error) == EndRollResult.NeedsConfirm, "有在途产品需要确认");
+            Check(run.State == MetalRunState.Paused, "确认前保持 Paused");
             Check(!host.Calls.Contains("stop"), "未确认不硬停");
-            Check(pending.Total == 3, "未处理项计数");
+            Check(pending.InFlightProductCount == 2, "在途产品计数");
+            Check(run.GetButtons().EndRollText == "取消结束", "待确认时结束按钮变取消");
 
-            Check(run.EndFilmRoll(true, out pending, out error) == EndRollResult.Completed, "确认后结束");
-            Check(run.State == MetalRunState.Idle, "确认后 Idle");
+            Check(run.CancelEndRoll(out error), "取消结束成功");
+            Check(run.State == MetalRunState.Running, "结束前 Running，取消后回 Running");
+            Check(host.Calls.Contains("openTrigger:running"), "取消结束重新打开触发");
+            Check(host.Calls.Contains("resume"), "取消结束恢复流程");
 
-            run.StartFilmRoll("R7", out error);
-            host.Pending = new MetalRunPending { DroppedFrameCount = 2 };
-            Check(run.EndFilmRoll(false, out pending, out error) == EndRollResult.NeedsConfirm, "暂停丢弃数也需确认");
-            Check(pending.Total == 2, "丢弃数计入未处理总数");
-            Check(run.EndFilmRoll(true, out pending, out error) == EndRollResult.Completed, "丢弃确认后结束");
+            FakeHost manualHost = new FakeHost { IsSimulation = true };
+            MetalRunController manualRun = new MetalRunController(manualHost);
+            manualRun.StartFilmRoll("C2", out error);
+            manualRun.Pause(out error);
+            manualHost.InFlight = 1;
+            manualHost.Pending = new MetalRunPending { InFlightProductCount = 1 };
+            Check(manualRun.EndFilmRoll(false, out pending, out error) == EndRollResult.NeedsConfirm, "手动暂停结束需要确认");
+            Check(manualRun.CancelEndRoll(out error), "手动暂停取消结束");
+            Check(manualRun.State == MetalRunState.Paused, "手动暂停取消后保持 Paused");
+            Check(manualHost.Calls.Contains("openTrigger:paused"), "手动暂停取消后触发保持暂停语义");
+
+            Check(manualRun.Resume(out error), "手动暂停后继续");
+            manualHost.InFlight = 1;
+            manualHost.Pending = new MetalRunPending { InFlightProductCount = 1 };
+            Check(manualRun.EndFilmRoll(false, out pending, out error) == EndRollResult.NeedsConfirm, "确认前仍提示");
+            Check(manualRun.EndFilmRoll(true, out pending, out error) == EndRollResult.Stopping, "确认后进入 Stopping");
+            Check(manualHost.Calls.Contains("clearInFlight"), "仿真确认后丢弃在途令牌");
+            Check(WaitState(manualRun, MetalRunState.Idle, 5000), "确认后排空完成");
         }
 
         private static void TestEndRollFailure()
@@ -148,17 +195,23 @@ namespace MetalRunHarness
 
             run.StartFilmRoll("R6", out error);
             host.Pending = new MetalRunPending();
-            host.StopOk = false;
+            host.StopFailures = 1;
 
-            Check(run.EndFilmRoll(true, out pending, out error) == EndRollResult.Failed, "清场失败返回失败");
-            Check(run.State == MetalRunState.Paused, "清场失败保持 Paused");
+            Check(run.EndFilmRoll(true, out pending, out error) == EndRollResult.Stopping, "结束请求已接受");
+            Check(WaitState(run, MetalRunState.Idle, 8000), "清场失败重试后成功");
+            Check(host.StopCalls >= 2, "StopAndClear 有重试");
 
-            Check(run.Resume(out error) && run.State == MetalRunState.Running, "清场失败后可继续");
-
-            Check(run.Pause(out error), "再次暂停");
-            host.StopOk = true;
-            Check(run.EndFilmRoll(true, out pending, out error) == EndRollResult.Completed, "重试结束成功");
-            Check(run.State == MetalRunState.Idle, "重试后 Idle");
+            FakeHost fatal = new FakeHost();
+            MetalRunController fatalRun = new MetalRunController(fatal);
+            fatalRun.StartFilmRoll("R7", out error);
+            fatal.Pending = new MetalRunPending();
+            fatal.StopFailures = 10;
+            fatalRun.EndFilmRoll(true, out pending, out error);
+            Check(WaitState(fatalRun, MetalRunState.Faulted, 8000), "反复清场失败进入 Faulted");
+            MetalRunButtons buttons = fatalRun.GetButtons();
+            Check(buttons.Faulted && !buttons.CanStartRoll && !buttons.CanEndRoll &&
+                  !buttons.CanTogglePause && !buttons.CanEditRollName && !buttons.CanSwitchRoll,
+                "Faulted 全部生产入口禁用");
         }
 
         private static void TestEndRollDegraded()
@@ -167,15 +220,85 @@ namespace MetalRunHarness
             MetalRunController run = new MetalRunController(host);
             string error;
             MetalRunPending pending;
+            EndRollResult finished = EndRollResult.Stopping;
+            run.EndRollFinished += (r, e) => finished = r;
 
             run.StartFilmRoll("R8", out error);
             host.Pending = new MetalRunPending();
             host.StopOk = false;
             host.StopDegraded = true;
 
-            Check(run.EndFilmRoll(true, out pending, out error) == EndRollResult.Failed, "复位失败返回失败");
-            Check(run.State == MetalRunState.Idle, "复位失败降级 Idle");
-            Check(!string.IsNullOrEmpty(error), "复位失败给出原因");
+            Check(run.EndFilmRoll(true, out pending, out error) == EndRollResult.Stopping, "结束请求已接受");
+            Check(WaitState(run, MetalRunState.Idle, 8000), "复位失败降级 Idle");
+            Thread.Sleep(50);
+            Check(finished == EndRollResult.Failed, "降级通过完成事件报告失败");
+            Check(!string.IsNullOrEmpty(run.LastStopError), "降级给出原因");
+        }
+
+        private static void TestStoppingButtonsAndAbort()
+        {
+            FakeHost host = new FakeHost();
+            MetalRunController run = new MetalRunController(host);
+            string error;
+            MetalRunPending pending;
+
+            run.StartFilmRoll("S1", out error);
+            host.Pending = new MetalRunPending { AcceptedFrameCount = 1, FrameQueueCount = 1 };
+            host.PendingAcceptedSteps = 1000;
+
+            Check(run.EndFilmRoll(true, out pending, out error) == EndRollResult.Stopping, "进入 Stopping");
+            MetalRunButtons buttons = run.GetButtons();
+            Check(buttons.CanEndRoll && buttons.EndRollText == "全部中断", "停止中按钮变全部中断");
+            Check(!buttons.CanTogglePause && !buttons.CanEditRollName && !buttons.CanSwitchRoll, "停止中禁用其它入口");
+
+            Check(run.AbortStopping(out error), "全部中断请求成功");
+            Check(WaitState(run, MetalRunState.Idle, 8000), "全部中断后回到 Idle");
+            Check(host.StopCalls >= 1, "全部中断仍然硬停清场");
+        }
+
+        private static void TestDrainCleanup()
+        {
+            FakeHost sizeHost = new FakeHost { SettleClearsSize = true };
+            MetalRunController sizeRun = new MetalRunController(sizeHost);
+            string error;
+            MetalRunPending pending;
+
+            sizeRun.StartFilmRoll("D1", out error);
+            sizeHost.Pending = new MetalRunPending { SizeGroupCount = 1 };
+            sizeRun.EndFilmRoll(true, out pending, out error);
+            Check(WaitState(sizeRun, MetalRunState.Idle, 8000), "孤儿尺寸组不阻塞结束");
+            Check(sizeHost.Calls.Contains("settleOrphanSize"), "孤儿尺寸组按 NG 结案");
+
+            FakeHost mergeHost = new FakeHost { ClearMergeClears = true };
+            MetalRunController mergeRun = new MetalRunController(mergeHost);
+            mergeRun.StartFilmRoll("D2", out error);
+            mergeHost.Pending = new MetalRunPending { MergeQueueCount = 1 };
+            mergeRun.EndFilmRoll(true, out pending, out error);
+            Check(WaitState(mergeRun, MetalRunState.Idle, 8000), "无法配对的合片不阻塞结束");
+            Check(mergeHost.Calls.Contains("clearMerge"), "合片队列在宽限期后清空");
+        }
+
+        private static void TestInFlightCounter()
+        {
+            五金模切帧序号.Reset();
+            Check(五金模切帧序号.InFlightProducts == 0, "在途计数初始为 0");
+
+            五金模切帧序号.ProductEnteredLineScan();
+            五金模切帧序号.ProductEnteredLineScan();
+            Check(五金模切帧序号.InFlightProducts == 2, "上线取号增加在途");
+
+            五金模切帧序号.ProductReachedSize(1);
+            五金模切帧序号.ProductReachedSize(1);
+            Check(五金模切帧序号.InFlightProducts == 1, "尺寸同一帧号只扣一次");
+
+            五金模切帧序号.ProductReachedSize(2);
+            Check(五金模切帧序号.InFlightProducts == 0, "尺寸扣减到 0");
+
+            五金模切帧序号.ProductReachedSize(3);
+            Check(五金模切帧序号.InFlightProducts == 0, "在途计数不会为负");
+
+            五金模切帧序号.Reset();
+            Check(五金模切帧序号.InFlightProducts == 0, "Reset 清空在途计数");
         }
 
         private static void TestSwitchRoll()
@@ -193,7 +316,7 @@ namespace MetalRunHarness
             Check(run.SwitchFilmRoll("S2", false, out pending, out error) == SwitchRollResult.Completed,
                 "暂停态换卷成功");
             Check(run.State == MetalRunState.Paused, "换卷后仍 Paused");
-            Check(string.Join(">", host.Calls.ToArray()) == "validateRoll>wait>switch:S2",
+            Check(string.Join(">", host.Calls.ToArray()) == "validateRoll>wait>inspect>switch:S2",
                 "换卷调用顺序");
             Check(!host.Calls.Contains("start"), "换卷不重启流程");
             Check(!host.Calls.Contains("stop"), "换卷不硬停");
@@ -269,7 +392,7 @@ namespace MetalRunHarness
             failHost.SwitchReason = "降级结束也失败。请重启软件后再生产。";
             Check(failRun.SwitchFilmRoll("C6", true, out pending, out error) == SwitchRollResult.DegradeFailed,
                 "降级失败原样返回");
-            Check(failRun.State == MetalRunState.Paused, "降级失败保持 Paused");
+            Check(failRun.State == MetalRunState.Faulted, "降级失败进入 Faulted");
             Check(error != null && error.Contains("重启"), "降级失败提示重启软件");
         }
 
@@ -362,6 +485,38 @@ namespace MetalRunHarness
 
             Check(channel.Count == 0, "PLC 发布器排空队列");
             Check(writes.Count == 2 && writes[0] == 3 && writes[1] == 1, "Review→Result 顺序");
+        }
+
+        private static void TestPublisherDrainMode()
+        {
+            PlcResultChannel channel = new PlcResultChannel("drain", 4);
+            List<string> alerts = new List<string>();
+            PlcResultPublisher publisher = new PlcResultPublisher(
+                new[] { channel },
+                (ch, item) => false,
+                (key, title, message) => { lock (alerts) alerts.Add(key); });
+
+            channel.Enqueue(7, PlcResult.Review);
+            channel.Enqueue(7, PlcResult.Ok);
+            channel.Pause();                 // 模拟结束前通道已因 3 次失败暂停
+            publisher.EnterDrainMode();      // 排空模式必须解除暂停并丢弃
+            publisher.Start();
+            Thread.Sleep(300);
+            publisher.Dispose();
+
+            Check(channel.Count == 0, "排空模式清空已暂停通道");
+            Check(!channel.IsPaused, "排空模式解除通道暂停");
+            Check(alerts.Count == 0, "排空模式不弹 PLC 重试告警");
+
+            PlcResultChannel normal = new PlcResultChannel("normal", 4);
+            PlcResultPublisher normalPublisher = new PlcResultPublisher(
+                new[] { normal }, (ch, item) => false);
+            normal.Enqueue(8, PlcResult.Ok);
+            normalPublisher.Start();
+            Thread.Sleep(1200);
+            normalPublisher.Dispose();
+
+            Check(normal.IsPaused && normal.Count == 1, "正常模式 3 次失败仍暂停并保留队首");
         }
 
         private static void TestFrameGate()
@@ -548,6 +703,12 @@ namespace MetalRunHarness
                 Check(SettleForTest(channel, 3, LineScan, FrameSettlementState.Review), "场景F 待检认领成功");
                 Check(Sequence(channel).SequenceEqual(new[] { 3 }), "场景F 待检写入 3，且只写一次");
 
+                // 场景 G：尺寸通道同样支持待检 3（接口表 Size 点位定义）
+                channel.Clear();
+                五金模切帧序号.Register(11, Size);
+                Check(SettleForTest(channel, 11, Size, FrameSettlementState.Review), "场景G 尺寸待检认领成功");
+                Check(Sequence(channel).SequenceEqual(new[] { 3 }), "场景G 尺寸通道写入 3");
+
                 // 场景 E：队列满时回滚认领，排空后可以重新结算
                 PlcResultChannel small = new PlcResultChannel("small", 1);
                 FrameSettlement.NewGeneration();
@@ -617,7 +778,14 @@ namespace MetalRunHarness
             public bool StepOk = true;
             public bool StopOk = true;
             public bool StopDegraded = false;
+            public bool QuiesceOk = true;
+            public bool SettleClearsSize;
+            public bool ClearMergeClears;
             public int SimInFlight = 0;
+            public int InFlight = 0;
+            public int StopFailures = 0;
+            public int StopCalls = 0;
+            public int PendingAcceptedSteps = 0;
             public bool LastStepDiscard;
 
             public SwitchRollResult SwitchResult = SwitchRollResult.Completed;
@@ -638,13 +806,62 @@ namespace MetalRunHarness
             public bool StartProduction(out string reason) { Calls.Add("start"); Started = true; reason = null; return StartOk; }
             public bool PauseProduction(out string reason) { Calls.Add("pause"); Paused = true; reason = null; return PauseOk; }
             public bool ResumeProduction(out string reason) { Calls.Add("resume"); Paused = false; reason = null; return ResumeOk; }
+            public bool CloseFrameTrigger(out string reason) { Calls.Add("closeTrigger"); reason = null; return true; }
+            public bool OpenFrameTrigger(bool paused, out string reason)
+            {
+                Calls.Add("openTrigger:" + (paused ? "paused" : "running"));
+                reason = null;
+                return true;
+            }
+            public bool BeginStopDrain(out string reason) { Calls.Add("beginDrain"); reason = null; return true; }
+            public bool ResumeFlowThreadsForDrain(out string reason) { Calls.Add("resumeDrain"); reason = null; return true; }
+            public bool QuiesceForStop(int timeoutMs, out string reason)
+            {
+                Calls.Add("quiesce");
+                reason = QuiesceOk ? null : "流程仍在处理当前帧。";
+                return QuiesceOk;
+            }
+            public void DiscardUnacceptedFrames() { Calls.Add("discardRaw"); }
+            public void SettleOrphanSizeGroups()
+            {
+                Calls.Add("settleOrphanSize");
+                if (SettleClearsSize && Pending != null) Pending.SizeGroupCount = 0;
+            }
+            public void ClearMergeQueueForStop()
+            {
+                Calls.Add("clearMerge");
+                if (ClearMergeClears && Pending != null) Pending.MergeQueueCount = 0;
+            }
+            public int GetProcessQuiesceTimeoutMs() { return 1000; }
+            public int GetStopDrainTimeoutMs() { return 3000; }
+            public bool ClearSimInFlight(out string reason) { Calls.Add("clearInFlight"); reason = null; return true; }
             public bool WaitAllIdle(int timeoutMs) { Calls.Add("wait"); return WaitIdleOk; }
-            public MetalRunPending InspectPending() { return Pending ?? new MetalRunPending(); }
+            public MetalRunPending InspectPending()
+            {
+                Calls.Add("inspect");
+                MetalRunPending pending = Pending ?? new MetalRunPending();
+                if (InFlight > 0) pending.InFlightProductCount = InFlight;
+                if (PendingAcceptedSteps > 0 && pending.AcceptedFrameCount > 0)
+                {
+                    PendingAcceptedSteps--;
+                    pending.AcceptedFrameCount--;
+                    pending.FrameQueueCount = Math.Max(0, pending.FrameQueueCount - 1);
+                }
+                return pending;
+            }
             public StopClearResult StopAndClear(out string reason)
             {
                 Calls.Add("stop");
-                Started = false;
+                StopCalls++;
                 reason = null;
+
+                if (StopFailures > 0)
+                {
+                    StopFailures--;
+                    return StopClearResult.StopFailed;
+                }
+
+                Started = false;
                 if (StopOk) return StopClearResult.Completed;
                 return StopDegraded ? StopClearResult.DegradedToIdle : StopClearResult.StopFailed;
             }
@@ -655,6 +872,7 @@ namespace MetalRunHarness
                 return SwitchResult;
             }
             public int GetSimInFlightCount() { Calls.Add("inFlight"); return SimInFlight; }
+            public int GetInFlightProductCount() { Calls.Add("inFlightAll"); return InFlight; }
 
             public bool StepSimulation(bool forward, bool discardInFlight, out string reason)
             {

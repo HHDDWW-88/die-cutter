@@ -35,23 +35,54 @@ namespace Mef_VisionFrame
             }
         }
 
-        public void StartResultPublisher()
-        {
-            if (_resultPublisher != null) return;
+        private readonly object _publisherSync = new object();
 
-            _resultPublisher = new PlcResultPublisher(
-                AllResultChannels,
-                TryWriteResult,
-                (key, title, message) => 五金模切告警.Raise(key, title, message),
-                message => AppLog.Error(message));
-            _resultPublisher.Start();
+        public bool StartResultPublisher()
+        {
+            lock (_publisherSync)
+            {
+                if (_resultPublisher != null)
+                {
+                    // 旧实例还在（停止超时或未停止）：绝不能再起第二条发布线程
+                    return _resultPublisher.IsAlive ? true : false;
+                }
+
+                _resultPublisher = new PlcResultPublisher(
+                    AllResultChannels,
+                    TryWriteResult,
+                    (key, title, message) => 五金模切告警.Raise(key, title, message),
+                    message => AppLog.Error(message));
+                return _resultPublisher.Start();
+            }
         }
 
-        public void StopResultPublisher()
+        /// <summary>停止发布器。返回 false 表示线程仍未退出；此时保留实例，禁止重新启动。</summary>
+        public bool StopResultPublisher()
         {
-            PlcResultPublisher publisher = _resultPublisher;
-            _resultPublisher = null;
-            publisher?.Dispose();
+            lock (_publisherSync)
+            {
+                PlcResultPublisher publisher = _resultPublisher;
+                if (publisher == null) return true;
+
+                if (!publisher.Stop()) return false;
+
+                _resultPublisher = null;
+                return true;
+            }
+        }
+
+        /// <summary>结束排空：发布器切到失败即丢弃模式，并撤掉正常运行留下的通道暂停告警。</summary>
+        public void EnterResultPublisherDrainMode()
+        {
+            lock (_publisherSync)
+            {
+                _resultPublisher?.EnterDrainMode();
+            }
+
+            foreach (PlcResultChannel channel in AllResultChannels)
+            {
+                五金模切告警.Dismiss("PLC发布暂停_" + channel.Name);
+            }
         }
 
         /// <summary>
@@ -106,6 +137,13 @@ namespace Mef_VisionFrame
                 // 队列满时回滚认领，否则守卫认为已结算、PLC 永远停在等待
                 Frame_Core.业务参数类.FrameSettlement.Reopen(frameId, station);
                 return false;
+            }
+
+            // 尺寸工位是最后一道、产品必经：每片结论都在这里结算一次，
+            // 生产总片数 = OK + NG + 待检，补 NG 的异常/超时/清扫/排空路径也自动计入。
+            if (station == Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸)
+            {
+                DieCutJudge.DataStatisticalCount(Data.Station3_StatisticalData, verdict);
             }
 
             return true;

@@ -7,13 +7,13 @@ using System.Collections.Generic;
 namespace Mef_VisionFrame
 {
     /// <summary>
-    /// 五金模切的 PLC 触发侧：PLC 硬触发相机 → 出图 → 帧开始回调写"待检"。
+    /// 五金模切的 PLC 触发侧：PLC 硬触发相机 → 出图 → 帧号分配（只登记结算，不写结果）。
     ///
     /// 这里只管"开始检"，不管"发结果"：结果由各工位判定完自己写
     /// （外观在 EA 判定后，尺寸在三路到齐后），一片一次，没有请求握手。
     ///
     /// 与激光模切的区别：激光是"PLC 请求 → 发已经到位的上一片"，
-    /// 五金是"帧开始置待检 → 判定完写结论"，两侧没有中断、没有帧号推算。
+    /// 五金是"帧号分配 → 判定完写结论"，两侧没有中断、没有帧号推算。
     /// </summary>
     public partial class Server_五金模切
     {
@@ -215,13 +215,18 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>尺寸每一次回传写一行。一个 SN 一行，等齐失败也记一行 NG。</summary>
-        private void WriteSizeSendLog(long frameId, bool isNG)
+        private void WriteSizeSendLog(long frameId, Frame_Core.业务参数类.FrameSettlementState verdict)
         {
+            string text =
+                verdict == Frame_Core.业务参数类.FrameSettlementState.Ng ? "NG" :
+                verdict == Frame_Core.业务参数类.FrameSettlementState.Review ? "待检" :
+                "OK";
+
             List<RowData> row = new List<RowData>
             {
                 new RowData { dataStr = DateTime.Now.ToString("yyyy-MM-dd_HH_mm_ss_fff") },
                 new RowData { dataStr = frameId.ToString() },
-                new RowData { dataStr = isNG ? "NG" : "OK" },
+                new RowData { dataStr = text },
             };
             FileOperationCSV.WriteData_CSV(Data.Station3_SizeCamSendPath, Data.Station3_CamSendTitle.ToArray(), row.ToArray(), "尺寸工位");
             Data.Station3_SendShowQueue.Enqueue(row, 200);

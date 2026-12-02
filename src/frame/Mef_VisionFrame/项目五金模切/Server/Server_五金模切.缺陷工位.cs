@@ -39,6 +39,16 @@ namespace Mef_VisionFrame
             /// 与激光模切的 productDataResult.highestPriorityNgDefect 同义。
             /// </summary>
             public DefectSummary HighestPriority;
+
+            /// <summary>本帧命中的待检项（按缺陷处保留，连续/累计再按类名去重）。</summary>
+            public List<ReviewHit> ReviewHits;
+        }
+
+        /// <summary>一处待检命中；计数延后到整片结论确定且结算认领成功后执行。</summary>
+        private sealed class ReviewHit
+        {
+            public string Name;
+            public DefectCraft_DieCuttingCut Craft;
         }
 
         private DefectFrameResult JudgeAppearanceDefects(int camIndex, DieCutEAProduct product, ShowHalconWindow window)
@@ -65,8 +75,9 @@ namespace Mef_VisionFrame
             }
 
             return JudgeItems(product.ngDefectResults, name => craft.Get_Station1_DefectCrafts(name),
+                name => craft.GetReviewDefectCraft(name),
                 camIndex, camName, window, true, product.productDataResult.DefectData,
-                product.productDataResult, true);
+                product.productDataResult);
         }
 
         private DefectFrameResult JudgeSizeDefects(int camIndex, SizeDectectProduct product, ShowHalconWindow window)
@@ -90,10 +101,11 @@ namespace Mef_VisionFrame
                 return new DefectFrameResult();
             }
 
-            // 尺寸工位不允许待检：即使出现兜底类名，也按两态处理
+            // 工位3缺陷不参与待检：待检页只在缺陷检测工位（上下线扫），尺寸项另走待检尺寸。
             return JudgeItems(product.ngDefectResults, name => craft.Get_Station3_DefectCrafts(name),
+                null,
                 camIndex, camName, window, false, product.productDataResult.DefectData,
-                product.productDataResult, false);
+                product.productDataResult);
         }
 
         /// <summary>
@@ -102,12 +114,12 @@ namespace Mef_VisionFrame
         /// </summary>
         private DefectFrameResult JudgeItems(IEnumerable<NgDefectResult> defects,
                                     Func<string, DefectCraft_DieCuttingCut> GetCraft,
+                                    Func<string, DefectCraft_DieCuttingCut> GetReviewCraft,
                                     int camIndex, string camName,
                                     ShowHalconWindow window,
                                     bool isAppearanceStation,
                                     List<List<RowData>> detailRows,
-                                    ProductDataResult productResult,
-                                    bool allowReview)
+                                    ProductDataResult productResult)
         {
             DefectFrameResult result = new DefectFrameResult();
             ImageSaveParamConfig saveParam = Project.Instance.M_NewImageSaveParamer.ImageSaveConfigItems.GetSaveParam(camIndex);
@@ -134,41 +146,56 @@ namespace Mef_VisionFrame
 
                     string name = item.ClassName;
                     seenNames.Add(name ?? "");
-                    // 待检只看最终类名：亮缺陷/暗缺陷兜底不再看 DB 与尺寸条件
-                    bool isReview = allowReview && IsReviewClassName(name);
 
-                    DefectCraft_DieCuttingCut craft = isReview ? null : GetCraft(name);
+                    // 判定顺序：命中缺陷检测公式 → 只看剔片决定 NG，跳过待检；
+                    // 不命中 → 才看“启用待检”的公式，命中判待检；都没有 → OK（无工艺仍兜底 NG）。
+                    DefectCraft_DieCuttingCut craft = GetCraft(name);
+                    DefectCraft_DieCuttingCut reviewCraft = GetReviewCraft == null ? null : GetReviewCraft(name);
                     string noCraftMessage = "";
 
-                    bool isOverspec;
-                    bool isNg;
+                    bool isOverspec = false;
+                    bool isNg = false;
+                    bool isReview = false;
                     bool isSevere = false;
+                    bool matchesDefect = false;
+
+                    if (craft != null)
+                    {
+                        isSevere = craft.IsSevere;
+                        matchesDefect = craft.HaveOrNot ? true : DieCutJudge.DefectResultJudgment(item, craft);
+                        isOverspec = matchesDefect;
+                        isNg = matchesDefect && craft.DB;
+                    }
+
+                    if (!matchesDefect && reviewCraft != null && reviewCraft.ReviewEnabled)
+                    {
+                        isReview = reviewCraft.HaveOrNot ? true : DieCutJudge.DefectResultJudgment(item, reviewCraft);
+                    }
+
+                    if (craft == null && !isReview)
+                    {
+                        // 没有 NG 工艺、也不命中待检：按 NG 兜底（与激光模切一致），并留一条可排查的日志
+                        isOverspec = true;
+                        isNg = true;
+                        isSevere = true;
+                        noCraftMessage = "未找到工艺类型";
+                        AppLog.Error($"{noCraftMessage}：{name}，相机：{camName}");
+                    }
 
                     item.T_IsReview = isReview;
 
                     if (isReview)
                     {
-                        // 兜底类需要人工复检：既不算 NG，也不依赖工艺项是否存在
-                        isOverspec = false;
-                        isNg = false;
-                        isSevere = false;
                         item.T_Path = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "缺陷小图", "待检", name);
+                        if (result.ReviewHits == null) result.ReviewHits = new List<ReviewHit>();
+                        result.ReviewHits.Add(new ReviewHit { Name = name, Craft = reviewCraft });
                     }
-                    else if (craft == null)
+                    else if (isNg && craft == null)
                     {
-                        // 没有对应工艺项：按 NG 处理（与激光模切一致），并留一条可排查的日志
-                        isOverspec = true;
-                        isNg = true;
-                        isSevere = true;
-                        noCraftMessage = "未找到工艺类型";
                         item.T_Path = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "缺陷小图", "无工艺", name);
-                        AppLog.Error($"{noCraftMessage}：{name}，相机：{camName}");
                     }
                     else
                     {
-                        isSevere = craft.IsSevere;
-                        isOverspec = craft.HaveOrNot ? true : DieCutJudge.DefectResultJudgment(item, craft);
-                        isNg = isOverspec && craft.DB;
                         item.T_Path = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "缺陷小图", isNg ? "NG" : "OK", name);
                     }
 
@@ -208,7 +235,9 @@ namespace Mef_VisionFrame
                         window.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = item.Region, m_stuGetColor = color });
                         window.m_messageShowInfos.Add(new MessageShowInfo()
                         {
-                            m_strMessage = $"{name}：面积（{item.Area}）宽度（{item.Width}）高度（{item.Height}）{noCraftMessage}",
+                            m_strMessage = isReview
+                                ? $"{name}（待检）：面积（{item.Area}）宽度（{item.Width}）高度（{item.Height}）"
+                                : $"{name}：面积（{item.Area}）宽度（{item.Width}）高度（{item.Height}）{noCraftMessage}",
                             m_stuGetColor = color,
                         });
                     }
@@ -219,6 +248,7 @@ namespace Mef_VisionFrame
                     if (ngWindow != null)
                     {
                         ngWindow.m_bIsNG = isNg;
+                        ngWindow.m_bIsReview = isReview;
                         ngWindow.m_strCamName = camName;
                         ngWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = camName });
                         ngWindow.m_messageShowInfos.Add(new MessageShowInfo()
@@ -289,6 +319,21 @@ namespace Mef_VisionFrame
             return result;
         }
 
+        /// <summary>待检命中去重后的类名，供合片累计使用；保序，便于排查。</summary>
+        private static List<string> DistinctReviewNames(List<ReviewHit> hits)
+        {
+            List<string> names = new List<string>();
+            if (hits == null) return names;
+
+            HashSet<string> seen = new HashSet<string>();
+            foreach (ReviewHit hit in hits)
+            {
+                if (hit == null || string.IsNullOrEmpty(hit.Name) || !seen.Add(hit.Name)) continue;
+                names.Add(hit.Name);
+            }
+            return names;
+        }
+
         /// <summary>帧结束清理：只清本帧没出现过的检测项，待检项因此不会打断连续 NG。</summary>
         private void ClearUnseenConsecutiveCounts(int camIndex, HashSet<string> seenNames)
         {
@@ -301,16 +346,6 @@ namespace Mef_VisionFrame
                         table[key] = 0;
                 }
             }
-        }
-
-        /// <summary>
-        /// 待检类名：亮缺陷/暗缺陷是分类规则的兜底类，无法确定具体缺陷类型，交人工复检。
-        /// 只按最终类名精确匹配，不看工艺项、DB 与尺寸条件。
-        /// </summary>
-        private static bool IsReviewClassName(string name)
-        {
-            string value = (name ?? "").Trim();
-            return value == "亮缺陷" || value == "暗缺陷";
         }
 
         /// <summary>
