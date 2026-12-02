@@ -1,0 +1,17 @@
+{
+  "model_size": "standard",
+  "img_size": 128,
+  "epochs_this_run": 30,
+  "total_epochs": 240,
+  "resumed": true,
+  "batch_size": 2,
+  "lr": 0.001,
+  "augment": {
+    "hflip": true,
+    "vflip": true,
+    "rotate": 15.0,
+    "brightness": false,
+    "noise": false
+  },
+  "elapsed_seconds": 6.86
+}

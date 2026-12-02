@@ -219,7 +219,7 @@ namespace Frame_Core
 
         public bool IsOverspecification = false;
 
-        /// <summary>是否待检：尺寸落在待检区间且没有 NG。</summary>
+        /// <summary>是否待检：尺寸超差且该检测项勾选待检，需人工复检。</summary>
         public bool IsReview = false;
 
         /// <summary>

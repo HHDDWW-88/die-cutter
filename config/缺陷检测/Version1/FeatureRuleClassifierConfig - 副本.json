@@ -1,0 +1,384 @@
+{
+  "filePath": "D:\\项目\\模切项目\\茜恩\\die-cutter\\src\\frame\\Mef_VisionFrame\\bin\\Debug\\Config\\Version1\\FeatureRuleClassifierConfig - 副本",
+  "fileFullPath": "D:\\项目\\模切项目\\茜恩\\die-cutter\\src\\frame\\Mef_VisionFrame\\bin\\Debug\\Config\\Version1\\FeatureRuleClassifierConfig - 副本.json",
+  "ConfigPath": "D:\\项目\\模切项目\\茜恩\\die-cutter\\src\\frame\\Mef_VisionFrame\\bin\\Debug\\Config\\Version1\\FeatureRuleClassifierConfig - 副本.json",
+  "ModelClassifierConfigPath": "D:\\项目\\模切项目\\茜恩\\die-cutter\\src\\frame\\Mef_VisionFrame\\bin\\Debug\\Config\\Plugin.DefectCoat\\FeatureRuleClassifierConfig.ModelClassifier.json",
+  "AiClassifierConfigPath": "D:\\项目\\模切项目\\茜恩\\die-cutter\\src\\frame\\Mef_VisionFrame\\bin\\Debug\\Config\\Plugin.DefectCoat\\FeatureRuleClassifierConfig.AiClassifier.json",
+  "EnableCandidateCountLimit": true,
+  "MaxCandidateCount": 200,
+  "EnableMaxEnterClassifyLimit": true,
+  "MaxEnterClassifyCount": 20,
+  "OverflowClassName": "涂布不良",
+  "JudgeConditionTemplates": [
+    {
+      "Id": "size_and",
+      "Name": "所有条件且",
+      "Expression": "长度 && 宽度 && 面积",
+      "Remark": "长度、宽度、面积全部满足才通过"
+    },
+    {
+      "Id": "size_or",
+      "Name": "所有条件或",
+      "Expression": "长度 || 宽度 || 面积",
+      "Remark": "长度、宽度、面积任意一项满足就通过"
+    },
+    {
+      "Id": "length_width_or_area",
+      "Name": "(长&&宽)||面积",
+      "Expression": "(长度 && 宽度) || 面积",
+      "Remark": "长宽同时满足，或面积满足"
+    },
+    {
+      "Id": "length_or_width_and_area",
+      "Name": "(长||宽)&&面积",
+      "Expression": "(长度 || 宽度) && 面积",
+      "Remark": "长度或宽度满足，并且面积满足"
+    }
+  ],
+  "NgTypes": [
+    {
+      "Name": "未辊压",
+      "EnableJudgeCondition": false,
+      "JudgeCondition": 0,
+      "JudgeConditionTemplateId": "size_and",
+      "MinLength": 0.0,
+      "MaxLength": 999999999.0,
+      "MinWidth": 0.0,
+      "MaxWidth": 999999999.0,
+      "MinArea": 0.0,
+      "MaxArea": 999999999.0,
+      "Features": [
+        {
+          "FeatureType": 0,
+          "MinValue": 0.0,
+          "MaxValue": 50.0,
+          "FeatureName": "缺陷区域灰度均值",
+          "FeatureKey": "Feature.DefectGray",
+          "FeatureDescription": "缺陷区域的平均灰度",
+          "FeatureRangeDescription": "建议范围：0~255，单位：灰度"
+        },
+        {
+          "FeatureType": 17,
+          "MinValue": 1000.0,
+          "MaxValue": 999999999.0,
+          "FeatureName": "暗区面积",
+          "FeatureKey": "Feature.DarkArea",
+          "FeatureDescription": "暗区面积乘以横纵单量",
+          "FeatureRangeDescription": "建议范围：>=0，单位：面积，已按横纵单量换算"
+        }
+      ]
+    },
+    {
+      "Name": "空箔",
+      "EnableJudgeCondition": false,
+      "JudgeCondition": 0,
+      "JudgeConditionTemplateId": "size_and",
+      "MinLength": 0.0,
+      "MaxLength": 999999999.0,
+      "MinWidth": 0.0,
+      "MaxWidth": 999999999.0,
+      "MinArea": 0.0,
+      "MaxArea": 999999999.0,
+      "Features": [
+        {
+          "FeatureType": 0,
+          "MinValue": 90.0,
+          "MaxValue": 255.0,
+          "FeatureName": "缺陷区域灰度均值",
+          "FeatureKey": "Feature.DefectGray",
+          "FeatureDescription": "缺陷区域的平均灰度",
+          "FeatureRangeDescription": "建议范围：0~255，单位：灰度"
+        },
+        {
+          "FeatureType": 16,
+          "MinValue": 1000.0,
+          "MaxValue": 100000000.0,
+          "FeatureName": "亮区面积",
+          "FeatureKey": "Feature.BrightArea",
+          "FeatureDescription": "亮区面积乘以横纵单量",
+          "FeatureRangeDescription": "建议范围：>=0，单位：面积，已按横纵单量换算"
+        }
+      ]
+    },
+    {
+      "Name": "胶带",
+      "EnableJudgeCondition": false,
+      "JudgeCondition": 0,
+      "JudgeConditionTemplateId": "size_and",
+      "MinLength": 0.0,
+      "MaxLength": 999999999.0,
+      "MinWidth": 0.0,
+      "MaxWidth": 999999999.0,
+      "MinArea": 0.0,
+      "MaxArea": 999999999.0,
+      "Features": [
+        {
+          "FeatureType": 0,
+          "MinValue": 90.0,
+          "MaxValue": 255.0,
+          "FeatureName": "缺陷区域灰度均值",
+          "FeatureKey": "Feature.DefectGray",
+          "FeatureDescription": "缺陷区域的平均灰度",
+          "FeatureRangeDescription": "建议范围：0~255，单位：灰度"
+        },
+        {
+          "FeatureType": 16,
+          "MinValue": 15.0,
+          "MaxValue": 100000000.0,
+          "FeatureName": "亮区面积",
+          "FeatureKey": "Feature.BrightArea",
+          "FeatureDescription": "亮区面积乘以横纵单量",
+          "FeatureRangeDescription": "建议范围：>=0，单位：面积，已按横纵单量换算"
+        }
+      ]
+    },
+    {
+      "Name": "漏箔",
+      "EnableJudgeCondition": false,
+      "JudgeCondition": 0,
+      "JudgeConditionTemplateId": "size_and",
+      "MinLength": 0.0,
+      "MaxLength": 999999999.0,
+      "MinWidth": 0.0,
+      "MaxWidth": 999999999.0,
+      "MinArea": 0.0,
+      "MaxArea": 999999999.0,
+      "Features": [
+        {
+          "FeatureType": 0,
+          "MinValue": 90.0,
+          "MaxValue": 255.0,
+          "FeatureName": "缺陷区域灰度均值",
+          "FeatureKey": "Feature.DefectGray",
+          "FeatureDescription": "缺陷区域的平均灰度",
+          "FeatureRangeDescription": "建议范围：0~255，单位：灰度"
+        },
+        {
+          "FeatureType": 16,
+          "MinValue": 0.2,
+          "MaxValue": 100000000.0,
+          "FeatureName": "亮区面积",
+          "FeatureKey": "Feature.BrightArea",
+          "FeatureDescription": "亮区面积乘以横纵单量",
+          "FeatureRangeDescription": "建议范围：>=0，单位：面积，已按横纵单量换算"
+        }
+      ]
+    },
+    {
+      "Name": "暗斑",
+      "EnableJudgeCondition": false,
+      "JudgeCondition": 0,
+      "JudgeConditionTemplateId": "size_and",
+      "MinLength": 0.0,
+      "MaxLength": 999999999.0,
+      "MinWidth": 0.0,
+      "MaxWidth": 999999999.0,
+      "MinArea": 0.0,
+      "MaxArea": 999999999.0,
+      "Features": [
+        {
+          "FeatureType": 0,
+          "MinValue": 0.0,
+          "MaxValue": 55.0,
+          "FeatureName": "缺陷区域灰度均值",
+          "FeatureKey": "Feature.DefectGray",
+          "FeatureDescription": "缺陷区域的平均灰度",
+          "FeatureRangeDescription": "建议范围：0~255，单位：灰度"
+        },
+        {
+          "FeatureType": 17,
+          "MinValue": 0.1,
+          "MaxValue": 300.0,
+          "FeatureName": "暗区面积",
+          "FeatureKey": "Feature.DarkArea",
+          "FeatureDescription": "暗区面积乘以横纵单量",
+          "FeatureRangeDescription": "建议范围：>=0，单位：面积，已按横纵单量换算"
+        },
+        {
+          "FeatureType": 29,
+          "MinValue": 0.3,
+          "MaxValue": 1.0,
+          "FeatureName": "气泡暗区圆度",
+          "FeatureKey": "Feature.BubbleDarkRoundness",
+          "FeatureDescription": "区域 Circularity",
+          "FeatureRangeDescription": "建议范围：0~1，越接近 1 越圆或越紧实"
+        }
+      ]
+    },
+    {
+      "Name": "亮斑",
+      "EnableJudgeCondition": false,
+      "JudgeCondition": 0,
+      "JudgeConditionTemplateId": "size_and",
+      "MinLength": 0.0,
+      "MaxLength": 999999999.0,
+      "MinWidth": 0.0,
+      "MaxWidth": 999999999.0,
+      "MinArea": 0.0,
+      "MaxArea": 999999999.0,
+      "Features": [
+        {
+          "FeatureType": 0,
+          "MinValue": 75.0,
+          "MaxValue": 255.0,
+          "FeatureName": "缺陷区域灰度均值",
+          "FeatureKey": "Feature.DefectGray",
+          "FeatureDescription": "缺陷区域的平均灰度",
+          "FeatureRangeDescription": "建议范围：0~255，单位：灰度"
+        },
+        {
+          "FeatureType": 16,
+          "MinValue": 0.3,
+          "MaxValue": 9999999.0,
+          "FeatureName": "亮区面积",
+          "FeatureKey": "Feature.BrightArea",
+          "FeatureDescription": "亮区面积乘以横纵单量",
+          "FeatureRangeDescription": "建议范围：>=0，单位：面积，已按横纵单量换算"
+        }
+      ]
+    },
+    {
+      "Name": "亮痕",
+      "EnableJudgeCondition": false,
+      "JudgeCondition": 0,
+      "JudgeConditionTemplateId": "size_and",
+      "MinLength": 0.0,
+      "MaxLength": 999999999.0,
+      "MinWidth": 0.0,
+      "MaxWidth": 999999999.0,
+      "MinArea": 0.0,
+      "MaxArea": 999999999.0,
+      "Features": [
+        {
+          "FeatureType": 0,
+          "MinValue": 75.0,
+          "MaxValue": 255.0,
+          "FeatureName": "缺陷区域灰度均值",
+          "FeatureKey": "Feature.DefectGray",
+          "FeatureDescription": "缺陷区域的平均灰度",
+          "FeatureRangeDescription": "建议范围：0~255，单位：灰度"
+        },
+        {
+          "FeatureType": 28,
+          "MinValue": 1.0,
+          "MaxValue": 100000000.0,
+          "FeatureName": "暗亮区域长宽比",
+          "FeatureKey": "Feature.DarkBrightWidthHeightRate",
+          "FeatureDescription": "暗亮合并区 Eccentricity anisometry",
+          "FeatureRangeDescription": "建议范围：按比例填写，常用 0~1，部分特征可能大于 1"
+        }
+      ]
+    },
+    {
+      "Name": "暗痕",
+      "EnableJudgeCondition": false,
+      "JudgeCondition": 0,
+      "JudgeConditionTemplateId": "size_and",
+      "MinLength": 0.0,
+      "MaxLength": 999999999.0,
+      "MinWidth": 0.0,
+      "MaxWidth": 999999999.0,
+      "MinArea": 0.0,
+      "MaxArea": 999999999.0,
+      "Features": [
+        {
+          "FeatureType": 0,
+          "MinValue": 0.0,
+          "MaxValue": 60.0,
+          "FeatureName": "缺陷区域灰度均值",
+          "FeatureKey": "Feature.DefectGray",
+          "FeatureDescription": "缺陷区域的平均灰度",
+          "FeatureRangeDescription": "建议范围：0~255，单位：灰度"
+        },
+        {
+          "FeatureType": 28,
+          "MinValue": 0.99,
+          "MaxValue": 99999999.0,
+          "FeatureName": "暗亮区域长宽比",
+          "FeatureKey": "Feature.DarkBrightWidthHeightRate",
+          "FeatureDescription": "暗亮合并区 Eccentricity anisometry",
+          "FeatureRangeDescription": "建议范围：按比例填写，常用 0~1，部分特征可能大于 1"
+        }
+      ]
+    },
+    {
+      "Name": "边缘漏箔",
+      "EnableJudgeCondition": false,
+      "JudgeCondition": 0,
+      "JudgeConditionTemplateId": "size_and",
+      "MinLength": 0.0,
+      "MaxLength": 999999999.0,
+      "MinWidth": 0.0,
+      "MaxWidth": 999999999.0,
+      "MinArea": 0.0,
+      "MaxArea": 999999999.0,
+      "Features": [
+        {
+          "FeatureType": 0,
+          "MinValue": 120.0,
+          "MaxValue": 255.0,
+          "FeatureName": "缺陷区域灰度均值",
+          "FeatureKey": "Feature.DefectGray",
+          "FeatureDescription": "缺陷区域的平均灰度",
+          "FeatureRangeDescription": "建议范围：0~255，单位：灰度"
+        },
+        {
+          "FeatureType": 16,
+          "MinValue": 1.0,
+          "MaxValue": 9999999.0,
+          "FeatureName": "亮区面积",
+          "FeatureKey": "Feature.BrightArea",
+          "FeatureDescription": "亮区面积乘以横纵单量",
+          "FeatureRangeDescription": "建议范围：>=0，单位：面积，已按横纵单量换算"
+        }
+      ]
+    },
+    {
+      "Name": "亮缺陷",
+      "EnableJudgeCondition": false,
+      "JudgeCondition": 0,
+      "JudgeConditionTemplateId": "size_and",
+      "MinLength": 0.0,
+      "MaxLength": 999999999.0,
+      "MinWidth": 0.0,
+      "MaxWidth": 999999999.0,
+      "MinArea": 0.0,
+      "MaxArea": 999999999.0,
+      "Features": [
+        {
+          "FeatureType": 0,
+          "MinValue": 65.0,
+          "MaxValue": 255.0,
+          "FeatureName": "缺陷区域灰度均值",
+          "FeatureKey": "Feature.DefectGray",
+          "FeatureDescription": "缺陷区域的平均灰度",
+          "FeatureRangeDescription": "建议范围：0~255，单位：灰度"
+        }
+      ]
+    },
+    {
+      "Name": "暗缺陷",
+      "EnableJudgeCondition": false,
+      "JudgeCondition": 0,
+      "JudgeConditionTemplateId": "size_and",
+      "MinLength": 0.0,
+      "MaxLength": 999999999.0,
+      "MinWidth": 0.0,
+      "MaxWidth": 999999999.0,
+      "MinArea": 0.0,
+      "MaxArea": 999999999.0,
+      "Features": [
+        {
+          "FeatureType": 3,
+          "MinValue": 0.0,
+          "MaxValue": 60.0,
+          "FeatureName": "暗区平均值",
+          "FeatureKey": "Feature.DarkGray",
+          "FeatureDescription": "暗区灰度均值",
+          "FeatureRangeDescription": "建议范围：0~255，单位：灰度"
+        }
+      ]
+    }
+  ],
+  "DarkNgTypes": []
+}

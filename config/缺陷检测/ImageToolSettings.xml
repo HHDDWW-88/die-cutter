@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ImageToolSettings xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <SaveFormatIndex>2</SaveFormatIndex>
+  <Quality>50</Quality>
+  <SaveThreadCount>3</SaveThreadCount>
+  <EnableMapping>false</EnableMapping>
+  <RemainingSpace>10</RemainingSpace>
+  <ProSetting>true</ProSetting>
+  <DeleteInterval>50</DeleteInterval>
+  <DeleteCount>5</DeleteCount>
+  <ScanActionCount>50</ScanActionCount>
+  <SaveThreadInterval>5</SaveThreadInterval>
+  <FastScanModel>true</FastScanModel>
+  <UpdateDiskSpaceMinute>30</UpdateDiskSpaceMinute>
+  <ImageSaveTimeOut>4000</ImageSaveTimeOut>
+  <DeleteErrorIgnoreHout>48</DeleteErrorIgnoreHout>
+  <ErrorSleep>5000</ErrorSleep>
+  <ScanCompleteSleep>3000</ScanCompleteSleep>
+  <UpdateDelayed>60</UpdateDelayed>
+  <AutoExtension>true</AutoExtension>
+  <FillColor>0</FillColor>
+  <CustomizesFolders>
+    <CustomizeData>
+      <Path>C:\Users\01961\Desktop\1225报销</Path>
+      <SaveDays>30</SaveDays>
+      <FileTypeIndex>0</FileTypeIndex>
+      <FileExtends>.*</FileExtends>
+      <IsVarFolder>false</IsVarFolder>
+    </CustomizeData>
+  </CustomizesFolders>
+  <MappingDatas />
+</ImageToolSettings>

@@ -6,7 +6,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 
 namespace Mef_VisionFrame.调试设置.WPF
 {
@@ -50,7 +49,7 @@ namespace Mef_VisionFrame.调试设置.WPF
             PluginCategoryPanel.Children.Clear();
             if (PluginService.pluginsDictionary == null || PluginService.pluginsDictionary.Count == 0)
             {
-                PluginCategoryPanel.Children.Add(cardFactory.CreateText("未读取到插件容器", 14, Brushes.OrangeRed));
+                PluginCategoryPanel.Children.Add(cardFactory.CreateText("未读取到插件容器", 14, "State.Fail"));
                 return;
             }
 
@@ -64,7 +63,7 @@ namespace Mef_VisionFrame.调试设置.WPF
                 Border groupBox = CreatePluginGroupBox();
                 DockPanel groupDock = new DockPanel();
 
-                TextBlock title = cardFactory.CreateText(group.Key, 14, new SolidColorBrush(Color.FromRgb(0, 229, 255)));
+                TextBlock title = cardFactory.CreateText(group.Key, 14, "Accent.Primary");
                 title.FontWeight = FontWeights.Bold;
                 title.Margin = new Thickness(0, 0, 0, 8);
                 DockPanel.SetDock(title, Dock.Top);
@@ -89,14 +88,15 @@ namespace Mef_VisionFrame.调试设置.WPF
 
         private Border CreatePluginGroupBox()
         {
-            return new Border
+            Border box = new Border
             {
                 Margin = new Thickness(0, 0, 0, 12),
                 Padding = new Thickness(10),
-                BorderThickness = new Thickness(1),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(21, 116, 138)),
-                Background = new SolidColorBrush(Color.FromRgb(8, 18, 28))
+                BorderThickness = new Thickness(1)
             };
+            box.SetResourceReference(Border.BorderBrushProperty, "Line.Normal");
+            box.SetResourceReference(Border.BackgroundProperty, "Surface.PanelDeep");
+            return box;
         }
 
         private void RefreshProcessList(bool createIfEmpty)
@@ -112,7 +112,7 @@ namespace Mef_VisionFrame.调试设置.WPF
             if (Project.Instance.m_ProcessList == null || Project.Instance.m_ProcessList.Count == 0)
             {
                 currentProcess = null;
-                ProcessPanel.Children.Add(cardFactory.CreateText("暂无流程", 14, Brushes.OrangeRed));
+                ProcessPanel.Children.Add(cardFactory.CreateText("暂无流程", 14, "State.Fail"));
                 RefreshModuleList();
                 return;
             }
@@ -141,7 +141,7 @@ namespace Mef_VisionFrame.调试设置.WPF
 
             if (currentProcess == null)
             {
-                SelectedModulePanel.Children.Add(cardFactory.CreateText("请选择流程", 14, Brushes.OrangeRed));
+                SelectedModulePanel.Children.Add(cardFactory.CreateText("请选择流程", 14, "State.Fail"));
                 return;
             }
 
@@ -152,7 +152,7 @@ namespace Mef_VisionFrame.调试设置.WPF
 
             if (currentModules.Count == 0)
             {
-                SelectedModulePanel.Children.Add(cardFactory.CreateText("当前流程暂无模块，点击右侧模块容器添加", 14, new SolidColorBrush(Color.FromRgb(126, 230, 255))));
+                SelectedModulePanel.Children.Add(cardFactory.CreateText("当前流程暂无模块，点击右侧模块容器添加", 14, "Accent.Muted"));
                 SetStatus("当前流程：" + currentProcess.processInfo.ProcessName + "，模块数：0");
                 return;
             }

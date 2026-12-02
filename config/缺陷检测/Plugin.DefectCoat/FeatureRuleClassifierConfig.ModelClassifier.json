@@ -1,0 +1,11 @@
+{
+  "filePath": "D:\\项目\\模切项目\\茜恩\\die-cutter\\src\\frame\\Mef_VisionFrame\\bin\\Debug\\Config\\Plugin.DefectCoat\\FeatureRuleClassifierConfig.ModelClassifier",
+  "fileFullPath": "D:\\项目\\模切项目\\茜恩\\die-cutter\\src\\frame\\Mef_VisionFrame\\bin\\Debug\\Config\\Plugin.DefectCoat\\FeatureRuleClassifierConfig.ModelClassifier.json",
+  "ConfigPath": "D:\\项目\\模切项目\\茜恩\\die-cutter\\src\\frame\\Mef_VisionFrame\\bin\\Debug\\Config\\Plugin.DefectCoat\\FeatureRuleClassifierConfig.ModelClassifier.json",
+  "ModelPath": null,
+  "EnableCandidateCountLimit": true,
+  "MaxCandidateCount": 200,
+  "EnableMaxEnterClassifierLimit": true,
+  "MaxEnterClassifierCount": 20,
+  "OverflowClassName": "涂布不良"
+}

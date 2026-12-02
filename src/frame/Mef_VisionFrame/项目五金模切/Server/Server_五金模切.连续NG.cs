@@ -36,10 +36,6 @@ namespace Mef_VisionFrame
         private readonly Dictionary<int, Dictionary<string, int>> _defectReviewConsecutiveCounts =
             new Dictionary<int, Dictionary<string, int>>();
 
-        /// <summary>尺寸待检连续计数：键 = 尺寸项名。每片同一项最多 +1。</summary>
-        private readonly Dictionary<string, int> _sizeReviewConsecutiveCounts =
-            new Dictionary<string, int>();
-
         private readonly object _consecutiveLock = new object();
 
         /// <summary>
@@ -205,86 +201,6 @@ namespace Mef_VisionFrame
             return table;
         }
 
-        /// <summary>
-        /// 尺寸待检按片记录：命中项 +1（每片每项一次），未命中项归零。
-        /// 与外观不同，尺寸项在工位合成后才确定，所以由等待方在整片结论出来后调用一次。
-        /// </summary>
-        private void RecordSizeReviewFrame(List<SizeCraftStation_DieCuttingCut> allItems,
-            List<SizeCraftStation_DieCuttingCut> reviewItems)
-        {
-            if (allItems == null) allItems = new List<SizeCraftStation_DieCuttingCut>();
-            HashSet<string> pending = new HashSet<string>();
-            if (reviewItems != null)
-            {
-                foreach (SizeCraftStation_DieCuttingCut item in reviewItems)
-                {
-                    if (item != null && !string.IsNullOrEmpty(item.Name)) pending.Add(item.Name);
-                }
-            }
-
-            List<KeyValuePair<SizeCraftStation_DieCuttingCut, int>> triggers =
-                new List<KeyValuePair<SizeCraftStation_DieCuttingCut, int>>();
-            lock (_consecutiveLock)
-            {
-                HashSet<string> allNames = new HashSet<string>();
-                foreach (SizeCraftStation_DieCuttingCut item in allItems)
-                {
-                    if (item != null && !string.IsNullOrEmpty(item.Name)) allNames.Add(item.Name);
-                }
-                foreach (string key in new List<string>(_sizeReviewConsecutiveCounts.Keys))
-                {
-                    if (!allNames.Contains(key)) _sizeReviewConsecutiveCounts.Remove(key);
-                }
-
-                HashSet<string> counted = new HashSet<string>();
-                foreach (SizeCraftStation_DieCuttingCut item in allItems)
-                {
-                    if (item == null || string.IsNullOrEmpty(item.Name)) continue;
-                    if (!counted.Add(item.Name)) continue;   // 同名项每片只算一次
-                    int threshold = item.ReviewContinuousCount;
-                    if (threshold <= 0) { _sizeReviewConsecutiveCounts.Remove(item.Name); continue; }
-
-                    if (!pending.Contains(item.Name))
-                    {
-                        _sizeReviewConsecutiveCounts.Remove(item.Name);
-                        continue;
-                    }
-
-                    int count;
-                    _sizeReviewConsecutiveCounts.TryGetValue(item.Name, out count);
-                    count++;
-                    if (count < threshold)
-                    {
-                        _sizeReviewConsecutiveCounts[item.Name] = count;
-                        continue;
-                    }
-
-                    _sizeReviewConsecutiveCounts.Remove(item.Name);
-                    triggers.Add(new KeyValuePair<SizeCraftStation_DieCuttingCut, int>(item, count));
-                }
-            }
-
-            foreach (KeyValuePair<SizeCraftStation_DieCuttingCut, int> trigger in triggers)
-            {
-                SizeCraftStation_DieCuttingCut item = trigger.Key;
-                AppLog.Warn($"五金模切待检尺寸[{item.Name}]连续达到阈值{item.ReviewContinuousCount}");
-                TriggerSizeNg();
-                Data.SizeReviewCounters.AddContinuousTrigger();
-                WriteReviewContinuousAlarm("尺寸工位", item.Name,
-                    item.ReviewBJ_Continuous, item.ReviewTJ_Continuous,
-                    trigger.Value, item.ReviewContinuousCount);
-            }
-        }
-
-        /// <summary>本片不是待检：清掉尺寸连续待检，下一片重新从 0 开始。</summary>
-        private void ClearSizeReviewFrameCounts()
-        {
-            lock (_consecutiveLock)
-            {
-                _sizeReviewConsecutiveCounts.Clear();
-            }
-        }
-
         /// <summary>连续待检触发：停机优先，其次报警；两个都没勾只发脉冲，不写 TJBJ。</summary>
         private static void WriteReviewContinuousAlarm(string source, string name,
             bool alarmEnabled, bool stopEnabled, int count, int threshold)
@@ -303,7 +219,6 @@ namespace Mef_VisionFrame
                 _defectConsecutiveCounts.Clear();
                 _sizeConsecutiveCounts.Clear();
                 _defectReviewConsecutiveCounts.Clear();
-                _sizeReviewConsecutiveCounts.Clear();
             }
         }
     }

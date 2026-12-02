@@ -143,13 +143,20 @@ namespace Frame_UI.Wpf
             }
         }
 
-        /// <summary>分类标识色：未知分类回退到 Accent.Muted。</summary>
-        public static SolidColorBrush CategoryBrush(string category)
+        /// <summary>分类标识色对应的资源键：未知分类回退到 Accent.Muted。</summary>
+        public static string CategoryResourceKey(string category)
         {
-            UiColor color = ThemeService.ResolveCategoryColor(category);
-            var brush = new SolidColorBrush(Color.FromRgb(color.R, color.G, color.B));
-            brush.Freeze();
-            return brush;
+            if (!string.IsNullOrWhiteSpace(category))
+            {
+                foreach (var pair in ThemeService.Current.CategoryColors)
+                {
+                    if (category.IndexOf(pair.Key, StringComparison.Ordinal) >= 0)
+                    {
+                        return "Category." + pair.Key;
+                    }
+                }
+            }
+            return "Accent.Muted";
         }
 
         private static ResourceDictionary Load(string resourceName)
@@ -195,6 +202,12 @@ namespace Frame_UI.Wpf
             Add(d, "Button.Background", t.ButtonBg);
             Add(d, "Button.Border", t.ButtonBorder);
             Add(d, "Button.HoverBackground", t.ButtonHoverBg);
+
+            // 分类标识色同样登记为资源键：代码构建的图标才能跟随主题切换。
+            foreach (var pair in t.CategoryColors)
+            {
+                Add(d, "Category." + pair.Key, pair.Value);
+            }
 
             d["Font.Family"] = new FontFamily(t.FontFamily);
             d["Font.Size.Title"] = (double)t.FontSizeTitle;

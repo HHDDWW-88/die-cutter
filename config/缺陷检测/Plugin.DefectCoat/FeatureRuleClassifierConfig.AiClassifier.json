@@ -1,0 +1,7 @@
+{
+  "filePath": "D:\\项目\\模切项目\\茜恩\\die-cutter\\src\\frame\\Mef_VisionFrame\\bin\\Debug\\Config\\Plugin.DefectCoat\\FeatureRuleClassifierConfig.AiClassifier",
+  "fileFullPath": "D:\\项目\\模切项目\\茜恩\\die-cutter\\src\\frame\\Mef_VisionFrame\\bin\\Debug\\Config\\Plugin.DefectCoat\\FeatureRuleClassifierConfig.AiClassifier.json",
+  "ConfigPath": "D:\\项目\\模切项目\\茜恩\\die-cutter\\src\\frame\\Mef_VisionFrame\\bin\\Debug\\Config\\Plugin.DefectCoat\\FeatureRuleClassifierConfig.AiClassifier.json",
+  "ModelPath": null,
+  "Remark": "AI分类为整图接口，运行时传入原始图和候选缺陷集合。"
+}

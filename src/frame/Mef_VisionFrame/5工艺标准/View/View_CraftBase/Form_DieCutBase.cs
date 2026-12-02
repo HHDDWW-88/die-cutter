@@ -34,12 +34,10 @@ namespace Mef_VisionFrame
         List<DefectCraft_DieCuttingCut> currentReviewDefectCraft = null;
         List<string> l_CraftItems;
 
-        /// <summary>五金支持待检缺陷/待检尺寸；激光只隐藏两个页，不装配数据。</summary>
+        /// <summary>五金支持待检缺陷；激光隐藏该页，不装配数据。</summary>
         private bool supportsReviewCraft;
         private AntdUI.TabPage tabPageReviewDefect;
-        private AntdUI.TabPage tabPageReviewSize;
         private DataGridView dataGridView_ReviewDefect;
-        private DataGridView dataGridView_ReviewSize;
 
         /// <summary>当前左侧导航下标；-1 表示尚未完成首屏绑定。</summary>
         private int currentStationIndex = -1;
@@ -67,7 +65,6 @@ namespace Mef_VisionFrame
             InitTableColumns_SizeCraft();
             InitTableColumns_GlobalVariableitem();
             InitTableColumns_ReviewDefect();
-            InitTableColumns_ReviewSize();
             WireDirtyTracking();
         }
 
@@ -77,7 +74,6 @@ namespace Mef_VisionFrame
             dataGridView_Defect.CellValueChanged += Grid_CellValueChanged;
             dataGridView_SizeStation3.CellValueChanged += Grid_CellValueChanged;
             dataGridView_ReviewDefect.CellValueChanged += Grid_CellValueChanged;
-            dataGridView_ReviewSize.CellValueChanged += Grid_CellValueChanged;
             dataGridView_GlobalVariable.CellValueChanged += Grid_CellValueChanged;
         }
 
@@ -114,8 +110,8 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>
-        /// 待检页签只在五金显示；先创建再下发统一样式，避免运行时控件漏主题。
-        /// 激光机型的两个页在 Init 里保持隐藏。
+        /// 待检缺陷页签只在五金显示；先创建再下发统一样式，避免运行时控件漏主题。
+        /// 激光机型的该页在 Init 里保持隐藏。
         /// </summary>
         private void CreateReviewTabs()
         {
@@ -132,17 +128,6 @@ namespace Mef_VisionFrame
             tab_CraftTitle.Pages.Add(tabPageReviewDefect);
             tabPageReviewDefect.Visible = false;
 
-            tabPageReviewSize = new AntdUI.TabPage
-            {
-                Dock = DockStyle.Fill,
-                Name = "tabPageReviewSize",
-                Text = "待检尺寸",
-                TabIndex = 0,
-            };
-            dataGridView_ReviewSize = CreateReviewGrid("dataGridView_ReviewSize");
-            tabPageReviewSize.Controls.Add(dataGridView_ReviewSize);
-            tab_CraftTitle.Pages.Add(tabPageReviewSize);
-            tabPageReviewSize.Visible = false;
         }
 
         private static DataGridView CreateReviewGrid(string name)
@@ -192,7 +177,9 @@ namespace Mef_VisionFrame
             knownNamesStation1 = VM.M_CraftParam.GetKnownDefectNames(1);
             knownNamesStation3 = VM.M_CraftParam.GetKnownDefectNames(3);
             tabPageReviewDefect.Visible = false;
-            tabPageReviewSize.Visible = false;
+            // 待检列只对五金有意义，激光运行期不读取该标记
+            DataGridViewColumn reviewColumn = dataGridView_SizeStation3.Columns["ReviewEnabled"];
+            if (reviewColumn != null) reviewColumn.Visible = supportsReviewCraft;
 
             // 五金连续NG的报警/停机勾选目前不生效，只在五金界面标注；
             // 激光机型同一列是生效的，不能把提示加到共享窗体上。
@@ -1305,6 +1292,17 @@ namespace Mef_VisionFrame
                 DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter }
             });
 
+            dataGridView_SizeStation3.Columns.Add(new DataGridViewCheckBoxColumn
+            {
+                Name = "ReviewEnabled",
+                DataPropertyName = "ReviewEnabled",
+                HeaderText = "待检",
+                Width = 50,
+                SortMode = DataGridViewColumnSortMode.NotSortable,
+                DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter },
+                ToolTipText = "勾选后：该项超标准时判待检（人工复检），不再判 NG",
+            });
+
             dataGridView_SizeStation3.Columns.Add(new DataGridViewTextBoxColumn
             {
                 Name = "CalibrateCoeff",
@@ -1516,6 +1514,7 @@ namespace Mef_VisionFrame
             //table.Columns.Add("Enable");
             table.Columns.Add("Name");
             table.Columns.Add("Describe");
+            table.Columns.Add("ReviewEnabled");
             table.Columns.Add("CalibrateCoeff");
             table.Columns.Add("MeasureOffset");
             table.Columns.Add("CalcFormula", typeof(int));
@@ -1545,6 +1544,7 @@ namespace Mef_VisionFrame
                     //row.Enable,
                     row.Name,
                     row.Describe,
+                    row.ReviewEnabled,
                     row.CalibrateCoeff,
                     row.MeasureOffset,
                     row.CalcFormula,
@@ -1594,6 +1594,7 @@ namespace Mef_VisionFrame
                     //l_Craft[i].Enable = Convert.ToBoolean(dataGridView_SizeStation3.Rows[i].Cells[colIndex++].Value);
                     l_Craft[i].Name = Convert.ToString(dataGridView_SizeStation3.Rows[i].Cells[colIndex++].Value);
                     l_Craft[i].Describe = Convert.ToString(dataGridView_SizeStation3.Rows[i].Cells[colIndex++].Value);
+                    l_Craft[i].ReviewEnabled = Convert.ToBoolean(dataGridView_SizeStation3.Rows[i].Cells[colIndex++].Value);
 
                     l_Craft[i].CalibrateCoeff = Convert.ToDouble(dataGridView_SizeStation3.Rows[i].Cells[colIndex++].Value);
                     l_Craft[i].MeasureOffset = Convert.ToDouble(dataGridView_SizeStation3.Rows[i].Cells[colIndex++].Value);
@@ -1652,12 +1653,6 @@ namespace Mef_VisionFrame
                     suppressDirty = false;
                 }
                 BindGrid(dataGridView_SizeStation3, BuildTable_SizeCraftStation3(l_Craft));
-
-                // 待检尺寸是尺寸项的 1:1 投影：尺寸项增删/排序后必须同步刷新。
-                if (supportsReviewCraft)
-                {
-                    UpdateTable_ReviewSize(dataGridView_ReviewSize, l_Craft);
-                }
             }
         }
         private void ShowCraftContextMenu_SizeCraftStation3(bool hasSelected, int index)
@@ -1820,7 +1815,6 @@ namespace Mef_VisionFrame
             绑定表格容错(dataGridView_SizeStation3);
             绑定表格容错(dataGridView_GlobalVariable);
             绑定表格容错(dataGridView_ReviewDefect);
-            绑定表格容错(dataGridView_ReviewSize);
         }
 
         private void 绑定表格容错(DataGridView grid)
@@ -2175,103 +2169,6 @@ namespace Mef_VisionFrame
             });
         }
 
-        private void InitTableColumns_ReviewSize()
-        {
-            DataGridView dataGridView = dataGridView_ReviewSize;
-            if (dataGridView == null) return;
-
-            dataGridView.Columns.Clear();
-            dataGridView.AutoGenerateColumns = false;
-
-            dataGridView.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(250, 250, 250);
-            dataGridView.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(31, 35, 41);
-            dataGridView.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridView.DefaultCellStyle.SelectionBackColor = Color.FromArgb(230, 244, 255);
-            dataGridView.DefaultCellStyle.SelectionForeColor = Color.FromArgb(22, 119, 255);
-            dataGridView.DefaultCellStyle.Font = Font;
-
-            dataGridView.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "ID", DataPropertyName = "ID", HeaderText = "ID",
-                Width = 40, MinimumWidth = 40,
-                SortMode = DataGridViewColumnSortMode.NotSortable, ReadOnly = true,
-            });
-            dataGridView.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "Name", DataPropertyName = "Name", HeaderText = "检测项",
-                Width = 100, SortMode = DataGridViewColumnSortMode.NotSortable,
-                DefaultCellStyle = CenterCellStyle(), ReadOnly = true,
-            });
-            dataGridView.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "Describe", DataPropertyName = "Describe", HeaderText = "描述",
-                Width = 100, SortMode = DataGridViewColumnSortMode.NotSortable,
-                DefaultCellStyle = CenterCellStyle(), ReadOnly = true,
-            });
-            dataGridView.Columns.Add(new DataGridViewCheckBoxColumn
-            {
-                Name = "ReviewEnabled", DataPropertyName = "ReviewEnabled", HeaderText = "启用待检",
-                Width = 80, SortMode = DataGridViewColumnSortMode.NotSortable,
-                DefaultCellStyle = CenterCellStyle(),
-            });
-            dataGridView.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "ReviewStandardValue", DataPropertyName = "ReviewStandardValue", HeaderText = "待检标准值",
-                Width = 100, SortMode = DataGridViewColumnSortMode.NotSortable,
-                DefaultCellStyle = CenterCellStyle(),
-            });
-            dataGridView.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "ReviewTolLower", DataPropertyName = "ReviewTolLower", HeaderText = "待检下公差",
-                Width = 100, SortMode = DataGridViewColumnSortMode.NotSortable,
-                DefaultCellStyle = CenterCellStyle(),
-                ToolTipText = "勾选“启用待检”后，待检标准值与上下公差都要填写",
-            });
-            dataGridView.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "ReviewTolUpper", DataPropertyName = "ReviewTolUpper", HeaderText = "待检上公差",
-                Width = 100, SortMode = DataGridViewColumnSortMode.NotSortable,
-                DefaultCellStyle = CenterCellStyle(),
-                ToolTipText = "勾选“启用待检”后，待检标准值与上下公差都要填写",
-            });
-            dataGridView.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "ReviewContinuousCount", DataPropertyName = "ReviewContinuousCount", HeaderText = "连续待检阈值",
-                Width = 100, SortMode = DataGridViewColumnSortMode.NotSortable,
-                DefaultCellStyle = CenterCellStyle(),
-            });
-            dataGridView.Columns.Add(new DataGridViewCheckBoxColumn
-            {
-                Name = "ReviewBJ_Continuous", DataPropertyName = "ReviewBJ_Continuous", HeaderText = "连续待检报警",
-                Width = 90, SortMode = DataGridViewColumnSortMode.NotSortable,
-                DefaultCellStyle = CenterCellStyle(),
-            });
-            dataGridView.Columns.Add(new DataGridViewCheckBoxColumn
-            {
-                Name = "ReviewTJ_Continuous", DataPropertyName = "ReviewTJ_Continuous", HeaderText = "连续待检停机",
-                Width = 90, SortMode = DataGridViewColumnSortMode.NotSortable,
-                DefaultCellStyle = CenterCellStyle(),
-            });
-            dataGridView.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "ReviewAccumulateCount", DataPropertyName = "ReviewAccumulateCount", HeaderText = "累计待检阈值",
-                Width = 100, SortMode = DataGridViewColumnSortMode.NotSortable,
-                DefaultCellStyle = CenterCellStyle(),
-            });
-            dataGridView.Columns.Add(new DataGridViewCheckBoxColumn
-            {
-                Name = "ReviewBJ_Accumulate", DataPropertyName = "ReviewBJ_Accumulate", HeaderText = "累计待检报警",
-                Width = 90, SortMode = DataGridViewColumnSortMode.NotSortable,
-                DefaultCellStyle = CenterCellStyle(),
-            });
-            dataGridView.Columns.Add(new DataGridViewCheckBoxColumn
-            {
-                Name = "ReviewTJ_Accumulate", DataPropertyName = "ReviewTJ_Accumulate", HeaderText = "累计待检停机",
-                Width = 90, SortMode = DataGridViewColumnSortMode.NotSortable,
-                DefaultCellStyle = CenterCellStyle(),
-            });
-        }
-
         private static DataTable BuildTable_ReviewDefect(List<DefectCraft_DieCuttingCut> crafts)
         {
             DataTable table = new DataTable();
@@ -2397,8 +2294,8 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>
-        /// 保存前校验待检配置：冲突时阻止保存并列出具体行。
-        /// 尺寸：待检区间必须能覆盖到标准范围之外；缺陷：待检公式必须能覆盖到缺陷公式之外。
+        /// 保存前校验待检缺陷配置：冲突时阻止保存并列出具体行。
+        /// 缺陷：待检公式必须能覆盖到缺陷公式之外。
         /// </summary>
         public override bool ValidateBeforeSave()
         {
@@ -2462,7 +2359,6 @@ namespace Mef_VisionFrame
 
             List<string> conflicts = new List<string>();
             ValidateReviewDefectConflicts(conflicts);
-            ValidateReviewSizeConflicts(conflicts);
 
             if (conflicts.Count == 0) return true;
 
@@ -2654,164 +2550,11 @@ namespace Mef_VisionFrame
             }
         }
 
-        private void ValidateReviewSizeConflicts(List<string> conflicts)
-        {
-            List<SizeCraftStation_DieCuttingCut> items = VM.M_CraftParam.l_SizeCraftStation_3;
-            if (items == null) return;
-
-            foreach (SizeCraftStation_DieCuttingCut item in items)
-            {
-                if (item == null || !item.ReviewEnabled) continue;
-
-                if (item.ReviewTolLower < 0 || item.ReviewTolUpper < 0)
-                {
-                    conflicts.Add($"待检尺寸【{item.Name}】：公差不能为负。");
-                    continue;
-                }
-
-                if (item.ReviewStandardValue == 0 || item.ReviewTolLower <= 0 || item.ReviewTolUpper <= 0)
-                {
-                    conflicts.Add($"待检尺寸【{item.Name}】：已启用待检，但待检标准值/上公差/下公差未填全。");
-                    continue;
-                }
-
-                double stdLower = item.StandardValue - item.DBTolLower;
-                double stdUpper = item.StandardValue + item.DBTolUpper;
-                double reviewLower = item.ReviewStandardValue - item.ReviewTolLower;
-                double reviewUpper = item.ReviewStandardValue + item.ReviewTolUpper;
-
-                // 待检带完全落在标准范围内时，超标准的值只会走 NG，待检永远不生效。
-                if (reviewLower >= stdLower && reviewUpper <= stdUpper)
-                {
-                    conflicts.Add(
-                        $"待检尺寸【{item.Name}】：待检区间[{reviewLower:0.###}, {reviewUpper:0.###}]" +
-                        $"完全落在标准范围[{stdLower:0.###}, {stdUpper:0.###}]内，启用后不会产生待检。");
-                }
-            }
-        }
-
         private void dataGridView_ReviewDefect_CellMouseClick(object sender, DataGridViewCellMouseEventArgs e)
         {
             if (e.Button != MouseButtons.Right) return;
             ShowCraftContextMenu_ReviewDefects(dataGridView_ReviewDefect,
                 currentReviewDefectCraft, e.RowIndex >= 0, e.RowIndex);
-        }
-
-        private static DataTable BuildTable_ReviewSize(List<SizeCraftStation_DieCuttingCut> crafts)
-        {
-            DataTable table = new DataTable();
-            table.Columns.Add("ID");
-            table.Columns.Add("Name");
-            table.Columns.Add("Describe");
-            table.Columns.Add("ReviewEnabled");
-            table.Columns.Add("ReviewStandardValue");
-            table.Columns.Add("ReviewTolLower");
-            table.Columns.Add("ReviewTolUpper");
-            table.Columns.Add("ReviewContinuousCount");
-            table.Columns.Add("ReviewBJ_Continuous");
-            table.Columns.Add("ReviewTJ_Continuous");
-            table.Columns.Add("ReviewAccumulateCount");
-            table.Columns.Add("ReviewBJ_Accumulate");
-            table.Columns.Add("ReviewTJ_Accumulate");
-
-            if (crafts != null)
-            {
-                foreach (SizeCraftStation_DieCuttingCut row in crafts)
-                {
-                    if (row == null) continue;
-
-                    // 未启用行把尺寸项标准值显示出来作为录入提示；保存时未启用行不写回，
-                    // 避免把某次尺寸标准固化成待检标准。
-                    double standard = row.ReviewStandardValue;
-                    if (standard == 0 && row.ReviewTolLower == 0 && row.ReviewTolUpper == 0)
-                    {
-                        standard = row.StandardValue;
-                    }
-
-                    table.Rows.Add(row.Id, row.Name, row.Describe, row.ReviewEnabled, standard,
-                        row.ReviewTolLower, row.ReviewTolUpper,
-                        row.ReviewContinuousCount, row.ReviewBJ_Continuous, row.ReviewTJ_Continuous,
-                        row.ReviewAccumulateCount, row.ReviewBJ_Accumulate, row.ReviewTJ_Accumulate);
-                }
-            }
-            return table;
-        }
-
-        private void UpdateTable_ReviewSize(DataGridView dataGridView, List<SizeCraftStation_DieCuttingCut> crafts)
-        {
-            if (dataGridView == null) return;
-            BindGrid(dataGridView, BuildTable_ReviewSize(crafts));
-        }
-
-        private static bool GetBuildTable_ReviewSize(DataGridView dataGridView, List<SizeCraftStation_DieCuttingCut> crafts)
-        {
-            if (dataGridView == null || crafts == null) return false;
-            // 未显示/未绑定的表格没有行，也就没有可写回的编辑；直接视为成功。
-            if (dataGridView.Rows.Count == 0) return true;
-            if (dataGridView.Rows.Count != crafts.Count)
-            {
-                MessageBox.Show($"表格行数({dataGridView.Rows.Count})与配方项数({crafts.Count})不一致，未写回。", "取消保存");
-                return false;
-            }
-
-            bool success = true;
-            int colIndex = 0;
-            string rowID = "";
-            string colName = "";
-            try
-            {
-                int count = crafts.Count;
-                for (int i = 0; i < count; i++)
-                {
-                    SizeCraftStation_DieCuttingCut craft = crafts[i];
-                    if (craft == null) continue;
-
-                    rowID = craft.Id.ToString();
-                    colIndex = 0;
-                    craft.Id = Convert.ToInt32(dataGridView.Rows[i].Cells[colIndex++].Value);
-                    colIndex++; // 检测项只读
-                    colIndex++; // 描述只读
-                    bool enabled = Convert.ToBoolean(dataGridView.Rows[i].Cells[colIndex++].Value);
-
-                    double standard = Convert.ToDouble(dataGridView.Rows[i].Cells[colIndex++].Value);
-                    double lower = Convert.ToDouble(dataGridView.Rows[i].Cells[colIndex++].Value);
-                    double upper = Convert.ToDouble(dataGridView.Rows[i].Cells[colIndex++].Value);
-
-                    if (lower < 0 || upper < 0)
-                    {
-                        MessageBox.Show($"行【{rowID}】待检下/上公差不能为负，已跳过该行", "取消保存");
-                        success = false;
-                        colIndex += 6; // 连续/累计 6 列
-                        continue;
-                    }
-
-                    craft.ReviewEnabled = enabled;
-                    craft.ReviewTolLower = lower;
-                    craft.ReviewTolUpper = upper;
-                    // 启用行把表格里的标准值写回（未填时显示的是尺寸项标准值提示）；
-                    // 未启用且没有公差的行不写，避免把过期尺寸标准固化成待检标准。
-                    if (enabled || lower > 0 || upper > 0)
-                    {
-                        craft.ReviewStandardValue = standard;
-                    }
-
-                    craft.ReviewContinuousCount = Convert.ToInt32(dataGridView.Rows[i].Cells[colIndex++].Value);
-                    craft.ReviewBJ_Continuous = Convert.ToBoolean(dataGridView.Rows[i].Cells[colIndex++].Value);
-                    craft.ReviewTJ_Continuous = Convert.ToBoolean(dataGridView.Rows[i].Cells[colIndex++].Value);
-                    craft.ReviewAccumulateCount = Convert.ToInt32(dataGridView.Rows[i].Cells[colIndex++].Value);
-                    craft.ReviewBJ_Accumulate = Convert.ToBoolean(dataGridView.Rows[i].Cells[colIndex++].Value);
-                    craft.ReviewTJ_Accumulate = Convert.ToBoolean(dataGridView.Rows[i].Cells[colIndex++].Value);
-                }
-            }
-            catch (Exception)
-            {
-                colIndex = colIndex - 1;
-                if (colIndex < 0) return false;
-                if (dataGridView?.Columns?.Count > colIndex) colName = dataGridView.Columns[colIndex].HeaderText;
-                MessageBox.Show($"行【{rowID}】列【{colName}】\r\n数据类型格式输入错误", "取消保存");
-                return false;
-            }
-            return success;
         }
 
         #endregion
@@ -2860,7 +2603,6 @@ namespace Mef_VisionFrame
             dataGridView_Defect.EndEdit();
             dataGridView_SizeStation3.EndEdit();
             dataGridView_ReviewDefect.EndEdit();
-            dataGridView_ReviewSize.EndEdit();
             dataGridView_GlobalVariable.EndEdit();
         }
 
@@ -2909,7 +2651,6 @@ namespace Mef_VisionFrame
             tabPage3.Visible = false;
             tabPage4.Visible = false;
             tabPageReviewDefect.Visible = false;
-            tabPageReviewSize.Visible = false;
 
             // 每路相机：只显示该相机的全局变量表
             if (index < camCount)
@@ -2947,17 +2688,9 @@ namespace Mef_VisionFrame
                 tabPage2.Visible = true;
                 tabPage3.Visible = true;
                 tabPage3.Text = VM.M_CraftParam.GetDefectTabTitle(3);
-                if (supportsReviewCraft)
-                {
-                    tabPageReviewSize.Visible = true;
-                }
 
                 UpdateTable_SizeCraftStation3(VM.M_CraftParam.l_SizeCraftStation_3);
                 UpdateTable_DefectCrafts(dataGridView_Defect, VM.M_CraftParam.l_DefectCraftStation_3);
-                if (supportsReviewCraft)
-                {
-                    UpdateTable_ReviewSize(dataGridView_ReviewSize, VM.M_CraftParam.l_SizeCraftStation_3);
-                }
                 tab_CraftTitle.SelectTab(tabPage2);
                 currentStationIndex = index;
                 return;
@@ -3001,10 +2734,6 @@ namespace Mef_VisionFrame
             {
                 ok = GetBuildTable_SizeCraftStation3(VM.M_CraftParam.l_SizeCraftStation_3);
                 ok &= GetBuildTable_DefectCraft(dataGridView_Defect, VM.M_CraftParam.l_DefectCraftStation_3);
-                if (supportsReviewCraft)
-                {
-                    ok &= GetBuildTable_ReviewSize(dataGridView_ReviewSize, VM.M_CraftParam.l_SizeCraftStation_3);
-                }
             }
             else
             {

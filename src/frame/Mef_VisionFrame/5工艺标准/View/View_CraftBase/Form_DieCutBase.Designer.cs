@@ -482,7 +482,7 @@ namespace Mef_VisionFrame
             this.tabPage2.Name = "tabPage2";
             this.tabPage2.Size = new System.Drawing.Size(1084, 538);
             this.tabPage2.TabIndex = 0;
-            this.tabPage2.Text = "尺寸检测（工位）";
+            this.tabPage2.Text = "尺寸测量";
             // 
             // dataGridView_SizeStation3
             // 

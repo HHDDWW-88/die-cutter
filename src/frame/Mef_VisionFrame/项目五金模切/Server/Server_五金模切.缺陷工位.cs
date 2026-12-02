@@ -101,7 +101,7 @@ namespace Mef_VisionFrame
                 return new DefectFrameResult();
             }
 
-            // 工位3缺陷不参与待检：待检页只在缺陷检测工位（上下线扫），尺寸项另走待检尺寸。
+            // 工位3缺陷不参与待检：待检页只在缺陷检测工位（上下线扫），尺寸项另按尺寸表勾选判定。
             return JudgeItems(product.ngDefectResults, name => craft.Get_Station3_DefectCrafts(name),
                 null,
                 camIndex, camName, window, false, product.productDataResult.DefectData,

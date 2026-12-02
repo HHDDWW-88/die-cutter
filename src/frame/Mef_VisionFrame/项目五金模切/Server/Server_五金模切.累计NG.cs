@@ -36,10 +36,6 @@ namespace Mef_VisionFrame
         private readonly Dictionary<string, int> _station1DefectReviewCumulativeCounts =
             new Dictionary<string, int>();
 
-        /// <summary>尺寸待检累计计数：键 = 尺寸项名。按片每项 +1。</summary>
-        private readonly Dictionary<string, int> _station3SizeReviewCumulativeCounts =
-            new Dictionary<string, int>();
-
         private readonly object _cumulativeNgLock = new object();
 
         /// <summary>
@@ -164,25 +160,6 @@ namespace Mef_VisionFrame
             }
         }
 
-        /// <summary>尺寸按片累计待检：每片每项最多 +1。</summary>
-        private void CountCumulativeReviewForSize(List<SizeCraftStation_DieCuttingCut> reviewItems, string source)
-        {
-            if (reviewItems == null || reviewItems.Count == 0) return;
-
-            lock (_cumulativeNgLock)
-            {
-                HashSet<string> seen = new HashSet<string>();
-                foreach (SizeCraftStation_DieCuttingCut item in reviewItems)
-                {
-                    if (item == null || string.IsNullOrEmpty(item.Name) || !seen.Add(item.Name)) continue;
-
-                    CountOneCumulativeReview(_station3SizeReviewCumulativeCounts, item.Name,
-                        item.ReviewAccumulateCount, item.ReviewBJ_Accumulate, item.ReviewTJ_Accumulate,
-                        source, Data.SizeReviewCounters);
-                }
-            }
-        }
-
         /// <summary>
         /// 计一次累计待检。阈值 ≤ 0 或报警/停机都没勾选时，该项不监视（与累计NG一致）；
         /// 触发后计数归零，重新累计。
@@ -223,7 +200,6 @@ namespace Mef_VisionFrame
                 _station3DefectCumulativeNgCounts.Clear();
                 _station3SizeCumulativeNgCounts.Clear();
                 _station1DefectReviewCumulativeCounts.Clear();
-                _station3SizeReviewCumulativeCounts.Clear();
             }
         }
     }

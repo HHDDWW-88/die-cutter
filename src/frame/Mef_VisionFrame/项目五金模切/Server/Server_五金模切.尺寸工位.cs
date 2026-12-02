@@ -121,23 +121,16 @@ namespace Mef_VisionFrame
 
             if (product.showHalconGroup == null || product.showHalconGroup.Count == 0)
             {
-                // 本路径补的 NG 也要重置连续待检，避免恢复后接上故障前的计数
-                if (SettleAndEnqueue(frameId, Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸, true,
-                    Frame_Core.业务参数类.SettlementSource.ServerJudge, "尺寸产品缺少显示窗口"))
-                {
-                    ClearSizeReviewFrameCounts();
-                }
+                SettleAndEnqueue(frameId, Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸, true,
+                    Frame_Core.业务参数类.SettlementSource.ServerJudge, "尺寸产品缺少显示窗口");
                 return;
             }
 
             int camIndex = ResolveCamIndex(role, occurrence);
             if (camIndex < 0)
             {
-                if (SettleAndEnqueue(frameId, Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸, true,
-                    Frame_Core.业务参数类.SettlementSource.ServerJudge, "尺寸相机下标解析失败"))
-                {
-                    ClearSizeReviewFrameCounts();
-                }
+                SettleAndEnqueue(frameId, Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸, true,
+                    Frame_Core.业务参数类.SettlementSource.ServerJudge, "尺寸相机下标解析失败");
                 return;
             }
 
@@ -215,26 +208,6 @@ namespace Mef_VisionFrame
                         // 生产总片数在 SettleAndEnqueue 的尺寸出口统一累计，这里只记片分布
                         CountSizeDistribution(group);
 
-                        // 待检计数只在整片待检且认领成功后执行；NG/OK 清连续待检。
-                        // 计数/报警失败不能影响已入队的本片结论，孤立在 try 里。
-                        if (isReview)
-                        {
-                            try
-                            {
-                                Data.SizeReviewCounters.AddHit(reviewItems.Count);
-                                RecordSizeReviewFrame(Data.Craft == null ? null : Data.Craft.Get_Station3_SizeCrafts_Runtime(), reviewItems);
-                                CountCumulativeReviewForSize(reviewItems, "尺寸工位");
-                            }
-                            catch (Exception reviewEx)
-                            {
-                                AppLog.Error($"五金模切尺寸待检计数异常，相机：{product.CamName}\r\n{reviewEx}");
-                            }
-                        }
-                        else
-                        {
-                            ClearSizeReviewFrameCounts();
-                        }
-
                         // 累计 NG 按"片"计：三路里同一检测项只算一次
                         List<string> ngDefectNames = new List<string>();
                         foreach (SizeDectectProduct item in group.Products.Values)
@@ -268,7 +241,6 @@ namespace Mef_VisionFrame
                     if (EnqueueSizeResult(frameId, Frame_Core.业务参数类.FrameSettlementState.Ng))
                     {
                         WriteSizeSendLog(frameId, Frame_Core.业务参数类.FrameSettlementState.Ng);
-                        ClearSizeReviewFrameCounts();
 
                         // 界面这一片不能丢：良率、分布、过程数据三处都要留痕。
                         // 生产总片数与 NG 数由尺寸结算出口统一累计，这里只补分布与面板行。
@@ -293,7 +265,6 @@ namespace Mef_VisionFrame
                         Frame_Core.业务参数类.FrameSettlementState.Ng,
                         Frame_Core.业务参数类.SettlementSource.ServerJudge,
                         "尺寸工位异常：" + ex.Message);
-                    ClearSizeReviewFrameCounts();
                 }
                 else
                 {
@@ -374,7 +345,6 @@ namespace Mef_VisionFrame
                 SettleAndEnqueue(frameId, Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸,
                     Frame_Core.业务参数类.FrameSettlementState.Ng,
                     Frame_Core.业务参数类.SettlementSource.Route, "尺寸组超时未凑齐");
-                ClearSizeReviewFrameCounts();
             }
         }
 
@@ -640,7 +610,7 @@ namespace Mef_VisionFrame
 
                 isNG |= sizeInfo.IsNG;
                 if (sizeInfo.IsNG && ngSizeNames != null) ngSizeNames.Add(sizeInfo.Name);
-                if (!sizeInfo.IsNG && sizeInfo.IsReview) reviewItems.Add(item);
+                if (sizeInfo.IsReview) reviewItems.Add(item);
 
                 sizeRow.Add(new RowData { dataStr = sizeInfo.DataResult.ToString(), resultType = sizeInfo.resultType });
             }
@@ -787,8 +757,8 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>
-        /// 尺寸项的公共判定：先看是否落在标准范围内；范围外再看“启用待检”的待检区间，
-        /// 待检也不命中则判 NG（剔片开关不参与尺寸判定，计算失败同样按 NG）。
+        /// 尺寸项的公共判定：落在标准范围内判 OK；超差且勾选“待检”判待检，否则 NG。
+        /// 计算失败没有有效测量值，即使勾选待检也按 NG。
         /// 单路项与跨相机项共用，保证两种项的判定和统计口径完全一样。
         /// </summary>
         private void ApplySizeJudgment(SizeInfo sizeInfo, SizeCraftStation_DieCuttingCut item,
@@ -801,18 +771,12 @@ namespace Mef_VisionFrame
                 && sizeInfo.DataResult <= sizeInfo.upperLimitValue
                 && sizeInfo.DataResult >= sizeInfo.lowerLimitValue;
 
-            // 待检三要素：启用 + 标准值已填 + 上下公差都大于 0；任一缺失视为未配置，跳过待检。
-            bool reviewReady = item.ReviewEnabled
-                && item.ReviewStandardValue != 0
-                && item.ReviewTolLower > 0
-                && item.ReviewTolUpper > 0;
-            bool inReview = reviewReady && calcOk
-                && sizeInfo.DataResult >= item.ReviewStandardValue - item.ReviewTolLower
-                && sizeInfo.DataResult <= item.ReviewStandardValue + item.ReviewTolUpper;
+            // 合片判定只看标准范围；超差项再按配方勾选决定待检还是 NG。
+            bool review = !inStandard && calcOk && item.ReviewEnabled;
 
             sizeInfo.IsOverspecification = !inStandard;
-            sizeInfo.IsReview = !inStandard && inReview;
-            sizeInfo.IsNG = !inStandard && !inReview;
+            sizeInfo.IsReview = review;
+            sizeInfo.IsNG = !inStandard && !review;
 
             sizeInfo.resultType = sizeInfo.IsNG ? ResultType.NG
                 : sizeInfo.IsReview ? ResultType.Warn : ResultType.OK;

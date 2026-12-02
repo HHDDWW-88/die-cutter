@@ -140,8 +140,6 @@ namespace Mef_VisionFrame
 
         /// <summary>缺陷工位待检事件计数（命中/连续触发/累计触发）。</summary>
         public ReviewStatCounters DefectReviewCounters { get; } = new ReviewStatCounters();
-        /// <summary>尺寸工位待检事件计数。</summary>
-        public ReviewStatCounters SizeReviewCounters { get; } = new ReviewStatCounters();
 
         /// <summary>尺寸曲线：键是配方里的尺寸项 Name。</summary>
         public Dictionary<string, ScotPotUIUser> chartUIUser { get; } = new Dictionary<string, ScotPotUIUser>();
@@ -154,20 +152,17 @@ namespace Mef_VisionFrame
         public ConcurrentDictionary<string, int> SizeDefectCounts { get; } = new ConcurrentDictionary<string, int>();
 
         /// <summary>
-        /// 统计表固定行：总数/OK数/NG数 + 三个待检事件行（命中/连续触发/累计触发），
+        /// 统计表固定行：总数/OK数/NG数；缺陷工位另有三个待检事件行。
         /// 下面才是各检测项占了多少片。尺寸工位的总数 = 生产总片数（结算出口累计），外观仍取帧号。
         /// </summary>
         public const string StatTotal = "总数";
         public const string StatOk = "OK数";
         public const string StatNg = "NG数";
 
-        // 六个待检事件计数行：口径是“命中/触发次数”，不是片数，因此占比列固定显示“—”。
+        // 三个缺陷待检事件计数行：口径是“命中/触发次数”，不是片数，因此占比列固定显示“—”。
         public const string StatReviewDefectHit = "缺陷待检数";
         public const string StatReviewDefectContinuous = "连续缺陷待检数";
         public const string StatReviewDefectAccumulate = "累计缺陷待检数";
-        public const string StatReviewSizeHit = "尺寸待检数";
-        public const string StatReviewSizeContinuous = "连续尺寸待检数";
-        public const string StatReviewSizeAccumulate = "累计尺寸待检数";
 
         /// <summary>
         /// 把累计计数刷进两张统计表。必须在界面线程调用（由 UC 的刷新定时器驱动），
@@ -175,13 +170,13 @@ namespace Mef_VisionFrame
         /// </summary>
         public void ApplyCounts()
         {
-            ApplyCountsTo(DefectStation_BindingDatas, DefectCounts, Station1_StatisticalData, DefectReviewCounters, false);
-            ApplyCountsTo(SizeStation_BindingDatas, SizeDefectCounts, Station3_StatisticalData, SizeReviewCounters, true);
+            ApplyCountsTo(DefectStation_BindingDatas, DefectCounts, Station1_StatisticalData, DefectReviewCounters);
+            ApplyCountsTo(SizeStation_BindingDatas, SizeDefectCounts, Station3_StatisticalData, null);
         }
 
         private static void ApplyCountsTo(BindingList<QualityData> rows,
             ConcurrentDictionary<string, int> counts, StatisticalData data,
-            ReviewStatCounters reviewCounters, bool isSizeStation)
+            ReviewStatCounters reviewCounters)
         {
             double total = data?.SumupCount ?? 0;
             double okCount = data?.OKCount ?? 0;
@@ -204,7 +199,7 @@ namespace Mef_VisionFrame
                 if (row.Name == StatTotal) count = total;
                 else if (row.Name == StatOk) count = okCount;
                 else if (row.Name == StatNg) count = ngCount;
-                else if (TryGetReviewStatValue(row.Name, reviewCounters, isSizeStation, out count))
+                else if (TryGetReviewStatValue(row.Name, reviewCounters, out count))
                 {
                     // 事件计数不是片数，和总数相除会超过 100%，不显示占比
                     ratioOverride = "—";
@@ -223,20 +218,11 @@ namespace Mef_VisionFrame
             }
         }
 
-        /// <summary>六个待检事件行的取值；行名按工位区分，避免缺陷表里出现尺寸计数。</summary>
-        private static bool TryGetReviewStatValue(string name, ReviewStatCounters counters,
-            bool isSizeStation, out double value)
+        /// <summary>缺陷待检事件行的取值。</summary>
+        private static bool TryGetReviewStatValue(string name, ReviewStatCounters counters, out double value)
         {
             value = 0;
             if (counters == null || string.IsNullOrEmpty(name)) return false;
-
-            if (isSizeStation)
-            {
-                if (name == StatReviewSizeHit) { value = counters.Hit; return true; }
-                if (name == StatReviewSizeContinuous) { value = counters.Continuous; return true; }
-                if (name == StatReviewSizeAccumulate) { value = counters.Accumulate; return true; }
-                return false;
-            }
 
             if (name == StatReviewDefectHit) { value = counters.Hit; return true; }
             if (name == StatReviewDefectContinuous) { value = counters.Continuous; return true; }
@@ -244,23 +230,14 @@ namespace Mef_VisionFrame
             return false;
         }
 
-        private static void AddReviewRows(IList<QualityData> rows, ReviewStatCounters counters, bool isSizeStation)
+        private static void AddReviewRows(IList<QualityData> rows, ReviewStatCounters counters)
         {
             long hit = counters?.Hit ?? 0;
             long continuous = counters?.Continuous ?? 0;
             long accumulate = counters?.Accumulate ?? 0;
-            if (isSizeStation)
-            {
-                rows.Add(new QualityData { Name = StatReviewSizeHit, Count = (int)hit, Ratio = "—" });
-                rows.Add(new QualityData { Name = StatReviewSizeContinuous, Count = (int)continuous, Ratio = "—" });
-                rows.Add(new QualityData { Name = StatReviewSizeAccumulate, Count = (int)accumulate, Ratio = "—" });
-            }
-            else
-            {
-                rows.Add(new QualityData { Name = StatReviewDefectHit, Count = (int)hit, Ratio = "—" });
-                rows.Add(new QualityData { Name = StatReviewDefectContinuous, Count = (int)continuous, Ratio = "—" });
-                rows.Add(new QualityData { Name = StatReviewDefectAccumulate, Count = (int)accumulate, Ratio = "—" });
-            }
+            rows.Add(new QualityData { Name = StatReviewDefectHit, Count = (int)hit, Ratio = "—" });
+            rows.Add(new QualityData { Name = StatReviewDefectContinuous, Count = (int)continuous, Ratio = "—" });
+            rows.Add(new QualityData { Name = StatReviewDefectAccumulate, Count = (int)accumulate, Ratio = "—" });
         }
 
         /// <summary>
@@ -289,7 +266,7 @@ namespace Mef_VisionFrame
                 Ratio = total > 0 ? (ngCount / total * 100).ToString("0.00") + "%" : "",
             });
 
-            AddReviewRows(rows, isSizeStation ? SizeReviewCounters : DefectReviewCounters, isSizeStation);
+            if (!isSizeStation) AddReviewRows(rows, DefectReviewCounters);
 
             foreach (KeyValuePair<string, int> item in counts)
             {
@@ -418,7 +395,6 @@ namespace Mef_VisionFrame
             Station1_StatisticalData = new StatisticalData();
             Station3_StatisticalData = new StatisticalData();
             DefectReviewCounters.Reset();
-            SizeReviewCounters.Reset();
         }
 
         #endregion
@@ -452,7 +428,6 @@ namespace Mef_VisionFrame
             Station1_StatisticalData = new StatisticalData();
             Station3_StatisticalData = new StatisticalData();
             DefectReviewCounters.Reset();
-            SizeReviewCounters.Reset();
 
             DefectCounts.Clear();
             SizeDefectCounts.Clear();
@@ -469,7 +444,7 @@ namespace Mef_VisionFrame
             rows.Add(new QualityData { Name = StatTotal, Count = 0, Ratio = "" });
             rows.Add(new QualityData { Name = StatOk, Count = 0, Ratio = "" });
             rows.Add(new QualityData { Name = StatNg, Count = 0, Ratio = "" });
-            AddReviewRows(rows, new ReviewStatCounters(), isSizeStation);
+            if (!isSizeStation) AddReviewRows(rows, new ReviewStatCounters());
 
             foreach (string name in names)
             {
@@ -482,15 +457,10 @@ namespace Mef_VisionFrame
         private static bool IsFixedStatRowName(string name, bool isSizeStation)
         {
             if (name == StatTotal || name == StatOk || name == StatNg) return true;
-            if (isSizeStation)
-            {
-                return name == StatReviewSizeHit
-                    || name == StatReviewSizeContinuous
-                    || name == StatReviewSizeAccumulate;
-            }
-            return name == StatReviewDefectHit
-                || name == StatReviewDefectContinuous
-                || name == StatReviewDefectAccumulate;
+            return !isSizeStation
+                && (name == StatReviewDefectHit
+                    || name == StatReviewDefectContinuous
+                    || name == StatReviewDefectAccumulate);
         }
 
         #endregion

@@ -224,84 +224,11 @@ namespace Frame_Core
         }
         #endregion
 
-        #region 待检尺寸配置
-        // 待检区间 = [ReviewStandardValue - ReviewTolLower, ReviewStandardValue + ReviewTolUpper]。
-        // ReviewEnabled=true 且标准值≠0、上下公差都>0 才启用；负公差非法。待检尺寸表是尺寸项的 1:1 投影，不另建列表。
-
-        private double _reviewStandardValue = 0;
-        /// <summary>待检标准值</summary>
-        public double ReviewStandardValue
-        {
-            get => _reviewStandardValue;
-            set { _reviewStandardValue = value; }
-        }
-
-        private double _reviewTolLower = 0;
-        /// <summary>待检下公差</summary>
-        public double ReviewTolLower
-        {
-            get => _reviewTolLower;
-            set { _reviewTolLower = value; }
-        }
-
-        private double _reviewTolUpper = 0;
-        /// <summary>待检上公差</summary>
-        public double ReviewTolUpper
-        {
-            get => _reviewTolUpper;
-            set { _reviewTolUpper = value; }
-        }
-
-        private int _reviewContinuousCount = 0;
-        /// <summary>连续待检阈值；<=0 不监视</summary>
-        public int ReviewContinuousCount
-        {
-            get => _reviewContinuousCount;
-            set { _reviewContinuousCount = value; }
-        }
-
-        private bool _reviewBJ_Continuous = false;
-        /// <summary>连续待检报警</summary>
-        public bool ReviewBJ_Continuous
-        {
-            get => _reviewBJ_Continuous;
-            set { _reviewBJ_Continuous = value; }
-        }
-
-        private bool _reviewTJ_Continuous = false;
-        /// <summary>连续待检停机</summary>
-        public bool ReviewTJ_Continuous
-        {
-            get => _reviewTJ_Continuous;
-            set { _reviewTJ_Continuous = value; }
-        }
-
-        private int _reviewAccumulateCount = 0;
-        /// <summary>累计待检阈值；<=0 不监视</summary>
-        public int ReviewAccumulateCount
-        {
-            get => _reviewAccumulateCount;
-            set { _reviewAccumulateCount = value; }
-        }
-
-        private bool _reviewBJ_Accumulate = false;
-        /// <summary>累计待检报警</summary>
-        public bool ReviewBJ_Accumulate
-        {
-            get => _reviewBJ_Accumulate;
-            set { _reviewBJ_Accumulate = value; }
-        }
-
-        private bool _reviewTJ_Accumulate = false;
-        /// <summary>累计待检停机</summary>
-        public bool ReviewTJ_Accumulate
-        {
-            get => _reviewTJ_Accumulate;
-            set { _reviewTJ_Accumulate = value; }
-        }
+        #region 待检配置
+        // 勾选后：该尺寸项超出标准范围时判待检（人工复检），而不是 NG。
 
         private bool _reviewEnabled = false;
-        /// <summary>启用待检尺寸：启用后要求待检标准值与上下公差都已填写。</summary>
+        /// <summary>待检：超标准时判待检而非 NG。</summary>
         public bool ReviewEnabled
         {
             get => _reviewEnabled;
