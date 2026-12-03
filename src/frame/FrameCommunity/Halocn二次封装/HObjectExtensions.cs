@@ -272,9 +272,9 @@ namespace FrameCommunity.Halocn二次封装
         /// <returns></returns>
         public bool IsTimeOut()
         {
-            if (timeOutTime >= DateTime.Now)
-                return true;
-            return false;
+            // 到期时间早于当前时间才算超时。原来的 >= 写反了：
+            // 清理时会把刚加入的记录删掉，真正过期的记录反而永久保留。
+            return timeOutTime <= DateTime.Now;
         }
     }
 }

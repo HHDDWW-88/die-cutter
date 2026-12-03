@@ -132,8 +132,10 @@ namespace Frame_Core
                 }
 
 
-                //释放
-                if (target_DisposeQueue.DataQueue.Count > target_DisposeQueue.QueueReserveCount)
+                //释放：队列里只保留最新 1 张。显示控件 ShowWindowInfo 仍引用最近显示的那张图，
+                //立即释放会让缩放/重绘拿到已销毁的 HObject；但保留 5 张（原逻辑）等于每条流
+                //永久驻留 5 张大图（线扫原图 56MB、拼接图约 118MB），整机稳态可达数 GB。
+                if (target_DisposeQueue.DataQueue.Count > 1)
                 {
                     target_DisposeQueue.DataQueue.Dequeue()?.Dispose();
                 }
@@ -177,7 +179,9 @@ namespace Frame_Core
                                 }
                                 try
                                 {
-                                    //showHalconWindow.Dispose();
+                                    // Copy() 是假克隆（共享同一 HObject，只加引用计数），
+                                    // 截图用完必须释放，否则原图的引用计数永远归不了零。
+                                    showHalconWindow?.Dispose();
                                 }
                                 catch (Exception ex)
                                 {

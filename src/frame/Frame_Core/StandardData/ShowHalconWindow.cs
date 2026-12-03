@@ -73,20 +73,28 @@ namespace Frame_Core
 
         public void Dispose()
         {
-            m_hImage?.Dispose();
+            // 与 Copy() 的假克隆配套：CopyImage 增加引用计数，这里必须用 DisposeEx 递减；
+            // 直接 Dispose 会绕过计数，提前释放共享图像。
+            HObject image = m_hImage;
+            m_hImage = null;
+            image?.DisposeEx();
+
             Image3DClass?.Dispose();
+            Image3DClass = null;
+
             if (m_regionShowInfos != null)
             {
                 for (int i = 0; i < m_regionShowInfos.Count; i++)
                 {
-                    m_regionShowInfos[i].m_hRegion?.Dispose();
+                    HObject region = m_regionShowInfos[i]?.m_hRegion;
+                    if (m_regionShowInfos[i] != null) m_regionShowInfos[i].m_hRegion = null;
+                    region?.DisposeEx();
                 }
                 m_regionShowInfos.Clear();
             }
 
             m_messageShowInfos?.Clear();
             m_lineShowInfos?.Clear();
-
         }
     }
 

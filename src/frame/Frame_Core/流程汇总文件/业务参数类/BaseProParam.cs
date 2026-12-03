@@ -222,7 +222,11 @@ namespace Frame_Core
         /// </summary>
         protected virtual bool TryAssignFrameId(ImageInfo image)
         {
-            if (image.image_ID == 0) return false;
+            if (image.image_ID == 0)
+            {
+                image.Dispose();
+                return false;
+            }
             image.image_ID = nCurProImgId;
             nCurProImgId++;
             return true;

@@ -451,6 +451,9 @@ namespace Frame_Core.业务类
             DieCutParam ProParam相机模切业务 = null;
             ImageInfo InfoImgInfo = null;
             bool eaEnqueued = false;
+            bool infoHandedToEa = false;          // InfoImgInfo 本身交给了 EA 队列（首片分支）
+            bool infoDelivered = false;           // 窗口已交给 Server 队列（所有权转移）
+            bool frameImageAssignedToWindow = false; // 原图已挂到显示窗口
             try
             {
                 int ProcessID = process.processInfo.ProcessID;
@@ -512,9 +515,10 @@ namespace Frame_Core.业务类
 
                     // 拼大图要用上一帧的图，而原图窗口在回调返回后就会被释放，
                     // 所以 imageInfos 必须持有自己的副本，不能和 showHalconGroup 共享同一个 HObject。
+                    HObject cachedImage = InfoImgInfo.ho_image != null ? InfoImgInfo.ho_image.CopyObj(1, -1) : null;
                     ProParam相机模切业务.imageInfos.Add(new ImageInfo()
                     {
-                        ho_image = InfoImgInfo.ho_image != null ? InfoImgInfo.ho_image.CopyObj(1, -1) : null,
+                        ho_image = cachedImage,
                         image_ID = InfoImgInfo.image_ID,
                         imageWidth = InfoImgInfo.imageWidth,
                         imageHeight = InfoImgInfo.imageHeight,
@@ -580,6 +584,7 @@ namespace Frame_Core.业务类
                             ShowHalconWindow2.m_messageShowInfos.Add(new MessageShowInfo { m_strMessage = 原因, m_stuGetColor = HalconColor.red });
                             MessageNotify.AddErrorLog(原因);
                             HOperatorSet.CountSeconds(out Product模切帧图.detectionTime.Image_EndTime);
+                            infoDelivered = true;
                             ProParam相机模切业务.ProductCallBack(Product模切帧图);
                         }
 
@@ -592,11 +597,12 @@ namespace Frame_Core.业务类
                         CropPartParams.PartCenterRow = line;
                         CropPartParams.PartCenterCol = image1.imageWidth / 2;
                         bool flag = false;
+                        HObject concatImage = null;
                         HOperatorSet.CountSeconds(out HTuple start);
                         try
                         {
-                            HOperatorSet.ConcatObj(image1.ho_image, image2.ho_image, out CropPartParams.Image_part);
-                            HOperatorSet.TileImagesOffset(CropPartParams.Image_part, out CropPartParams.Image_part, (new HTuple(0)).TupleConcat(image1.imageHeight), (new HTuple(0)).TupleConcat(0),
+                            HOperatorSet.ConcatObj(image1.ho_image, image2.ho_image, out concatImage);
+                            HOperatorSet.TileImagesOffset(concatImage, out CropPartParams.Image_part, (new HTuple(0)).TupleConcat(image1.imageHeight), (new HTuple(0)).TupleConcat(0),
                                                          (new HTuple(-1)).TupleConcat(-1), (new HTuple(-1)).TupleConcat(-1), (new HTuple(-1)).TupleConcat(-1), (new HTuple(-1)).TupleConcat(-1),
                                                           image1.imageWidth, image1.imageHeight + image2.imageHeight);
                             flag = true;
@@ -608,7 +614,12 @@ namespace Frame_Core.业务类
                         }
                         finally
                         {
-
+                            // 中间拼接图只是 TileImagesOffset 的输入，必须立刻释放：
+                            // 否则每帧都有一张 118MB 的图等 GC 终结器，分配压力会把提交内存推高。
+                            if (concatImage != null)
+                            {
+                                concatImage.Dispose();
+                            }
                         }
                         HOperatorSet.CountSeconds(out HTuple end1);
 
@@ -618,6 +629,7 @@ namespace Frame_Core.业务类
                         if (flag)
                         {
                             ShowHalconWindow1.m_hImage = InfoImgInfo.ho_image;
+                            frameImageAssignedToWindow = true;
                             ShowHalconWindow1.m_nImageFrameID = InfoImgInfo.image_ID;
 
                             ShowHalconWindow2.m_hImage = CropPartParams.Image_part;
@@ -746,6 +758,8 @@ namespace Frame_Core.业务类
                                 MessageNotify.AddErrorLog("裁剪后的图像不满足裁图条件\n" + "裁剪后的图像上边位置值:" + topLineTemp.ToString() + "\n裁剪后的图像下边位置值:" + bottomLineTemp.ToString() + "\n裁剪后的图像中间位置值:" + midLineTemp.ToString());
                                 HOperatorSet.CountSeconds(out Product模切帧图.detectionTime.Image_EndTime);
 
+                                infoDelivered = true;
+
                                 ProParam相机模切业务.ProductCallBack(Product模切帧图);
                                 return;
                             }
@@ -812,6 +826,7 @@ namespace Frame_Core.业务类
                                 //不应该失败，肯定跟参数设置有关
                                 MessageNotify.AddErrorLog("拼小图模块执行失败:" + "不应该失败，推理的肯定跟参数设置有关，检查参数");
                                 HOperatorSet.CountSeconds(out Product模切帧图.detectionTime.Image_EndTime);
+                                infoDelivered = true;
                                 ProParam相机模切业务.ProductCallBack(Product模切帧图);
                                 return;
 
@@ -853,6 +868,7 @@ namespace Frame_Core.业务类
 
                             ShowHalconWindow2.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = "拼接大图失败", m_stuGetColor = HalconColor.red });
                             ShowHalconWindow1.m_hImage = InfoImgInfo.ho_image;
+                            frameImageAssignedToWindow = true;
                             ShowHalconWindow1.m_nImageFrameID = InfoImgInfo.image_ID;
                             ShowHalconWindow1.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"当前帧号:{InfoImgInfo.image_ID.ToString()}" });
                             ShowHalconWindow2.m_hImage = InfoImgInfo.ho_image.CopyObj(1, -1);
@@ -879,6 +895,7 @@ namespace Frame_Core.业务类
                         InfoImgInfo.ImageDescription = "首片NG";
 
                         eaEnqueued = EnqueueEaOrAbandon(ProParam相机模切业务, InfoImgInfo, camID);
+                        infoHandedToEa = true;
 
 
                         ShowHalconWindow1.m_hImage = InfoImgInfo.ho_image.CopyObj(1, -1);
@@ -897,6 +914,14 @@ namespace Frame_Core.业务类
                     HOperatorSet.CountSeconds(out Product模切帧图.detectionTime.Image_EndTime);
                     HTuple end = (Product模切帧图.detectionTime.Image_EndTime - Product模切帧图.detectionTime.Image_StartTime) * 1000;
                     ShowHalconWindow2.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"当前耗时:{end.D.ToString("0.00")}" });
+
+                    // 拼图失败时原图没有交给任何窗口（首片分支已转移给 EA 队列），必须在这里释放
+                    if (!frameImageAssignedToWindow && !infoHandedToEa)
+                    {
+                        InfoImgInfo?.Dispose();
+                    }
+
+                    infoDelivered = true;
                     ProParam相机模切业务.ProductCallBack(Product模切帧图);
 
 
@@ -912,6 +937,12 @@ namespace Frame_Core.业务类
                 // 这里从别的线程 Abandon 会越过更早的帧。做法是补一张 NG 的 EA 标记，
                 // 让 EA 流程按序把这一帧判成 NG。
                 TryEnqueueCropFailureEa(ee, InfoImgInfo, ProParam相机模切业务, camID, eaEnqueued);
+
+                // 异常时原图可能还没交给窗口或 EA 队列：补释放，避免每帧漏一张 56MB
+                if (!infoHandedToEa && !infoDelivered)
+                {
+                    try { InfoImgInfo?.Dispose(); } catch { }
+                }
             }
         }
 
@@ -3000,11 +3031,13 @@ namespace Frame_Core.业务类
         {
             if (优先?.ho_image != null && 优先.ho_image.IsInitialized())
             {
-                return 优先.ho_image.CopyObj(1, -1);
+                HObject copy = 优先.ho_image.CopyObj(1, -1);
+                return copy;
             }
             if (兜底?.ho_image != null && 兜底.ho_image.IsInitialized())
             {
-                return 兜底.ho_image.CopyObj(1, -1);
+                HObject copy = 兜底.ho_image.CopyObj(1, -1);
+                return copy;
             }
             return null;
         }

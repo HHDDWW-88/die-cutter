@@ -167,7 +167,19 @@ namespace Frame_Simulation.Capture
             StopGrabImage();
             lock (_sync)
             {
-                if (_image != null) { _image.Dispose(); _image = null; }
+                if (_image != null)
+                {
+                    _image.Dispose();
+                    _image = null;
+                }
+            }
+
+            // 队列里可能还有未验收的克隆图，销毁相机时一并释放
+            while (_queueGrabImage.Count > 0)
+            {
+                ImageInfo pending;
+                if (!_queueGrabImage.TryDequeue(out pending)) break;
+                pending?.Dispose();
             }
         }
 
@@ -289,7 +301,10 @@ namespace Frame_Simulation.Capture
 
             lock (_sync)
             {
-                if (_image != null) _image.Dispose();
+                if (_image != null)
+                {
+                    _image.Dispose();
+                }
                 _image = img;
             }
 
@@ -298,9 +313,10 @@ namespace Frame_Simulation.Capture
             HOperatorSet.GetImageSize(img, out HTuple imgWidth, out HTuple imgHeight);
             long frameHeight = imgHeight.I;
 
+            HObject frameImage = img.Clone();
             ImageInfo info = new ImageInfo
             {
-                ho_image = img.Clone(),
+                ho_image = frameImage,
                 image_ID = frame,
                 cameraName = _name,
                 ImageDescription = Path.GetFileName(path),

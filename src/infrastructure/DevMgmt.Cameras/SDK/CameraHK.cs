@@ -374,6 +374,24 @@ namespace DevMgmt.Cameras.SDK
             {
                 Log4netRecord.ErrorLog.Debug(ex);
             }
+
+            try
+            {
+                // 队列与当前帧都持有 HObject，关闭相机时一并释放
+                while (Queue_GrabImage.Count > 0)
+                {
+                    ImageInfo pending;
+                    if (!Queue_GrabImage.TryDequeue(out pending)) break;
+                    pending?.Dispose();
+                }
+
+                if (image != null && image.IsInitialized()) image.Dispose();
+                image = null;
+            }
+            catch (Exception ex)
+            {
+                Log4netRecord.ErrorLog.Debug(ex);
+            }
         }
 
         /// <summary>

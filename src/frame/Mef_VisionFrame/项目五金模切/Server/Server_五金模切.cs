@@ -97,6 +97,7 @@ namespace Mef_VisionFrame
             thd_DataSave.Start(500, "thd_DataSave");
             thd_DataSave.PerformWork -= DataSave;
             thd_DataSave.PerformWork += DataSave;
+
         }
 
         #region 运行控制
@@ -348,10 +349,19 @@ namespace Mef_VisionFrame
         private void ProcessDieCutImage(CamRole role, int occurrence, ProductBase productBase)
         {
             DieCutImageProduct product = productBase as DieCutImageProduct;
-            if (product?.showHalconGroup == null || product.showHalconGroup.Count < 2) return;
+            if (product?.showHalconGroup == null || product.showHalconGroup.Count < 2)
+            {
+                // 没有可投递的两张图：产品不会再被使用，连同图像一起释放
+                product?.Dispose();
+                return;
+            }
 
             int camIndex = ResolveCamIndex(role, occurrence);
-            if (camIndex < 0) return;
+            if (camIndex < 0)
+            {
+                product.Dispose();
+                return;
+            }
 
             HOperatorSet.CountSeconds(out product.detectionTime.Data_StartTime);
 
@@ -390,6 +400,7 @@ namespace Mef_VisionFrame
                 {
                     ClearDefectReviewFrameCountsOnNg(camIndex);
                 }
+                product.Dispose();
                 return;
             }
 
@@ -401,6 +412,7 @@ namespace Mef_VisionFrame
                 {
                     ClearDefectReviewFrameCountsOnNg(camIndex);
                 }
+                product.Dispose();
                 return;
             }
 
@@ -554,13 +566,20 @@ namespace Mef_VisionFrame
         private void DeliverImage(int camIndex, ShowHalconWindow window, string subDir, ImageQueueData showQueue, 图像流 flow = 图像流.原图)
         {
             if (window == null) return;
-            if (camIndex < 0 || camIndex >= Data.Cams.Length) return;
+            if (camIndex < 0 || camIndex >= Data.Cams.Length)
+            {
+                // 没有可投递的队列：窗口没人接管，必须在这里释放
+                MessageNotify.AddErrorLog($"【{subDir}】相机下标非法({camIndex})，帧号{window.m_nImageFrameID} 的图像已释放");
+                window.Dispose();
+                return;
+            }
 
             // 图像必须还是有效对象：被别的队列释放掉的图入队只会得到一块黑屏，
             // 而且显示失败是被 RepaintCam 内层 catch 吞掉的，界面上看不到任何线索。
             if (window.m_hImage == null || !window.m_hImage.IsInitialized())
             {
                 MessageNotify.AddErrorLog($"【{Service_Camera.GetCam_Name(camIndex)}】-【{subDir}】图像已失效，跳过显示，帧号{window.m_nImageFrameID}");
+                window.Dispose();
                 return;
             }
 
