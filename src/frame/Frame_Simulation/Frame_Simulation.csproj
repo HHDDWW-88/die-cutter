@@ -79,7 +79,7 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="View\SimTimingChart.cs">
-      <SubType>Component</SubType>
+      <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>

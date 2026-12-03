@@ -60,17 +60,17 @@ namespace Mef_VisionFrame
         /// <summary>
         /// 所有点位的唯一写入口：0/1 通道（心跳、多次NG）也用这里，不借结果枚举。
         /// </summary>
-        private static void WriteRaw(CommunicationData<short> point, short value)
+        private static bool WriteRaw(CommunicationData<short> point, short value)
         {
-            if (point == null) return;
+            if (point == null) return false;
 
             Server_五金模切PLC plc = Plc;
-            if (plc == null || !plc.InitState) return;
+            if (plc == null || !plc.InitState) return false;
 
             lock (PlcWriteLock)
             {
                 point.Value = value;
-                plc.Write(point, true, plc.CommunicationLog);
+                return plc.Write(point, true, plc.CommunicationLog);
             }
         }
 
@@ -233,19 +233,99 @@ namespace Mef_VisionFrame
 
         private DateTime _nextHeartbeat;
         private short _heartbeatValue;
+        private bool _rateSuppressed;
+        private bool _triggerHintActive;
 
         private void HeartbeatTick()
         {
             // 心跳只表达"PLC 通讯是活的"，与运行/停机无关：连上就一直翻转，断线就停。
             // 翻转放在通讯检查之后，断线期间相位不空转，重连后不会补发一串值。
             Server_五金模切PLC plc = Plc;
-            if (plc == null || !plc.InitState) return;
-
             if (DateTime.Now < _nextHeartbeat) return;
 
             _heartbeatValue = (short)(_heartbeatValue == 0 ? 1 : 0);
-            WriteRaw(Addr?.Heartbeat, _heartbeatValue);
+            bool ok = plc != null && plc.InitState && WriteRaw(Addr?.Heartbeat, _heartbeatValue);
+            Frame_Core.业务参数类.PLC心跳状态.Report(ok);
             _nextHeartbeat = DateTime.Now.AddMilliseconds(HeartbeatPeriodMs);
+
+            TickFrameBufferAlerts();
+        }
+
+        /// <summary>速率比告警、暂停/心跳断链提示。1 秒一次，内部按 5 秒评估。</summary>
+        private void TickFrameBufferAlerts()
+        {
+            bool paused = Frame_Core.业务参数类.五金模切帧门控.Paused;
+            bool heartbeatBad = Frame_Core.业务参数类.PLC心跳状态.IsTimedOut;
+            bool hasTriggers = Frame_Core.业务参数类.五金模切帧速率.RecentTriggerCount(5000) > 0;
+            bool suppress = paused || heartbeatBad || !hasTriggers;
+
+            if (suppress != _rateSuppressed)
+            {
+                _rateSuppressed = suppress;
+                Frame_Core.业务参数类.五金模切帧速率.SetSuppressed(suppress);
+                if (suppress) CloseRateAlerts();
+            }
+
+            if (!suppress)
+            {
+                foreach (var action in Frame_Core.业务参数类.五金模切帧速率.Evaluate())
+                {
+                    string station = RateStationName(action.工位);
+                    string key = "视觉处理速度不足_" + station;
+                    if (action.弹窗)
+                    {
+                        Frame_Core.业务类.五金模切告警.Raise(key, "视觉处理速度不足",
+                            string.Format("{0} 触发 {1:0.00} 帧/秒，视觉完成 {2:0.00} 帧/秒（比值 {3:0.00}），触发持续快于视觉，缓冲会溢出；请降低产能或停止触发。",
+                                station, action.触发率, action.处理率, action.比值));
+                    }
+                    else
+                    {
+                        Frame_Core.业务类.五金模切告警.Dismiss(key);
+                        Form_五金告警.CloseByKey(key);
+                    }
+                }
+            }
+
+            bool needHint = (paused || heartbeatBad) && hasTriggers;
+            if (needHint && !_triggerHintActive)
+            {
+                _triggerHintActive = true;
+                Frame_Core.业务类.五金模切告警.Raise("触发未停", "帧触发未停止",
+                    "当前已暂停或 PLC 断开，但最近 5 秒仍有帧触发到达，缓冲会持续增长；请从外部停止 PLC 触发。");
+            }
+            else if (!needHint && _triggerHintActive)
+            {
+                _triggerHintActive = false;
+                Frame_Core.业务类.五金模切告警.Dismiss("触发未停");
+                Form_五金告警.CloseByKey("触发未停");
+            }
+        }
+
+        private static void CloseRateAlerts()
+        {
+            Frame_Core.业务参数类.五金模切帧序号.FrameStation[] stations =
+            {
+                Frame_Core.业务参数类.五金模切帧序号.FrameStation.上线扫,
+                Frame_Core.业务参数类.五金模切帧序号.FrameStation.下线扫,
+                Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸,
+            };
+            foreach (var station in stations)
+            {
+                string key = "视觉处理速度不足_" + RateStationName(station);
+                Frame_Core.业务类.五金模切告警.Dismiss(key);
+                Form_五金告警.CloseByKey(key);
+            }
+        }
+
+        private static string RateStationName(Frame_Core.业务参数类.五金模切帧序号.FrameStation station)
+        {
+            switch (station)
+            {
+                case Frame_Core.业务参数类.五金模切帧序号.FrameStation.上线扫: return "上线扫";
+                case Frame_Core.业务参数类.五金模切帧序号.FrameStation.下线扫: return "下线扫";
+                case Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸: return "尺寸工位";
+                default: return station.ToString();
+            }
         }
 
         #endregion

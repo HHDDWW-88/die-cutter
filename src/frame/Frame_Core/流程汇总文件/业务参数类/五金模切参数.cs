@@ -1,6 +1,7 @@
 using Frame_Core.业务类;
 using FrameCommunity.Data;
 using System;
+using System.Collections.Generic;
 
 namespace Frame_Core.业务参数类
 {
@@ -26,6 +27,17 @@ namespace Frame_Core.业务参数类
             : base(cameraName)
         {
             _side = side;
+        }
+
+        /// <summary>本路线扫对应的工位，供取图流程登记处理耗时。</summary>
+        public 五金模切帧序号.FrameStation Station
+        {
+            get
+            {
+                return _side == 线扫安装位.上线
+                    ? 五金模切帧序号.FrameStation.上线扫
+                    : 五金模切帧序号.FrameStation.下线扫;
+            }
         }
 
         protected override bool TryAssignFrameId(ImageInfo image)
@@ -63,21 +75,28 @@ namespace Frame_Core.业务参数类
             return true;
         }
 
-        /// <summary>暂停积压上限：只统计本相机的相机队列 + 帧队列，超限在取号前丢弃。</summary>
-        protected override bool 允许接收新帧()
+        /// <summary>每相机内存预算：待处理帧 + 新帧不超过 MaxPendingMegabytes。</summary>
+        protected override bool 允许接收新帧(ImageInfo image)
         {
-            bool firstDrop;
-            if (五金模切帧门控.Allow(QueueGrabImage.Count + alreadyDealGrabImage.Count, out firstDrop))
-                return true;
+            五金模切帧速率.NoteTrigger(_side == 线扫安装位.上线
+                ? 五金模切帧序号.FrameStation.上线扫
+                : 五金模切帧序号.FrameStation.下线扫);
+            long bytes = ResolveFrameBytes(image);
+            if (bytes <= 0) return true;          // 尺寸未知：放行，下一帧重算
+            int mb = MaxPendingMegabytes;
+            if (mb <= 0) return true;             // 未配置由开始校验拦截，运行中不静默丢帧
 
-            if (firstDrop)
+            int pending = QueueGrabImage.Count + alreadyDealGrabImage.Count;
+            long queued = (long)pending * bytes;
+            if (五金模切内存预算.Fits(queued, bytes, mb))
             {
-                Frame_Core.业务类.五金模切告警.Raise(
-                    "暂停积压已满",
-                    "暂停积压已满",
-                    string.Format("{0} 暂停积压已达 {1} 帧上限，后续新帧将被丢弃（不占帧号、不产生待检）。",
-                        strCamreaName, 五金模切帧门控.Limit));
+                if (queued + bytes < (long)mb * 1024L * 1024L / 2)
+                    五金模切帧门控.ResetDropAlert(DisplayName ?? strCamreaName);
+                return true;
             }
+
+            NoteDroppedFrame();
+            五金模切帧门控.NoteDropped(DisplayName ?? strCamreaName, "线扫缓冲已满");
             return false;
         }
 
@@ -113,9 +132,32 @@ namespace Frame_Core.业务参数类
     {
         private readonly FrameTriggerGate _gate = new FrameTriggerGate(50);
 
+        private static readonly object _registrySync = new object();
+        private static readonly List<WeakReference> _registry = new List<WeakReference>();
+
         public 五金模切SizeParam(string cameraName)
             : base(cameraName)
         {
+            lock (_registrySync)
+            {
+                _registry.RemoveAll(w => !w.IsAlive);
+                _registry.Add(new WeakReference(this));
+            }
+        }
+
+        private static List<五金模切SizeParam> AliveSizeParams()
+        {
+            List<五金模切SizeParam> list = new List<五金模切SizeParam>();
+            lock (_registrySync)
+            {
+                _registry.RemoveAll(w => !w.IsAlive);
+                foreach (WeakReference wr in _registry)
+                {
+                    var param = wr.Target as 五金模切SizeParam;
+                    if (param != null) list.Add(param);
+                }
+            }
+            return list;
         }
 
         protected override bool TryAssignFrameId(ImageInfo image)
@@ -146,21 +188,33 @@ namespace Frame_Core.业务参数类
             return true;
         }
 
-        /// <summary>暂停积压上限：只统计本相机的相机队列 + 帧队列，超限在取号前丢弃。</summary>
-        protected override bool 允许接收新帧()
+        /// <summary>尺寸三路共享预算：三路待处理字节 + 新帧 ≤ min(三路预算)。</summary>
+        protected override bool 允许接收新帧(ImageInfo image)
         {
-            bool firstDrop;
-            if (五金模切帧门控.Allow(QueueGrabImage.Count + alreadyDealGrabImage.Count, out firstDrop))
-                return true;
+            五金模切帧速率.NoteTrigger(五金模切帧序号.FrameStation.尺寸);
+            long bytes = ResolveFrameBytes(image);
+            if (bytes <= 0) return true;
+            int mb = 五金模切内存预算读取.GetSizeGroupMegabytes();
+            if (mb <= 0) return true;
 
-            if (firstDrop)
+            long queued = 0;
+            foreach (五金模切SizeParam param in AliveSizeParams())
             {
-                Frame_Core.业务类.五金模切告警.Raise(
-                    "暂停积压已满",
-                    "暂停积压已满",
-                    string.Format("{0} 暂停积压已达 {1} 帧上限，后续新帧将被丢弃（不占帧号、不产生待检）。",
-                        strCamreaName, 五金模切帧门控.Limit));
+                long fb = param.CachedFrameBytes > 0 ? param.CachedFrameBytes : bytes;
+                queued += (long)(param.QueueGrabImage.Count + param.alreadyDealGrabImage.Count) * fb;
             }
+
+            if (五金模切内存预算.Fits(queued, bytes, mb))
+            {
+                if (queued + bytes < (long)mb * 1024L * 1024L / 2)
+                    五金模切帧门控.ResetDropAlert(DisplayName ?? strCamreaName);
+                return true;
+            }
+
+            // 一路丢帧即关闭当前组窗口：本组按缺路超时/NG，下一片新号，避免跨片复用。
+            五金模切帧序号.Size.AbortWindow();
+            NoteDroppedFrame();
+            五金模切帧门控.NoteDropped(DisplayName ?? strCamreaName, "尺寸组缓冲已满");
             return false;
         }
 

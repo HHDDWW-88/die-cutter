@@ -51,3 +51,11 @@ config/
 程序不再用空壳文件启动，缺失项会由 `Init()` 生成默认值并立即落盘。
 若 `AllCamParam` 里没有相机名（或名字重复），流程加载会被拒绝并提示检查相机名——
 这是刻意的：宁可停在启动阶段，也不要带着错的流程跑。
+## 五金帧缓冲预算（MaxPendingMegabytes）
+
+五金 `AllCamParam.json` 的每个 `CameraParameter` 必须带 `MaxPendingMegabytes`：
+
+- 有效范围 64~1024 MB；建议线扫 512、尺寸 256；0 或缺字段 = 未配置。
+- 缺失/越界会在主界面底部显示“配置不完整（x项）”，并拒绝开始膜卷。
+- 相机队列有效预算合计 ≤3GB（总盘子 4GB，预留 1GB 给 EA/显示/拼接副本）；尺寸三路按三者最小值共享组预算。
+- 本目录不参与构建；升级已有机器时需要人工把该字段补进 `ZSystemConfigurationFile/五金模切/AllCamParam.json`。

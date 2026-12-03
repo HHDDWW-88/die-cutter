@@ -223,8 +223,9 @@ namespace Mef_VisionFrame.Simulation
                 Runtime.TriggerWhen = metal
                     ? (Func<bool>)(() => Project.Instance.Is_Run
                         && !Runtime.TriggerPaused
+                        && !Runtime.OperatorTriggerStopped
                         && Frame_Core.业务参数类.五金模切帧门控.Accepting)
-                    : (() => Project.Instance.Is_Run);
+                    : (() => Project.Instance.Is_Run && !Runtime.OperatorTriggerStopped);
 
                 // 五金：把三路工位的帧序号、发送队列与视觉耗时做成只读快照给界面。
                 // 激光不注入，界面显示"未接入"并保持原布局，与改造前行为一致。
@@ -296,20 +297,58 @@ namespace Mef_VisionFrame.Simulation
             int upQueue = GetFrameQueueDepth(CamRole.模切主相机);
             int downQueue = GetFrameQueueDepth(CamRole.模切从相机);
 
+            BaseProParam upParam = GetCameraParam(CamRole.模切主相机);
+            BaseProParam downParam = GetCameraParam(CamRole.模切从相机);
+            int sizeBudgetMb = Frame_Core.业务参数类.五金模切内存预算读取.GetSizeGroupMegabytes();
+            int sizeDropped = 0;
+            try
+            {
+                foreach (var pair in Project.Instance.baseProDevice.m_DicCamOperaParam)
+                {
+                    var sizeParam = pair.Value as Frame_Core.业务参数类.五金模切SizeParam;
+                    if (sizeParam != null) sizeDropped += sizeParam.DroppedFrames;
+                }
+            }
+            catch { }
+
             // 状态文字写成谓语完整的短句：界面只负责加"相机/帧号/帧队列/状态"标签，不再让人猜字段含义。
             return new[]
             {
                 MakeState("上线扫", upCameras, lineScan.UpFrameId, upQueue,
-                    "每帧 +1", Server_五金模切.UpResultChannel),
+                    "每帧 +1", FormatBuffer(upParam), upParam == null ? 0 : upParam.DroppedFrames,
+                    Server_五金模切.UpResultChannel),
 
                 MakeState("下线扫", downCameras, lineScan.DownFrameId, downQueue,
-                    "独立计数",
+                    "独立计数", FormatBuffer(downParam), downParam == null ? 0 : downParam.DroppedFrames,
                     Server_五金模切.DownResultChannel),
 
                 MakeState("尺寸工位", sizeCameras, size.CurrentFrameId, -1,
                     "上组 " + (perGroup - size.LastWindowMissing) + "/" + perGroup + " 到齐",
-                    Server_五金模切.SizeResultChannel),
+                    sizeBudgetMb > 0 ? string.Format("组预算 {0}MB，丢帧 {1}", sizeBudgetMb, sizeDropped) : "预算未配置",
+                    sizeDropped, Server_五金模切.SizeResultChannel),
             };
+        }
+
+        private static string FormatBuffer(BaseProParam param)
+        {
+            if (param == null) return "—";
+            int pending = param.QueueGrabImage.Count + param.alreadyDealGrabImage.Count;
+            int limit = param.MaxPendingFrames;
+            return limit > 0 ? string.Format("缓冲 {0}/{1} 帧", pending, limit) : "预算未配置";
+        }
+
+        private static BaseProParam GetCameraParam(CamRole role)
+        {
+            try
+            {
+                var device = Project.Instance.baseProDevice;
+                if (device == null) return null;
+                int camIndex;
+                if (!device.TryGetCamIndex(role, 0, out camIndex)) return null;
+                BaseProParam param;
+                return device.m_DicCamOperaParam.TryGetValue(camIndex, out param) ? param : null;
+            }
+            catch { return null; }
         }
 
         /// <summary>
@@ -337,6 +376,7 @@ namespace Mef_VisionFrame.Simulation
                 return -1;
             }
         }
+
 
         /// <summary>
         /// 仿真 PLC 链路开关。connected=false：置断链位，心跳/结果写全部失败；
@@ -371,28 +411,37 @@ namespace Mef_VisionFrame.Simulation
 
             return new[]
             {
-                ToSimTiming("上线扫", snapshots[0]),
-                ToSimTiming("下线扫", snapshots[1]),
-                ToSimTiming("尺寸工位", snapshots[2]),
+                ToSimTiming("上线扫", snapshots[0], false),
+                ToSimTiming("下线扫", snapshots[1], false),
+                // 尺寸工位串行处理，平均耗时能折算成单站能力；线扫是流水线，
+                // 耗时含排队，折算出的值会低于实际吞吐，不能当能力展示。
+                ToSimTiming("尺寸工位", snapshots[2], true),
             };
         }
 
         private static Frame_Simulation.SimStationTimingState ToSimTiming(
-            string name, Frame_Core.业务参数类.FrameTimingSnapshot snapshot)
+            string name, Frame_Core.业务参数类.FrameTimingSnapshot snapshot,
+            bool showProcessingCapacity)
         {
             return new Frame_Simulation.SimStationTimingState
             {
                 Name = name,
+                ShowProcessingCapacity = showProcessingCapacity,
                 Version = snapshot.Version,
                 Count = snapshot.Count,
                 FrameIds = snapshot.FrameIds,
                 ElapsedMs = snapshot.ElapsedMs,
+                ProcessElapsedMs = snapshot.ProcessElapsedMs,
                 Verdicts = ToSimVerdicts(snapshot.Verdicts),
                 DurationMs = snapshot.DurationMs,
                 LastMs = snapshot.LastMs,
                 AvgMs = snapshot.AvgMs,
                 MinMs = snapshot.MinMs,
                 MaxMs = snapshot.MaxMs,
+                ProcessLastMs = snapshot.ProcessLastMs,
+                ProcessAvgMs = snapshot.ProcessAvgMs,
+                ProcessMinMs = snapshot.ProcessMinMs,
+                ProcessMaxMs = snapshot.ProcessMaxMs,
             };
         }
 
@@ -450,7 +499,7 @@ namespace Mef_VisionFrame.Simulation
 
         private static Frame_Simulation.SimStationState MakeState(
             string name, string cameras, int frameId, int frameQueueDepth,
-            string stage, PlcResultChannel channel)
+            string stage, string bufferText, int droppedFrames, PlcResultChannel channel)
         {
             PlcResultItem head;
             bool hasHead = channel.TryPeek(out head);
@@ -462,6 +511,8 @@ namespace Mef_VisionFrame.Simulation
                 FrameId = frameId,
                 FrameQueueDepth = frameQueueDepth,
                 Stage = stage,
+                BufferText = bufferText,
+                DroppedFrames = droppedFrames,
                 QueueDepth = channel.Count,
                 QueueCapacity = channel.Capacity,
                 QueueState = channel.IsPaused ? "发布暂停" : (hasHead ? "发送中" : "空闲"),

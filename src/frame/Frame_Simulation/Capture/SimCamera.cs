@@ -83,6 +83,7 @@ namespace Frame_Simulation.Capture
         /// </summary>
         public Func<bool> TriggerWhen { get; set; }
 
+
         /// <summary>
         /// 编排器登记：阻塞到本轮该本相机触发。为 null 时退回固定节拍。
         /// 接入编排后，"什么时候触发"由编排器决定，不再由本相机自己的间隔决定。
@@ -188,6 +189,7 @@ namespace Frame_Simulation.Capture
                 // 未运行时不产图：等价于真机"没有触发信号"，自然不会进队列、不会记录。
                 Func<bool> trigger = TriggerWhen;
                 if (trigger != null && !trigger()) continue;
+
 
                 try
                 {
@@ -311,7 +313,17 @@ namespace Frame_Simulation.Capture
             // 严格照真机（CameraHKControl.get_Image）的顺序：先通知"帧开始"，再入队，最后收尾。
             // 顺序反了会让下游在图像还没进队时就来取，表现为偶发空帧。
             RaiseCamCallbackStart(frame);
-            _queueGrabImage.Enqueue(info, (uint)Math.Max(1, 3), true);
+
+            // 原始队列最多留 3 张：满了丢弃新图并释放，避免 56MB 的克隆图无人回收。
+            // 触发本身不跳过；仍通知回调，让回调继续消化已有队列。
+            if (_queueGrabImage.Count >= 3)
+            {
+                info.Dispose();
+                delegateCallBack dropHandler = CamCallbackEndEvent;
+                if (dropHandler != null) dropHandler();
+                return false;
+            }
+            _queueGrabImage.Enqueue(info);
 
             delegateCallBack handler = CamCallbackEndEvent;
             if (handler != null) handler();

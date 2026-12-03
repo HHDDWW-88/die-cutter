@@ -39,7 +39,7 @@ namespace Frame_MetalRun
         /// <summary>A/B 合片在途片数（已判定、等待另一面配对）。</summary>
         public int MergeQueueCount { get; set; }
 
-        /// <summary>暂停期间因超过每相机上限被丢弃的帧数（诊断用）。</summary>
+        /// <summary>积压超限被丢弃的帧数（诊断用）。</summary>
         public int DroppedFrameCount { get; set; }
 
         /// <summary>正在执行的相机取图回调数。排空静默判定必须为 0。</summary>
@@ -84,7 +84,7 @@ namespace Frame_MetalRun
             if (PlcResultCount > 0) sb.AppendLine("· PLC 待发送结果：" + PlcResultCount + " 条（含待检）");
             if (InFlightProductCount > 0) sb.AppendLine("· 在途产品：" + InFlightProductCount + " 片");
             if (MergeQueueCount > 0) sb.AppendLine("· 合片在途：" + MergeQueueCount + " 片");
-            if (DroppedFrameCount > 0) sb.AppendLine("· 暂停期间已丢弃：" + DroppedFrameCount + " 帧");
+            if (DroppedFrameCount > 0) sb.AppendLine("· 积压超限丢弃：" + DroppedFrameCount + " 帧");
 
             if (sb.Length == 0) return "当前没有未处理项。";
             return sb.ToString().TrimEnd();

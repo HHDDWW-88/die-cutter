@@ -15,6 +15,9 @@ namespace Frame_Simulation.Config
         /// <summary>仿真产能默认值，片/分。所有兜底与配置初始值都引用这里。</summary>
         public const int DefaultCapacityPerMinute = 100;
 
+        /// <summary>仿真产能上限；真机生产速度不受此限制。</summary>
+        public const int MaxCapacityPerMinute = 1000;
+
         /// <summary>仿真产能，片/分。帧延时 = 60000 / 产能。</summary>
         public int CapacityPerMinute { get; set; } = DefaultCapacityPerMinute;
 
@@ -112,6 +115,11 @@ namespace Frame_Simulation.Config
             if (CapacityPerMinute <= 0)
             {
                 problems.Add("仿真产能必须大于 0（当前 " + CapacityPerMinute + "），否则不产图。");
+                blocking = true;
+            }
+            if (CapacityPerMinute > MaxCapacityPerMinute)
+            {
+                problems.Add("仿真产能上限 " + MaxCapacityPerMinute + " 片/分（当前 " + CapacityPerMinute + "）。");
                 blocking = true;
             }
             if (PlcServerPort < 1 || PlcServerPort > 65535)

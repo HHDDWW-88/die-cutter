@@ -23,11 +23,20 @@ namespace Frame_Simulation
         /// <summary>本次代际完成的帧数。</summary>
         public int Count;
 
+        /// <summary>
+        /// 是否显示"单站能力"。只有串行处理的工位（尺寸）才有意义；
+        /// 线扫耗时包含流水线排队，1000/平均不再是工位能力。
+        /// </summary>
+        public bool ShowProcessingCapacity;
+
         /// <summary>最近若干帧的帧号，按完成顺序。</summary>
         public int[] FrameIds = new int[0];
 
-        /// <summary>与 FrameIds 一一对应的视觉耗时（毫秒）。</summary>
+        /// <summary>与 FrameIds 一一对应的端到端耗时（毫秒）。</summary>
         public double[] ElapsedMs = new double[0];
+
+        /// <summary>与 FrameIds 一一对应的视觉处理耗时（毫秒，从视觉线程取图到结算）。</summary>
+        public double[] ProcessElapsedMs = new double[0];
 
         /// <summary>与 FrameIds 一一对应的判定状态。</summary>
         public SimTimingVerdict[] Verdicts = new SimTimingVerdict[0];
@@ -39,5 +48,10 @@ namespace Frame_Simulation
         public double AvgMs;
         public double MinMs;
         public double MaxMs;
+
+        public double ProcessLastMs;
+        public double ProcessAvgMs;
+        public double ProcessMinMs;
+        public double ProcessMaxMs;
     }
 }

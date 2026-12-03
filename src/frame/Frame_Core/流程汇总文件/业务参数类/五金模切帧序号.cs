@@ -1,5 +1,6 @@
 using LogTool;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 
 namespace Frame_Core.业务参数类
@@ -102,6 +103,20 @@ namespace Frame_Core.业务参数类
                 _windowOpenedAt = now;
                 _windowTaken = 1;
                 return _seq;
+            }
+        }
+
+        /// <summary>预算丢帧时关闭当前组窗口，避免下一片复用旧帧号。</summary>
+        public void AbortWindow()
+        {
+            lock (_sync)
+            {
+                if (_windowFrameId != 0)
+                    LastWindowMissing = Math.Max(0, CamerasPerGroup - _windowTaken);
+                _windowFrameId = 0;
+                _windowTaken = 0;
+                _windowOpenedAt = 0;
+                _manualFrameId = 0;
             }
         }
 
@@ -370,18 +385,19 @@ namespace Frame_Core.业务参数类
 
     /// <summary>
     /// 五金帧准入闸门。Accepting 在清场期间关闭，防止已通过 GetStates 检查的回调
-    /// 在清场后把旧图塞回队列；Paused 时限制每相机积压，防止自动模式暂停期间内存失控。
-    /// 激光不读这个类，行为不变。
+    /// 在清场后把旧图塞回队列；运行期间始终限制每相机积压，超限丢帧，
+    /// 避免视觉跟不上（高产能/调试器变慢）时帧无限堆积。激光不读这个类，行为不变。
     /// </summary>
     public static class 五金模切帧门控
     {
         public static volatile bool Accepting;
         public static volatile bool Paused;
-        public static int Limit = 8;
 
         private static int _dropCount;
-        private static int _alarmRaised;
         private static int _activeCallbacks;
+
+        private static readonly object _dropAlertSync = new object();
+        private static readonly HashSet<string> _dropAlerted = new HashSet<string>();
 
         public static int DropCount { get { return System.Threading.Volatile.Read(ref _dropCount); } }
 
@@ -398,7 +414,9 @@ namespace Frame_Core.业务参数类
             Paused = false;
         }
 
-        /// <summary>打开帧入口；paused=true 时保留普通暂停的每相机上限。</summary>
+        /// <summary>
+        /// 打开帧入口；paused=true 时仿真侧继续产图、由积压上限丢帧，保持原有暂停语义。
+        /// </summary>
         public static void OpenIntake(bool paused)
         {
             Accepting = true;
@@ -417,46 +435,53 @@ namespace Frame_Core.业务参数类
         }
 
         /// <summary>
-        /// 返回 false 表示这一帧必须丢弃（不占帧号、不产生待检）。
-        /// firstDrop 为 true 时调用方发一次“暂停积压已满”告警，避免每帧刷屏。
+        /// 记录一次因预算拒绝的丢帧；同一相机本轮只弹一次“缓冲已满”，
+        /// 缓冲回落到半量或换卷时由 ResetDropAlert 复位。
         /// </summary>
-        public static bool Allow(int backlog, out bool firstDrop)
+        public static void NoteDropped(string cameraName, string reason)
         {
-            firstDrop = false;
-
-            // 清场期间拒绝是预期行为：不计数、不告警，
-            // 否则回滚等待/确认弹窗期间会污染 DropCount 并误弹“暂停积压已满”。
-            if (!Accepting) return false;
-
-            if (!(Paused && backlog >= Limit)) return true;
-
             System.Threading.Interlocked.Increment(ref _dropCount);
-            if (System.Threading.Interlocked.Exchange(ref _alarmRaised, 1) == 0)
-            {
-                firstDrop = true;
-            }
-            return false;
+
+            bool first;
+            lock (_dropAlertSync) { first = _dropAlerted.Add(cameraName ?? ""); }
+            if (!first) return;
+
+            Frame_Core.业务类.五金模切告警.Raise(
+                "帧缓冲已满_" + cameraName,
+                "帧缓冲已满",
+                string.Format("{0} 已达帧缓冲上限，后续新帧将被丢弃（{1}）。请降低产能或停止触发。",
+                    cameraName, reason));
         }
 
-        /// <summary>开始/继续/结束时调用：清暂停标志与丢弃计数/告警去重。</summary>
+        public static void ResetDropAlert(string cameraName)
+        {
+            lock (_dropAlertSync) { _dropAlerted.Remove(cameraName ?? ""); }
+        }
+
+        public static void ResetDropAlerts()
+        {
+            lock (_dropAlertSync) { _dropAlerted.Clear(); }
+        }
+
+        /// <summary>开始/继续/结束时调用：清暂停标志、丢弃计数与告警去重。</summary>
         public static void ResetForRun()
         {
             Paused = false;
             System.Threading.Interlocked.Exchange(ref _dropCount, 0);
-            System.Threading.Interlocked.Exchange(ref _alarmRaised, 0);
+            ResetDropAlerts();
+            五金模切帧速率.Reset();
         }
 
-        /// <summary>暂停时打开上限；继续/开始时清除告警去重，保留本轮丢弃计数供结束快照读取。</summary>
+        /// <summary>暂停状态只影响速率告警抑制与提示，不影响预算；保留本轮丢弃计数供结束快照读取。</summary>
         public static void SetPaused(bool paused)
         {
             Paused = paused;
-            if (!paused) System.Threading.Interlocked.Exchange(ref _alarmRaised, 0);
         }
 
         public static void ResetDropCount()
         {
             System.Threading.Interlocked.Exchange(ref _dropCount, 0);
-            System.Threading.Interlocked.Exchange(ref _alarmRaised, 0);
+            ResetDropAlerts();
         }
     }
 }

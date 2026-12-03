@@ -318,11 +318,12 @@ namespace Frame_Core
             }
         }
 
-        public void Write(CommunicationData<short> data, bool isSaveLog, log4net.ILog log)
+        /// <summary>short 写（心跳/多次NG/复位）返回是否成功，供心跳看门狗判断链路。</summary>
+        public bool Write(CommunicationData<short> data, bool isSaveLog, log4net.ILog log)
         {
-            if (!InitState) return;
+            if (!InitState) return false;
             // 心跳/多次NG/复位都走 short 写；断链时静默跳过。
-            if (SimulationLinkDown) return;
+            if (SimulationLinkDown) return false;
             string message = data.Name;
             try
             {
@@ -331,10 +332,12 @@ namespace Frame_Core
                 SendDataAlarmMonitoringProcessing(operateResult.IsSuccess);
 
                 if (isSaveLog) SaveWriteLog(data, operateResult, log);
+                return operateResult.IsSuccess;
             }
             catch (Exception ex)
             {
                 Log4netRecord.ErrorLog.Debug(message, ex);
+                return false;
             }
         }
 

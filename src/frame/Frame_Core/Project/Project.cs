@@ -1,4 +1,4 @@
-﻿using ControlBoard.Model;
+using ControlBoard.Model;
 using ControlBoard.服务类;
 using DevMgmt;
 using DevMgmt.Cameras.Models;
@@ -613,10 +613,15 @@ namespace Frame_Core
                 //注册流程相机图像队列
                 if (baseProDevice.m_DicCamOperaParam.Count > i)
                 {
-                    baseProDevice.m_DicCamOperaParam[i].QueueGrabImage = cameraDev.Camera.QueueGrabImage;
+                    BaseProParam param = baseProDevice.m_DicCamOperaParam[i];
+                    param.QueueGrabImage = cameraDev.Camera.QueueGrabImage;
+                    param.MaxPendingMegabytes = cameraDev.CameraParameter.MaxPendingMegabytes;
+                    param.DisplayName = string.IsNullOrEmpty(cameraDev.CameraParameter.CameraName)
+                        ? param.strCamreaName
+                        : cameraDev.CameraParameter.CameraName;
 
                     cameraDev.Camera.CamCallbackEndEvent = null;
-                    cameraDev.Camera.CamCallbackEndEvent = baseProDevice.m_DicCamOperaParam[i].CallBackImgDataDeal;
+                    cameraDev.Camera.CamCallbackEndEvent = param.CallBackImgDataDeal;
                 }
             }
         }

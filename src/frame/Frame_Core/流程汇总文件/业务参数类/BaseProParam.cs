@@ -84,6 +84,95 @@ namespace Frame_Core
         /// </summary>
         public int disposeImageCount = 0;
 
+        /// <summary>此相机的帧缓冲预算(MB)；由相机配置绑定，0=未配置。</summary>
+        public int MaxPendingMegabytes { get; set; }
+
+        /// <summary>界面/告警用的相机显示名（上线扫/左上等），由绑定填充。</summary>
+        public string DisplayName { get; set; }
+
+        private int _droppedFrames;
+        /// <summary>本代际因缓冲预算被丢弃的帧数。</summary>
+        public int DroppedFrames { get { return Volatile.Read(ref _droppedFrames); } }
+
+        private long _frameBytes = -1;
+        private int _frameWidth = -1;
+        private int _frameHeight = -1;
+
+        /// <summary>本路单帧字节数缓存；未算出时为 -1。</summary>
+        public long CachedFrameBytes { get { return Interlocked.Read(ref _frameBytes); } }
+
+        /// <summary>按预算换算出的线扫帧数上限；尺寸工位不使用（走组预算）。</summary>
+        public int MaxPendingFrames
+        {
+            get
+            {
+                long bytes = CachedFrameBytes;
+                if (MaxPendingMegabytes <= 0 || bytes <= 0) return 0;
+                long frames = (long)MaxPendingMegabytes * 1024L * 1024L / bytes;
+                if (frames < 1) frames = 1;
+                return frames > int.MaxValue ? int.MaxValue : (int)frames;
+            }
+        }
+
+        protected void NoteDroppedFrame()
+        {
+            Interlocked.Increment(ref _droppedFrames);
+        }
+
+        /// <summary>按实际 HObject 宽高/通道/位深计算单帧字节，尺寸变化时重算。</summary>
+        protected long ResolveFrameBytes(ImageInfo image)
+        {
+            if (image == null || image.ho_image == null) return 0;
+
+            long cached = Interlocked.Read(ref _frameBytes);
+            if (cached > 0 && image.imageWidth == _frameWidth && image.imageHeight == _frameHeight)
+                return cached;
+
+            try
+            {
+                HOperatorSet.GetImageSize(image.ho_image, out HTuple width, out HTuple height);
+                HOperatorSet.CountChannels(image.ho_image, out HTuple channels);
+                HOperatorSet.GetImageType(image.ho_image, out HTuple type);
+
+                int bpp = BytesPerPixel(type.S);
+                long bytes = (long)width.I * height.I * Math.Max(1, channels.I) * bpp;
+                if (bytes <= 0) return 0;
+
+                _frameWidth = width.I;
+                _frameHeight = height.I;
+                Interlocked.Exchange(ref _frameBytes, bytes);
+                return bytes;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        private static int BytesPerPixel(string type)
+        {
+            if (string.IsNullOrEmpty(type)) return 1;
+            switch (type.ToLowerInvariant())
+            {
+                case "int2":
+                case "uint2": return 2;
+                case "int4":
+                case "uint4":
+                case "real": return 4;
+                case "int8":
+                case "complex": return 8;
+                default: return 1;
+            }
+        }
+
+        private void ResetBufferStats()
+        {
+            _frameWidth = -1;
+            _frameHeight = -1;
+            Interlocked.Exchange(ref _frameBytes, -1);
+            Interlocked.Exchange(ref _droppedFrames, 0);
+        }
+
         public BaseProParam(string cameraName)
         {
             strCamreaName = cameraName;
@@ -120,6 +209,7 @@ namespace Frame_Core
 
             nCurProImgId = 1;
             nEAId = 1;
+            ResetBufferStats();
             // throw new NotImplementedException();
         }
 
@@ -141,9 +231,9 @@ namespace Frame_Core
         /// <summary>
         /// 当前帧是否允许进入帧队列。检查点在 TryAssignFrameId 之前：
         /// 拒绝的帧不占帧号、不产生待检，避免 PLC 永远等不到结论。
-        /// 默认永远允许，激光/其它机型行为不变；五金在暂停积压超限时覆写。
+        /// 默认永远允许，激光/其它机型行为不变；五金按每相机/尺寸组内存预算覆写。
         /// </summary>
-        protected virtual bool 允许接收新帧()
+        protected virtual bool 允许接收新帧(ImageInfo image)
         {
             return true;
         }
@@ -224,10 +314,10 @@ namespace Frame_Core
 
                     if (InfoImgInfo != null)
                     {
-                        // 暂停积压超限/正在清场：在取号前丢弃，避免产生无结论的 Pending
-                        if (!允许接收新帧())
+                        // 积压超限/正在清场：在取号前丢弃，避免产生无结论的 Pending
+                        if (!允许接收新帧(InfoImgInfo))
                         {
-                            // 这里是“暂停积压上限”的正常拒绝：保留已有积压，只丢当前一张。
+                            // 这里是“积压上限”的正常拒绝：保留已有积压，只丢当前一张。
                             // 入口整体关闭的情况已在上面的 ShouldDiscardAllQueuedImages 分支一次清空。
                             InfoImgInfo.Dispose();
                             return;

@@ -1,4 +1,4 @@
-﻿using Frame_Core;
+using Frame_Core;
 using Frame_Core.pluginParams;
 using Frame_Core.业务参数类;
 using Frame_Core.流程汇总文件.产品类;
@@ -498,6 +498,9 @@ namespace Frame_Core.业务类
                     HOperatorSet.CountSeconds(out Product模切帧图.detectionTime.Image_StartTime);
 
                     InfoImgInfo = imageQueue.Dequeue();
+                    var lineParam = ProParam相机模切业务 as 五金模切LineScanParam;
+                    if (lineParam != null)
+                        五金模切帧计时.ProcessBegin((int)InfoImgInfo.image_ID, lineParam.Station);
                     InfoImgInfo.nFirstLineEncoderCount = (long)((InfoImgInfo.image_ID - 1) * InfoImgInfo.imageHeight);
                     InfoImgInfo.nLastLineEncoderCount = (long)(InfoImgInfo.image_ID * InfoImgInfo.imageHeight);
 
@@ -1543,6 +1546,7 @@ namespace Frame_Core.业务类
 
 
                     ImageInfo InfoImgInfo = imageQueue.Dequeue();
+                    五金模切帧计时.ProcessBegin((int)InfoImgInfo.image_ID, 五金模切帧序号.FrameStation.尺寸);
                     currentFrameId = (int)InfoImgInfo.image_ID;
 
                     SizeDectectProduct Product尺寸 = new SizeDectectProduct();
@@ -2562,6 +2566,7 @@ namespace Frame_Core.业务类
                 if (imageQueue.Count > 0)
                 {
                     ImageInfo InfoImgInfo = imageQueue.Dequeue();
+                    五金模切帧计时.ProcessBegin((int)InfoImgInfo.image_ID, 五金模切帧序号.FrameStation.尺寸);
                     currentFrameId = (int)InfoImgInfo.image_ID;
 
                     SizeDectectProduct Product尺寸 = new SizeDectectProduct();

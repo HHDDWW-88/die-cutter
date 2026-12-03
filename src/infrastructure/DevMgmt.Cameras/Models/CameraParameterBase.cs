@@ -1,4 +1,4 @@
-﻿using FrameCommunity;
+using FrameCommunity;
 using FrameCommunity.DataOperation;
 using Newtonsoft.Json;
 using System;
@@ -97,6 +97,14 @@ namespace DevMgmt.Cameras.Models
         {
             get => _ImageHeight;
             set => SetProperty(ref _ImageHeight, value);
+        }
+
+        private int _MaxPendingMegabytes = 0;
+        /// <summary>五金模切帧缓冲上限(MB)；0=未配置。线扫建议512，尺寸建议256。</summary>
+        public int MaxPendingMegabytes
+        {
+            get => _MaxPendingMegabytes;
+            set => SetProperty(ref _MaxPendingMegabytes, value);
         }
 
         private string _emulationPath = "";
@@ -213,6 +221,16 @@ namespace DevMgmt.Cameras.Models
                 DecimalPlaces = 0,
                 Increment = 1,
                 MinValue = 0
+            });
+
+            // 五金模切帧缓冲上限
+            ControlDisplay.Add(nameof(MaxPendingMegabytes), new ControlDisplayBase
+            {
+                DisplayName = "帧缓冲上限(MB，建议512/256)",
+                DecimalPlaces = 0,
+                Increment = 64,
+                MinValue = 64,
+                MaxValue = 1024
             });
 
             // 仿真图像路径

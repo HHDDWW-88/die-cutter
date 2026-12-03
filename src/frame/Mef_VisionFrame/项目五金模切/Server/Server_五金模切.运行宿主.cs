@@ -32,6 +32,15 @@ namespace Mef_VisionFrame
         {
             reason = null;
 
+            // 开始前把相机配置里的预算刷新到运行期参数，再用同一份校验拒绝/放行。
+            Frame_Core.业务参数类.五金模切内存预算读取.RefreshBindings();
+            List<string> budgetProblems = Frame_Core.业务参数类.五金模切内存预算读取.ValidateCurrent();
+            if (budgetProblems.Count > 0)
+            {
+                reason = "配置不完整：" + string.Join("；", budgetProblems.ToArray());
+                return false;
+            }
+
             string recipe = Project.Instance.systemInfo == null ? null : Project.Instance.systemInfo.RecipeName;
             if (string.IsNullOrWhiteSpace(recipe))
             {
@@ -269,6 +278,7 @@ namespace Mef_VisionFrame
                 // 解冻放到开准入之后：StartRun 已把 Is_Run 打开，过早解冻的触发会被 !Accepting 丢弃
                 if (IsSimulation && Simulation.SimBootstrap.Runtime != null)
                 {
+                    Simulation.SimBootstrap.Runtime.SetOperatorTriggerStopped(false);
                     Simulation.SimBootstrap.Runtime.ResumeTriggers();
                 }
 
@@ -361,6 +371,7 @@ namespace Mef_VisionFrame
                     if (service != null) service.Resume();
                 }
 
+                // 继续生产不清操作员停止标志：停止触发跨暂停保持，只有开始新膜卷/换卷才复位。
                 if (IsSimulation && Simulation.SimBootstrap.Runtime != null)
                 {
                     Simulation.SimBootstrap.Runtime.ResumeTriggers();

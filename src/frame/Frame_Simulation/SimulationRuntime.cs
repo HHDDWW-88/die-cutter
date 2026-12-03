@@ -57,6 +57,13 @@ namespace Frame_Simulation
         /// </summary>
         public int FrameQueueDepth { get; set; } = -1;
 
+        /// <summary>缓冲展示文本，例如“缓冲 3/9 帧”或“组预算 256MB，丢帧 2”。</summary>
+        public string BufferText { get; set; }
+
+        /// <summary>本代际因预算被丢弃的帧数。</summary>
+        public int DroppedFrames { get; set; }
+
+
         /// <summary>处理阶段文字，例如"处理中 帧12"/"空闲"。</summary>
         public string Stage { get; set; }
 
@@ -129,12 +136,24 @@ namespace Frame_Simulation
 
         public Func<bool> TriggerWhen { get; set; }
 
+
         /// <summary>
         /// 五金运行暂停时置 true：即使编排器有残留信号，SimCamera 也不产图。
         /// 激光不设置，保持 false。
         /// </summary>
         private volatile bool _triggerPaused;
         public bool TriggerPaused { get { return _triggerPaused; } }
+
+        /// <summary>操作员从仿真界面手动停止帧触发（模拟外部停 PLC 触发），不影响进程暂停。</summary>
+        private volatile bool _operatorTriggerStopped;
+        public bool OperatorTriggerStopped { get { return _operatorTriggerStopped; } }
+
+        public void SetOperatorTriggerStopped(bool stopped)
+        {
+            _operatorTriggerStopped = stopped;
+            Recorder.Cam(SimRecordKind.Info, "[仿真]",
+                stopped ? "操作员已停止帧触发" : "操作员已恢复帧触发");
+        }
 
         /// <summary>暂停仿真触发：冻结编排器周期槽与在途送达，并关闭产图闸门。</summary>
         public void PauseTriggers()
@@ -252,6 +271,9 @@ namespace Frame_Simulation
         /// <summary>产能变更：节拍器立刻生效，正在运行的采集线程下一拍就换节奏。</summary>
         public void SetCapacity(int capacityPerMinute)
         {
+            if (capacityPerMinute < 1) capacityPerMinute = 1;
+            if (capacityPerMinute > SimulationConfig.MaxCapacityPerMinute)
+                capacityPerMinute = SimulationConfig.MaxCapacityPerMinute;
             Config.CapacityPerMinute = capacityPerMinute;
             Pacer.CapacityPerMinute = capacityPerMinute;
             Orchestrator.SetInterval(Pacer.IntervalMs);

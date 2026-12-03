@@ -12,6 +12,13 @@ namespace Frame_Core.业务参数类
         public int[] FrameIds;
         public double[] ElapsedMs;
         public FrameSettlementState[] Verdicts;
+
+        /// <summary>视觉线程取图到结算的耗时；与 ElapsedMs 同窗口。</summary>
+        public double[] ProcessElapsedMs;
+        public double ProcessLastMs;
+        public double ProcessAvgMs;
+        public double ProcessMinMs;
+        public double ProcessMaxMs;
         /// <summary>累计统计时长：首帧完成起点到最近一帧完成为止（毫秒）。</summary>
         public double DurationMs;
         public double LastMs;
@@ -21,10 +28,10 @@ namespace Frame_Core.业务参数类
     }
 
     /// <summary>
-    /// 五金三工位的单帧视觉耗时：帧号分配成功开始，结论认领成功结束。
+    /// 五金三工位的耗时：端到端 = 帧号分配（入队）→ 结论认领；处理 = 视觉线程取图 → 结论认领。
     ///
-    /// 只统计视觉流程：起点在相机回调验收帧之后，终点在 FrameSettlement.TryClaim 成功之后，
-    /// 不包含结果入队与 PLC 发送。真机 Enabled=false，所有入口首行返回，零分配。
+    /// 处理耗时不含 alreadyDealGrabImage 的排队等待，端到端减处理就是排队时间。
+    /// 两者都不包含结果入队与 PLC 发送。真机 Enabled=false，所有入口首行返回，零分配。
     ///
     /// 键必须带工位：上下线独立计数后同号是常态，只按帧号会把两路混成一个样本。
     /// </summary>
@@ -41,8 +48,12 @@ namespace Frame_Core.业务参数类
             /// <summary>已开始、尚未认领结论的帧。</summary>
             public readonly Dictionary<int, long> Open = new Dictionary<int, long>();
 
+            /// <summary>视觉线程已取图、尚未认领结论的帧；尺寸三路同号只记第一路。</summary>
+            public readonly Dictionary<int, long> OpenProcess = new Dictionary<int, long>();
+
             public readonly int[] FrameIds = new int[WindowCapacity];
             public readonly double[] ElapsedMs = new double[WindowCapacity];
+            public readonly double[] ProcessElapsedMs = new double[WindowCapacity];
             public readonly FrameSettlementState[] Verdicts = new FrameSettlementState[WindowCapacity];
             public int Head;
             public int RingCount;
@@ -53,10 +64,11 @@ namespace Frame_Core.业务参数类
             /// <summary>最近一个完成帧的结束时刻；用于累计吞吐。</summary>
             public long LastEndMs;
 
-            public void Push(int frameId, double elapsedMs, FrameSettlementState verdict)
+            public void Push(int frameId, double elapsedMs, double processElapsedMs, FrameSettlementState verdict)
             {
                 FrameIds[Head] = frameId;
                 ElapsedMs[Head] = elapsedMs;
+                ProcessElapsedMs[Head] = processElapsedMs;
                 Verdicts[Head] = verdict;
                 Head = (Head + 1) % WindowCapacity;
                 if (RingCount < WindowCapacity) RingCount++;
@@ -68,8 +80,10 @@ namespace Frame_Core.业务参数类
             {
                 Begun.Clear();
                 Open.Clear();
+                OpenProcess.Clear();
                 Array.Clear(FrameIds, 0, FrameIds.Length);
                 Array.Clear(ElapsedMs, 0, ElapsedMs.Length);
+                Array.Clear(ProcessElapsedMs, 0, ProcessElapsedMs.Length);
                 Array.Clear(Verdicts, 0, Verdicts.Length);
                 Head = 0;
                 RingCount = 0;
@@ -146,6 +160,27 @@ namespace Frame_Core.业务参数类
         }
 
         /// <summary>
+        /// 视觉线程从 alreadyDealGrabImage 取到帧后调用，作为“处理耗时”的起点。
+        /// 端到端起点仍是 Begin（入队），两者差值就是排队等待。
+        /// 尺寸三路同号只记第一路：组处理从最早到齐的一路开始。
+        /// </summary>
+        public static void ProcessBegin(int frameId, 五金模切帧序号.FrameStation station)
+        {
+            if (!_enabled || frameId <= 0) return;
+
+            lock (_sync)
+            {
+                if (!_enabled || _suspended) return;
+
+                StationBuffer buffer = BufferOf(station);
+                // 只对仍在途的帧登记：已结算或换代清掉的旧帧不参与。
+                if (!buffer.Open.ContainsKey(frameId)) return;
+                if (buffer.OpenProcess.ContainsKey(frameId)) return;
+                buffer.OpenProcess[frameId] = MonotonicClock.NowMs();
+            }
+        }
+
+        /// <summary>
         /// 结论认领成功后调用。verdict 用于折线图逐点着色（OK/NG/待检）；
         /// 取不到起点（未 Begin、跨暂停、旧代际）直接忽略；同帧重复 End 不会产生第二条样本。
         /// </summary>
@@ -167,10 +202,20 @@ namespace Frame_Core.业务参数类
                 long elapsed = endMs - startMs;
                 if (elapsed < 0) elapsed = 0;
 
+                long processStartMs;
+                double processElapsed = elapsed;
+                if (buffer.OpenProcess.TryGetValue(frameId, out processStartMs))
+                {
+                    long value = endMs - processStartMs;
+                    if (value < 0) value = 0;
+                    processElapsed = value;
+                    buffer.OpenProcess.Remove(frameId);
+                }
+
                 // 累计吞吐的统计时长：从首个完成帧的起点到最近一帧完成。
                 if (buffer.FirstCompletedStartMs == 0) buffer.FirstCompletedStartMs = startMs;
                 buffer.LastEndMs = endMs;
-                buffer.Push(frameId, elapsed, verdict);
+                buffer.Push(frameId, elapsed, processElapsed, verdict);
             }
         }
 
@@ -182,7 +227,11 @@ namespace Frame_Core.业务参数类
             lock (_sync)
             {
                 _suspended = true;
-                foreach (StationBuffer buffer in _buffers) buffer.Open.Clear();
+                foreach (StationBuffer buffer in _buffers)
+                {
+                    buffer.Open.Clear();
+                    buffer.OpenProcess.Clear();
+                }
             }
         }
 
@@ -238,21 +287,29 @@ namespace Frame_Core.业务参数类
             int count = buffer.RingCount;
             int[] frameIds = new int[count];
             double[] elapsed = new double[count];
+            double[] processElapsed = new double[count];
             FrameSettlementState[] verdicts = new FrameSettlementState[count];
 
             int start = (buffer.Head - count + WindowCapacity) % WindowCapacity;
             double sum = 0;
             double min = double.MaxValue;
             double max = 0;
+            double processSum = 0;
+            double processMin = double.MaxValue;
+            double processMax = 0;
             for (int i = 0; i < count; i++)
             {
                 int index = (start + i) % WindowCapacity;
                 frameIds[i] = buffer.FrameIds[index];
                 elapsed[i] = buffer.ElapsedMs[index];
+                processElapsed[i] = buffer.ProcessElapsedMs[index];
                 verdicts[i] = buffer.Verdicts[index];
                 sum += elapsed[i];
                 if (elapsed[i] < min) min = elapsed[i];
                 if (elapsed[i] > max) max = elapsed[i];
+                processSum += processElapsed[i];
+                if (processElapsed[i] < processMin) processMin = processElapsed[i];
+                if (processElapsed[i] > processMax) processMax = processElapsed[i];
             }
 
             return new FrameTimingSnapshot
@@ -262,6 +319,7 @@ namespace Frame_Core.业务参数类
                 Count = buffer.TotalCount,
                 FrameIds = frameIds,
                 ElapsedMs = elapsed,
+                ProcessElapsedMs = processElapsed,
                 Verdicts = verdicts,
                 DurationMs = buffer.LastEndMs > buffer.FirstCompletedStartMs
                     ? buffer.LastEndMs - buffer.FirstCompletedStartMs
@@ -270,6 +328,10 @@ namespace Frame_Core.业务参数类
                 AvgMs = count == 0 ? 0 : sum / count,
                 MinMs = count == 0 ? 0 : min,
                 MaxMs = count == 0 ? 0 : max,
+                ProcessLastMs = count == 0 ? 0 : processElapsed[count - 1],
+                ProcessAvgMs = count == 0 ? 0 : processSum / count,
+                ProcessMinMs = count == 0 ? 0 : processMin,
+                ProcessMaxMs = count == 0 ? 0 : processMax,
             };
         }
     }

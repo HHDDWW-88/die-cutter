@@ -12,7 +12,8 @@ namespace Frame_Simulation.View
     /// 一张工位视觉耗时折线图。
     ///
     /// 样式对齐主界面右侧曲线图（ScotPotUIUser）：Style[8] + Palette[6]、
-    /// 线宽 1.5、红色十字光标。折线本身用中性色，每个数据点按判定另画标记：
+    /// 线宽 1.5、红色十字光标。两条折线：端到端（入队→结算）用中性色，
+    /// 处理（视觉线程取图→结算）用蓝色虚线；端到端数据点仍按判定着色：
     /// OK 绿、NG 红、待检黄。X 轴为帧号，Y 轴为耗时(ms)。
     /// 用 Scatter 而不是 Signal：窗口长度随样本数变化，避免固定缓冲前导 0 被画成平线。
     /// </summary>
@@ -61,12 +62,14 @@ namespace Frame_Simulation.View
         private readonly FormsPlot _plotView;
         private readonly Label _stats;
         private readonly ScatterPlot _line;
+        private readonly ScatterPlot _processLine;
         private readonly Crosshair _cross;
         private readonly VerdictSeries _okPoints;
         private readonly VerdictSeries _ngPoints;
         private readonly VerdictSeries _reviewPoints;
         private readonly double[] _xsBuffer = new double[MaxPoints];
         private readonly double[] _ysBuffer = new double[MaxPoints];
+        private readonly double[] _processYsBuffer = new double[MaxPoints];
         private long _version = -1;
 
         public SimTimingChart(string title)
@@ -79,7 +82,7 @@ namespace Frame_Simulation.View
             _stats = new Label
             {
                 Dock = DockStyle.Bottom,
-                Height = 22,
+                Height = 40,
                 Text = "等待数据",
                 TextAlign = ContentAlignment.MiddleLeft,
                 AutoEllipsis = true,
@@ -117,6 +120,18 @@ namespace Frame_Simulation.View
             _line.MarkerShape = MarkerShape.none;
             _line.MarkerSize = 0;
             _line.IsVisible = false;
+            _line.Label = "端到端";
+
+            // 处理线：从视觉线程取图到结算，不含 alreadyDealGrabImage 排队。
+            _processLine = plt.AddScatter(_xsBuffer, _processYsBuffer);
+            _processLine.LineWidth = 1.2f;
+            _processLine.LineStyle = LineStyle.Dash;
+            _processLine.MarkerShape = MarkerShape.none;
+            _processLine.MarkerSize = 0;
+            _processLine.Color = Color.DeepSkyBlue;
+            _processLine.Label = "处理";
+            _processLine.IsVisible = false;
+            plt.Legend(true, Alignment.UpperRight);
 
             _okPoints = CreateSeries(plt, Color.LimeGreen);
             _ngPoints = CreateSeries(plt, Color.Red);
@@ -164,6 +179,7 @@ namespace Frame_Simulation.View
             _version = state.Version;
 
             double[] values = state.ElapsedMs ?? new double[0];
+            double[] processValues = state.ProcessElapsedMs ?? new double[0];
             int[] frameIds = state.FrameIds ?? new int[0];
             SimTimingVerdict[] verdicts = state.Verdicts ?? new SimTimingVerdict[0];
             int count = Math.Min(values.Length, MaxPoints);
@@ -183,8 +199,10 @@ namespace Frame_Simulation.View
             {
                 double x = i < frameIds.Length ? frameIds[i] : i + 1;
                 double y = values[i];
+                double processY = i < processValues.Length ? processValues[i] : y;
                 _xsBuffer[i] = x;
                 _ysBuffer[i] = y;
+                _processYsBuffer[i] = processY;
                 if (x < minX) minX = x;
                 if (x > maxX) maxX = x;
 
@@ -199,11 +217,16 @@ namespace Frame_Simulation.View
             _line.MaxRenderIndex = count - 1;
             _line.IsVisible = true;
 
+            _processLine.MinRenderIndex = 0;
+            _processLine.MaxRenderIndex = count - 1;
+            _processLine.IsVisible = true;
+
             _okPoints.Commit();
             _ngPoints.Commit();
             _reviewPoints.Commit();
 
-            double maxMs = state.MaxMs > 0 ? state.MaxMs : 1;
+            double maxMs = Math.Max(state.MaxMs, state.ProcessMaxMs);
+            if (maxMs <= 0) maxMs = 1;
             double yMax = Math.Max(20, Math.Ceiling(maxMs * 1.2));
             double xMargin = maxX > minX ? Math.Max(2, (maxX - minX) * 0.03) : 10;
             double xMin = minX - xMargin;
@@ -212,13 +235,22 @@ namespace Frame_Simulation.View
             SetFrameTicks(xMin, xMax);
 
             long lastFrameId = frameIds.Length > 0 ? frameIds[Math.Min(count, frameIds.Length) - 1] : 0;
+            // 实际吞吐受上游供料节拍限制；单站能力 = 1000/平均耗时，是工位自身能跑的上限。
             double capacityPerSecond = state.DurationMs > 0
                 ? state.Count * 1000.0 / state.DurationMs
                 : 0;
-            // 产能放最前：窗口变窄时先保证新增指标可见，末尾统计交给 AutoEllipsis。
-            _stats.Text = string.Format(
-                "产能 {5:0.00} 片/秒 | 当前 {0:0.0} ms | 平均 {1:0.0} | 最大 {2:0.0} | 样本 {3} | 最近帧 {4}",
-                state.LastMs, state.AvgMs, state.MaxMs, state.Count, lastFrameId, capacityPerSecond);
+            double processAvgMs = state.ProcessAvgMs > 0 ? state.ProcessAvgMs : state.AvgMs;
+            double processingCapacity = processAvgMs > 0 ? 1000.0 / processAvgMs : 0;
+            // 指标放最前：窗口变窄时先保证关键指标可见，末尾统计交给 AutoEllipsis。
+            // 单站能力只对串行工位展示；线扫耗时含流水线排队，折算值会低于实际吞吐。
+            string head = string.Format("实际吞吐 {0:0.00} 片/秒", capacityPerSecond);
+            if (state.ShowProcessingCapacity)
+                head += string.Format(" | 单站能力 {0:0.0} 片/秒", processingCapacity);
+            head += string.Format(" | 样本 {0} | 最近帧 {1}", state.Count, lastFrameId);
+            _stats.Text = head + Environment.NewLine + string.Format(
+                "端到端 当前/均/最大 {0:0}/{1:0}/{2:0} ms | 处理 {3:0}/{4:0}/{5:0} ms",
+                state.LastMs, state.AvgMs, state.MaxMs,
+                state.ProcessLastMs, state.ProcessAvgMs, state.ProcessMaxMs);
 
             RefreshPlot();
         }
@@ -226,6 +258,7 @@ namespace Frame_Simulation.View
         private void SetEmpty()
         {
             _line.IsVisible = false;
+            _processLine.IsVisible = false;
             _okPoints.Reset();
             _ngPoints.Reset();
             _reviewPoints.Reset();

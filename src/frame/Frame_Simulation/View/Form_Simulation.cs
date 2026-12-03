@@ -26,6 +26,7 @@ namespace Frame_Simulation.View
         private Panel _heartbeat;
         private Label _labCommon;
         private Button _btnPlcLink;
+        private Button _btnTriggerStop;
         private SimTimingChart[] _timingCharts;
 
         // 三列固定顺序：0=上线 1=下线 2=尺寸
@@ -100,7 +101,7 @@ namespace Frame_Simulation.View
             for (int i = 0; i < 3; i++)
             {
                 panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F / 3));
-                _timingCharts[i] = new SimTimingChart(_fallbackTitles[i] + " · 视觉耗时")
+                _timingCharts[i] = new SimTimingChart(_fallbackTitles[i] + " · 耗时对比")
                 {
                     Dock = DockStyle.Fill,
                 };
@@ -181,7 +182,7 @@ namespace Frame_Simulation.View
                 Location = new Point(150, 13),
                 Width = 90,
                 Minimum = 1,
-                Maximum = 6000,
+                Maximum = SimulationConfig.MaxCapacityPerMinute,
                 Value = _runtime == null
                     ? SimulationConfig.DefaultCapacityPerMinute
                     : Math.Max(1, _runtime.Config.CapacityPerMinute)
@@ -223,6 +224,19 @@ namespace Frame_Simulation.View
                 labCap, _numCapacity, btnApply, _labInterval, _labPlc, labBeat, _heartbeat
             });
             if (_btnPlcLink != null) top.Controls.Add(_btnPlcLink);
+
+            // 五金专属：操作员从外部停止/恢复帧触发，模拟停 PLC 触发；不影响进程暂停。
+            if (_runtime != null && _runtime.TimingProvider != null)
+            {
+                _btnTriggerStop = new Button
+                {
+                    Location = new Point(940, 12),
+                    Width = 130,
+                    Text = "停止帧触发",
+                };
+                _btnTriggerStop.Click += (s, e) => ToggleOperatorTrigger();
+                top.Controls.Add(_btnTriggerStop);
+            }
             return top;
         }
 
@@ -236,6 +250,20 @@ namespace Frame_Simulation.View
 
             UpdatePlcLinkButton();
             UpdatePlcLabel();
+        }
+
+        private void ToggleOperatorTrigger()
+        {
+            if (_runtime == null) return;
+            _runtime.SetOperatorTriggerStopped(!_runtime.OperatorTriggerStopped);
+            UpdateOperatorTriggerButton();
+        }
+
+        private void UpdateOperatorTriggerButton()
+        {
+            if (_btnTriggerStop == null || _runtime == null) return;
+            string text = _runtime.OperatorTriggerStopped ? "继续帧触发" : "停止帧触发";
+            if (_btnTriggerStop.Text != text) _btnTriggerStop.Text = text;
         }
 
         private void UpdatePlcLinkButton()

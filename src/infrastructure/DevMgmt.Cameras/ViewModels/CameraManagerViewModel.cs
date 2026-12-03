@@ -1,4 +1,4 @@
-﻿using Basler.Pylon;
+using Basler.Pylon;
 using DevMgmt.Cameras.Models;
 using DevMgmt.Cameras.SDK;
 using FrameCommunity;
@@ -120,6 +120,7 @@ namespace DevMgmt.Cameras
                 SetFieldIsShow(cameraParameter, nameof(CameraParameterBase.EmulationPath), true);
                 SetFieldIsShow(cameraParameter, nameof(CameraParameterBase.CalibrationValue_X), true);
                 SetFieldIsShow(cameraParameter, nameof(CameraParameterBase.CalibrationValue_Y), true);
+                SetFieldIsShow(cameraParameter, nameof(CameraParameterBase.MaxPendingMegabytes), true);
 
                 // 3. 面阵类相机专属字段
                 var areaScanList = new List<CamTypeEnum>

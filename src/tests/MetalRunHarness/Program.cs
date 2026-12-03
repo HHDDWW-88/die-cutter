@@ -42,6 +42,9 @@ namespace MetalRunHarness
             TestPublisher();
             TestPublisherDrainMode();
             TestFrameGate();
+            TestMemoryBudget();
+            TestRateMonitor();
+            TestHeartbeatState();
             TestSizeManualFrameId();
             TestLineScanIndependentCounters();
             TestLiveFramesStationScoped();
@@ -525,23 +528,100 @@ namespace MetalRunHarness
         {
             五金模切帧门控.ResetForRun();
             五金模切帧门控.Accepting = false;
-
-            bool firstDrop;
-            Check(!五金模切帧门控.Allow(0, out firstDrop) && !firstDrop, "清场期间拒绝新帧且不告警");
-            Check(五金模切帧门控.DropCount == 0, "清场拒绝不计入丢弃数");
+            Check(五金模切帧门控.DropCount == 0, "清场期间不产生丢帧计数");
 
             五金模切帧门控.Accepting = true;
             五金模切帧门控.ResetForRun();
-            Check(五金模切帧门控.Allow(0, out firstDrop), "运行时允许入队");
-
-            五金模切帧门控.SetPaused(true);
-            Check(!五金模切帧门控.Allow(8, out firstDrop) && firstDrop, "暂停积压上限拒绝");
-            Check(!五金模切帧门控.Allow(8, out firstDrop) && !firstDrop, "按相机只告警一次");
-            Check(五金模切帧门控.DropCount == 2, "暂停丢弃计数");
-
-            五金模切帧门控.SetPaused(false);
-            Check(五金模切帧门控.Allow(8, out firstDrop), "继续后恢复入队");
+            五金模切帧门控.NoteDropped("测试相机", "单元测试");
+            Check(五金模切帧门控.DropCount == 1, "预算拒绝累计丢帧数");
             五金模切帧门控.ResetDropCount();
+            Check(五金模切帧门控.DropCount == 0, "ResetDropCount 清零");
+        }
+
+        private static void TestMemoryBudget()
+        {
+            List<int> mb = new List<int> { 512, 512, 256, 256, 256 };
+            List<预算相机类别> kinds = new List<预算相机类别>
+            {
+                预算相机类别.线扫, 预算相机类别.线扫,
+                预算相机类别.尺寸, 预算相机类别.尺寸, 预算相机类别.尺寸,
+            };
+            List<string> names = new List<string> { "上线扫", "下线扫", "左上", "左下", "右下" };
+            Check(五金模切内存预算.Validate(mb, kinds, names).Count == 0, "预算合法时通过");
+            Check(五金模切内存预算.SizeGroupMegabytes(mb, kinds) == 256, "尺寸组预算取最小值");
+
+            mb[0] = 0;
+            Check(五金模切内存预算.Validate(mb, kinds, names).Count > 0, "预算缺失被拒绝");
+            mb[0] = 63;
+            Check(五金模切内存预算.Validate(mb, kinds, names).Count > 0, "低于下限被拒绝");
+            mb[0] = 1025;
+            Check(五金模切内存预算.Validate(mb, kinds, names).Count > 0, "高于上限被拒绝");
+
+            List<int> over = new List<int> { 1024, 1024, 1024, 1024 };
+            List<预算相机类别> overKinds = new List<预算相机类别>
+            {
+                预算相机类别.线扫, 预算相机类别.线扫, 预算相机类别.尺寸, 预算相机类别.其它,
+            };
+            Check(五金模切内存预算.Validate(over, overKinds, names).Count > 0, "有效合计超过 3GB 被拒绝");
+
+            Check(五金模切内存预算.Fits(0, 1024 * 1024 - 1, 1), "预算内 1MB 边界通过");
+            Check(五金模切内存预算.Fits(0, 1024 * 1024 + 1, 1) == false, "超过 1MB 边界拒绝");
+            Check(五金模切内存预算.Fits(0, 1, 0) == false, "预算 0 拒绝");
+        }
+
+        private static void TestRateMonitor()
+        {
+            Frame_Core.业务参数类.五金模切帧速率.Reset();
+            long start = Frame_Core.业务参数类.MonotonicClock.NowMs();
+
+            for (int i = 0; i < 60; i++)
+            {
+                long t = start + i * 500;
+                Frame_Core.业务参数类.五金模切帧速率.NoteTrigger(五金模切帧序号.FrameStation.上线扫, t);
+                Frame_Core.业务参数类.五金模切帧速率.NoteCompleted(五金模切帧序号.FrameStation.上线扫, t);
+            }
+            var warm = Frame_Core.业务参数类.五金模切帧速率.Evaluate(start + 10000);
+            var stable = Frame_Core.业务参数类.五金模切帧速率.Evaluate(start + 31000);
+            Check(warm.Count == 0 && stable.Count == 0, "预热期与速率比≈1 不报警");
+
+            Frame_Core.业务参数类.五金模切帧速率.Reset();
+            long high = Frame_Core.业务参数类.MonotonicClock.NowMs();
+            for (int i = 0; i < 80; i++)
+            {
+                long t = high + i * 500;  // 40 秒
+                for (int k = 0; k < 10; k++)
+                    Frame_Core.业务参数类.五金模切帧速率.NoteTrigger(五金模切帧序号.FrameStation.上线扫, t);
+                Frame_Core.业务参数类.五金模切帧速率.NoteCompleted(五金模切帧序号.FrameStation.上线扫, t);
+            }
+            var first = Frame_Core.业务参数类.五金模切帧速率.Evaluate(high + 31000);
+            var second = Frame_Core.业务参数类.五金模切帧速率.Evaluate(high + 36000);
+            Check(first.Count == 0 && second.Exists(a => a.弹窗), "触发持续快于视觉时连续两次后报警");
+
+            Frame_Core.业务参数类.五金模切帧速率.Reset();
+            long size = Frame_Core.业务参数类.MonotonicClock.NowMs();
+            // 30 秒内 30 片，每片三路触发一次、结算一次：触发数 /3 后与完成率相等。
+            for (int i = 0; i < 90; i++)
+            {
+                long t = size + i * 333;
+                Frame_Core.业务参数类.五金模切帧速率.NoteTrigger(五金模切帧序号.FrameStation.尺寸, t);
+            }
+            for (int i = 0; i < 30; i++)
+                Frame_Core.业务参数类.五金模切帧速率.NoteCompleted(五金模切帧序号.FrameStation.尺寸, size + i * 1000);
+            Check(Frame_Core.业务参数类.五金模切帧速率.Evaluate(size + 31000)
+                .Exists(a => a.工位 == 五金模切帧序号.FrameStation.尺寸 && a.弹窗) == false,
+                "尺寸三路触发按 /3 折算后不误报");
+        }
+
+        private static void TestHeartbeatState()
+        {
+            Frame_Core.业务参数类.PLC心跳状态.Reset();
+            Check(!Frame_Core.业务参数类.PLC心跳状态.IsTimedOut, "心跳初始未断链");
+            Frame_Core.业务参数类.PLC心跳状态.Report(false);
+            Frame_Core.业务参数类.PLC心跳状态.Report(false);
+            Frame_Core.业务参数类.PLC心跳状态.Report(false);
+            Check(Frame_Core.业务参数类.PLC心跳状态.IsTimedOut, "连续 3 次心跳失败判为断链");
+            Frame_Core.业务参数类.PLC心跳状态.Report(true);
+            Check(!Frame_Core.业务参数类.PLC心跳状态.IsTimedOut, "心跳恢复后解除断链");
         }
 
         private static void TestSizeManualFrameId()
@@ -602,9 +682,13 @@ namespace MetalRunHarness
 
             五金模切帧计时.Begin(1, Up, 0);
             Thread.Sleep(15);
+            五金模切帧计时.ProcessBegin(1, Up);
+            Thread.Sleep(10);
             五金模切帧计时.End(1, Up, FrameSettlementState.Ok);
             FrameTimingSnapshot up = 五金模切帧计时.GetSnapshot()[0];
-            Check(up.Count == 1 && up.FrameIds[0] == 1 && up.LastMs >= 10, "上线完成一帧并记录耗时");
+            Check(up.Count == 1 && up.FrameIds[0] == 1 && up.LastMs >= 20, "上线完成一帧并记录端到端耗时");
+            Check(up.ProcessElapsedMs.Length == 1 && up.ProcessLastMs >= 5 && up.ProcessLastMs < up.LastMs,
+                "处理耗时从视觉取图开始，不包含入队排队");
             Check(up.Verdicts[0] == FrameSettlementState.Ok, "样本携带 OK 判定");
             Check(up.DurationMs >= up.LastMs && up.DurationMs > 0, "累计统计时长覆盖首帧");
 
@@ -623,10 +707,14 @@ namespace MetalRunHarness
             五金模切帧计时.Begin(7, Size, 0);
             五金模切帧计时.Begin(7, Size, 0);
             五金模切帧计时.Begin(7, Size, 0);
+            五金模切帧计时.ProcessBegin(7, Size);
+            五金模切帧计时.ProcessBegin(7, Size);
+            五金模切帧计时.ProcessBegin(7, Size);
             Thread.Sleep(5);
             五金模切帧计时.End(7, Size, FrameSettlementState.Review);
             Check(五金模切帧计时.GetSnapshot()[2].Count == 1, "尺寸三路同号只记一次");
             Check(五金模切帧计时.GetSnapshot()[2].Verdicts[0] == FrameSettlementState.Review, "样本携带待检判定");
+            Check(五金模切帧计时.GetSnapshot()[2].ProcessElapsedMs.Length == 1, "尺寸三路处理起点只记第一路");
 
             // 暂停期间不采样
             五金模切帧计时.Suspend();

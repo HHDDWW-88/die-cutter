@@ -1,4 +1,4 @@
-﻿using ControlBoard.服务类;
+using ControlBoard.服务类;
 using DevMgmt.Cameras.View;
 using DevMgmt.Light.View;
 using Eholly.ZChart;
@@ -112,12 +112,17 @@ namespace Mef_VisionFrame
         /// 配置缺失时在状态 chip 行末尾（与"磁盘剩余/内存"同一个父容器）追加一个红色条目，
         /// 启动弹窗被点掉后仍然可见，点击可重新查看明细。配置完整时不添加任何控件。
         /// </summary>
-        private void AppendConfigWarningBar()
+        private void RefreshConfigWarningBar()
         {
             // 仿真图片目录这类问题不阻断启动，但必须让用户看见——它就在同一个提示条里。
             List<string> problems = new List<string>(StartupPreflight.LastProblems ?? new List<string>());
             problems.AddRange(Simulation.SimBootstrap.StartupWarnings);
-            if (problems.Count == 0) return;
+            problems.AddRange(Frame_Core.业务参数类.五金模切内存预算读取.ValidateCurrent());
+            if (problems.Count == 0)
+            {
+                uC_StateView1.SetWarning("", null);
+                return;
+            }
 
             uC_StateView1.SetWarning("配置不完整（" + problems.Count + " 项）", delegate
             {
@@ -131,7 +136,7 @@ namespace Mef_VisionFrame
             InitializeComponent();
             Frame_Core.FormStylingHook.Style(this);
             AppendThemeSwitchMenuItem();
-            AppendConfigWarningBar();
+            RefreshConfigWarningBar();
             AppendPathSettingMenuItem();
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             form_Main = this;
@@ -657,6 +662,9 @@ namespace Mef_VisionFrame
                 window.HideSomeControls();
                 window.ShowDialog();
 
+                // 相机设置保存后刷新运行期预算绑定，再重新校验状态栏。
+                Frame_Core.业务参数类.五金模切内存预算读取.RefreshBindings();
+                RefreshConfigWarningBar();
                 RefreshSimulationImagePaths();
                 // 仿真相机不重建，只把新目录指过去：改完路径立刻能跑，不用重启。
                 Simulation.SimBootstrap.ReloadImageDirs();

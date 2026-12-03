@@ -80,6 +80,7 @@ namespace Frame_Simulation.View
 
             UpdatePlcLabel();
             UpdatePlcLinkButton();
+            UpdateOperatorTriggerButton();
         }
 
         /// <summary>文本没变就不赋值；Label.Text 每次赋值都可能触发一次重绘。</summary>
@@ -90,6 +91,9 @@ namespace Frame_Simulation.View
             label.Text = text;
         }
 
+        private const int TimingRefreshMs = 500;
+        private int _lastTimingTick;
+
         /// <summary>
         /// 三张耗时图：沿用“定时拉快照”，不订阅业务事件。
         /// 取快照失败时保持上一帧，不让异常打断 200ms 定时器。
@@ -97,6 +101,11 @@ namespace Frame_Simulation.View
         private void RefreshTimings()
         {
             if (_timingCharts == null || _runtime == null || _runtime.TimingProvider == null) return;
+
+            // 三张图在 UI 线程同步渲染；限到 2Hz，避免高产能/调试器下把消息队列压死。
+            int now = Environment.TickCount;
+            if (unchecked(now - _lastTimingTick) < TimingRefreshMs) return;
+            _lastTimingTick = now;
 
             IReadOnlyList<SimStationTimingState> states;
             try { states = _runtime.TimingProvider(); }
@@ -116,6 +125,8 @@ namespace Frame_Simulation.View
             return "相机      " + (string.IsNullOrEmpty(s.Cameras) ? "—" : s.Cameras) + Environment.NewLine +
                    "帧号      " + s.FrameId + Environment.NewLine +
                    "帧队列    " + frameQueue + Environment.NewLine +
+                   "缓冲      " + (string.IsNullOrEmpty(s.BufferText) ? "—" : s.BufferText) + Environment.NewLine +
+                   "丢帧      " + s.DroppedFrames + Environment.NewLine +
                    "状态      " + (string.IsNullOrEmpty(s.Stage) ? "—" : s.Stage);
         }
 

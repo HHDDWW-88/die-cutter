@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="14.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -788,6 +788,10 @@
     <Compile Include="流程汇总文件\业务参数类\五金模切帧序号_线扫.cs" />
     <Compile Include="流程汇总文件\业务参数类\五金模切_帧结算.cs" />
     <Compile Include="流程汇总文件\业务参数类\五金模切帧计时.cs" />
+    <Compile Include="流程汇总文件\业务参数类\五金模切_内存预算.cs" />
+    <Compile Include="流程汇总文件\业务参数类\五金模切_内存预算读取.cs" />
+    <Compile Include="流程汇总文件\业务参数类\五金模切_速率监控.cs" />
+    <Compile Include="流程汇总文件\业务参数类\PLC心跳状态.cs" />
     <Compile Include="流程汇总文件\业务类\五金模切ProDevice.EA队列.cs" />
     <Compile Include="流程汇总文件\业务类\五金模切告警.cs" />
     <Compile Include="流程汇总文件\业务参数类\PFTCleanProParams.cs" />

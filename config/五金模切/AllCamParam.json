@@ -20,7 +20,8 @@
         "ImageHeight": 5000,
         "EmulationPath": "D:\\Code\\项目代码\\模切\\ffytr\\下线扫\\原图",
         "CalibrationValue_X": 0.0816588,
-        "CalibrationValue_Y": 0.06289308
+        "CalibrationValue_Y": 0.06289308,
+        "MaxPendingMegabytes": 512
       }
     },
     {
@@ -43,7 +44,8 @@
         "ImageHeight": 5000,
         "EmulationPath": "D:\\Code\\项目代码\\模切\\ffytr\\上线扫\\原图",
         "CalibrationValue_X": 0.08197424,
-        "CalibrationValue_Y": 0.06289308
+        "CalibrationValue_Y": 0.06289308,
+        "MaxPendingMegabytes": 512
       }
     },
     {
@@ -66,7 +68,8 @@
         "ImageHeight": 5000,
         "EmulationPath": "D:\\Code\\项目代码\\模切\\ffytr\\左上\\原图\\NG",
         "CalibrationValue_X": 1.0,
-        "CalibrationValue_Y": 1.0
+        "CalibrationValue_Y": 1.0,
+        "MaxPendingMegabytes": 256
       }
     },
     {
@@ -89,7 +92,8 @@
         "ImageHeight": 5000,
         "EmulationPath": "D:\\Code\\项目代码\\模切\\ffytr\\左下\\原图\\NG",
         "CalibrationValue_X": 1.0,
-        "CalibrationValue_Y": 1.0
+        "CalibrationValue_Y": 1.0,
+        "MaxPendingMegabytes": 256
       }
     },
     {
@@ -112,7 +116,8 @@
         "ImageHeight": 5000,
         "EmulationPath": "D:\\Code\\项目代码\\模切\\ffytr\\右下\\原图\\OK",
         "CalibrationValue_X": 1.0,
-        "CalibrationValue_Y": 1.0
+        "CalibrationValue_Y": 1.0,
+        "MaxPendingMegabytes": 256
       }
     }
   ],

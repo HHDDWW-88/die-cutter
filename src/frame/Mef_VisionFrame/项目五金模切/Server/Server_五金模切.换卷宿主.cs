@@ -101,6 +101,7 @@ namespace Mef_VisionFrame
                 reason = "换卷后 PLC 结果发布线程启动失败，请重启软件。";
                 return SwitchRollResult.DegradeFailed;
             }
+            Simulation.SimBootstrap.Runtime?.SetOperatorTriggerStopped(false);
             return SwitchRollResult.Completed;
         }
 
