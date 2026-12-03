@@ -24,7 +24,8 @@ namespace Frame_Simulation.Plc
         private long _receivedCount;
 
         /// <summary>
-        /// 累计收包次数。仿真界面的心跳点用它驱动闪烁：计数变化即"通讯还活着"。
+        /// 累计收包次数（所有写请求，含结果与心跳）。仅作激光/诊断兜底；
+        /// 五金仿真界面的心跳改用 PLC心跳状态.LastSuccessMs，避免结果写入让心跳灯加速。
         /// 在 OnDataReceived 里自增，不加锁——界面只关心"有没有变"，不关心精确值。
         /// </summary>
         public long ReceivedCount

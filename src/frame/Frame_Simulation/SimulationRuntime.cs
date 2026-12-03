@@ -108,6 +108,12 @@ namespace Frame_Simulation
         /// </summary>
         public Func<bool, bool> PlcLinkSwitcher { get; set; }
 
+        /// <summary>
+        /// 心跳脉冲来源：返回值变化即一次心跳。五金注入 PLC心跳状态.LastSuccessMs；
+        /// 不注入时界面退回 PLC 服务端总收包计数（激光兜底）。
+        /// </summary>
+        public Func<long> HeartbeatPulseProvider { get; set; }
+
         /// <summary>当前是否处于仿真断链状态。</summary>
         public bool PlcLinkSuspended { get; private set; }
 

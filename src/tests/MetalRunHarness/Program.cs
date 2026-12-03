@@ -616,12 +616,18 @@ namespace MetalRunHarness
         {
             Frame_Core.业务参数类.PLC心跳状态.Reset();
             Check(!Frame_Core.业务参数类.PLC心跳状态.IsTimedOut, "心跳初始未断链");
+            Check(Frame_Core.业务参数类.PLC心跳状态.LastSuccessMs == 0, "心跳初始没有成功时间");
             Frame_Core.业务参数类.PLC心跳状态.Report(false);
             Frame_Core.业务参数类.PLC心跳状态.Report(false);
             Frame_Core.业务参数类.PLC心跳状态.Report(false);
             Check(Frame_Core.业务参数类.PLC心跳状态.IsTimedOut, "连续 3 次心跳失败判为断链");
             Frame_Core.业务参数类.PLC心跳状态.Report(true);
+            long firstBeat = Frame_Core.业务参数类.PLC心跳状态.LastSuccessMs;
+            Check(firstBeat > 0, "心跳成功记录时间戳");
             Check(!Frame_Core.业务参数类.PLC心跳状态.IsTimedOut, "心跳恢复后解除断链");
+            Thread.Sleep(5);
+            Frame_Core.业务参数类.PLC心跳状态.Report(true);
+            Check(Frame_Core.业务参数类.PLC心跳状态.LastSuccessMs > firstBeat, "心跳成功时间随每次写入更新");
         }
 
         private static void TestSizeManualFrameId()

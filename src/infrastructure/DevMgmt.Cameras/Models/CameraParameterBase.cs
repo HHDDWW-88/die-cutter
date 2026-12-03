@@ -3,6 +3,7 @@ using FrameCommunity.DataOperation;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
 using System.Text;
@@ -223,14 +224,19 @@ namespace DevMgmt.Cameras.Models
                 MinValue = 0
             });
 
-            // 五金模切帧缓冲上限
+            // 五金模切帧缓冲上限：归一化为固定档位，避免现场填出 137 这类非整档值。
             ControlDisplay.Add(nameof(MaxPendingMegabytes), new ControlDisplayBase
             {
-                DisplayName = "帧缓冲上限(MB，建议512/256)",
-                DecimalPlaces = 0,
-                Increment = 64,
-                MinValue = 64,
-                MaxValue = 1024
+                DisplayName = "帧缓冲上限(MB)",
+                ShowType = ControlShowTypeEnum.ComboBox,
+                ComboBoxItems = new ObservableCollection<ComboBoxEnumItem>
+                {
+                    new ComboBoxEnumItem { Value = 64, Text = "64 MB" },
+                    new ComboBoxEnumItem { Value = 128, Text = "128 MB" },
+                    new ComboBoxEnumItem { Value = 256, Text = "256 MB" },
+                    new ComboBoxEnumItem { Value = 512, Text = "512 MB" },
+                    new ComboBoxEnumItem { Value = 1024, Text = "1024 MB" },
+                }
             });
 
             // 仿真图像路径

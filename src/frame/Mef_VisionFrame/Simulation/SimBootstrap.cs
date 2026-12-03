@@ -235,6 +235,8 @@ namespace Mef_VisionFrame.Simulation
                     Frame_Core.业务参数类.五金模切帧计时.Enabled = true;
                     Runtime.TimingProvider = Build五金TimingStates;
                     Runtime.PlcLinkSwitcher = Switch五金PlcLink;
+                    Runtime.HeartbeatPulseProvider =
+                        () => Frame_Core.业务参数类.PLC心跳状态.LastSuccessMs;
                 }
                 else
                 {

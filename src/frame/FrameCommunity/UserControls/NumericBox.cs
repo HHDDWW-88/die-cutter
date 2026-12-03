@@ -1,4 +1,4 @@
-using System;
+ï»¿using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,14 +11,14 @@ namespace FrameCommunity.UserControls
 {
 
     /// <summary>
-    /// ´¿ WPF ÊµÏÖµÄÊıÖµÊäÈë¿ò£¬Ä£·Â WinForms NumericUpDown µÄ½»»¥ÓëÍâ¹Û¡£
-    /// Ìá¹© Value¡¢Minimum¡¢Maximum¡¢Increment¡¢DecimalPlaces ÒÀÀµÊôĞÔ£¬Ö§³Ö°ó¶¨¡¢¼üÅÌºÍÊó±ê²Ù×÷¡£
+    /// çº¯ WPF å®ç°çš„æ•°å€¼è¾“å…¥æ¡†ï¼Œæ¨¡ä»¿ WinForms NumericUpDown çš„äº¤äº’ä¸å¤–è§‚ã€‚
+    /// æä¾› Valueã€Minimumã€Maximumã€Incrementã€DecimalPlaces ä¾èµ–å±æ€§ï¼Œæ”¯æŒç»‘å®šã€é”®ç›˜å’Œé¼ æ ‡æ“ä½œã€‚
     /// </summary>
     public class NumericBox : UserControl
     {
-        // -------------------- ÒÀÀµÊôĞÔ¶¨Òå --------------------
-        // ×¢Òâ£ºValueProperty ÒÑÉèÖÃ BindsTwoWayByDefault£¬Ä¬ÈÏË«Ïò°ó¶¨£¬
-        // Òò´Ë UpdateBindingSources ÖĞ¿ÉÒÔÖ±½ÓÍ¨¹ı GetBindingExpression(ValueProperty) Ç¿ÖÆ¸üĞÂ¡£
+        // -------------------- ä¾èµ–å±æ€§å®šä¹‰ --------------------
+        // æ³¨æ„ï¼šValueProperty å·²è®¾ç½® BindsTwoWayByDefaultï¼Œé»˜è®¤åŒå‘ç»‘å®šï¼Œ
+        // å› æ­¤ UpdateBindingSources ä¸­å¯ä»¥ç›´æ¥é€šè¿‡ GetBindingExpression(ValueProperty) å¼ºåˆ¶æ›´æ–°ã€‚
 
         public static readonly DependencyProperty ValueProperty =
             DependencyProperty.Register(
@@ -46,66 +46,59 @@ namespace FrameCommunity.UserControls
      typeof(NumericBox),
      new PropertyMetadata(HorizontalAlignment.Right));
 
-        // -------------------- Ô¤¶¨Òå»­Ë¢£¨ÉîÉ«Ö÷Ìâ£©--------------------
-        private static readonly Brush BorderBrushValue = new SolidColorBrush(Color.FromRgb(43, 120, 146));   // ±ß¿ò
-        private static readonly Brush ButtonBrushValue = new SolidColorBrush(Color.FromRgb(18, 48, 68));   // °´Å¥±³¾°
-        private static readonly Brush TextBrushValue = new SolidColorBrush(Color.FromRgb(234, 251, 255));  // ÎÄ±¾ÑÕÉ«
-        private static readonly Brush IconBrushValue = new SolidColorBrush(Color.FromRgb(191, 234, 255));  // ¼ıÍ·ÑÕÉ«
-        private static readonly Brush BackgroundBrushValue = new SolidColorBrush(Color.FromRgb(7, 17, 28)); // ÕûÌå±³¾°
-
-        // -------------------- ÄÚ²¿¿Ø¼şÓë×´Ì¬ --------------------
-        private readonly TextBox textBox;   // ÓÃÓÚÏÔÊ¾ºÍ±à¼­ÊıÖµµÄÎÄ±¾¿ò
-        private bool syncing;              // ·ÀÖ¹³ÌĞò¸üĞÂÎÄ±¾¿òÎÄ±¾Ê±´¥·¢ TextChanged µ¼ÖÂÑ­»·¸üĞÂ
-        private bool editing;              // ±ê¼ÇÓÃ»§ÊÇ·ñÕıÔÚ±à¼­£¨ÓµÓĞ¼üÅÌ½¹µãÊ±ÉèÎª true£©
-        private bool committing;            // ±ê¼Çµ±Ç°ÊÇ·ñÕıÔÚÌá½»ÎÄ±¾£¬Ìá½»Ê±ÔÊĞí Value »ØĞ´¸ñÊ½»¯ÏÔÊ¾
+        // -------------------- å†…éƒ¨æ§ä»¶ä¸çŠ¶æ€ --------------------
+        private readonly TextBox textBox;   // ç”¨äºæ˜¾ç¤ºå’Œç¼–è¾‘æ•°å€¼çš„æ–‡æœ¬æ¡†
+        private bool syncing;              // é˜²æ­¢ç¨‹åºæ›´æ–°æ–‡æœ¬æ¡†æ–‡æœ¬æ—¶è§¦å‘ TextChanged å¯¼è‡´å¾ªç¯æ›´æ–°
+        private bool editing;              // æ ‡è®°ç”¨æˆ·æ˜¯å¦æ­£åœ¨ç¼–è¾‘ï¼ˆæ‹¥æœ‰é”®ç›˜ç„¦ç‚¹æ—¶è®¾ä¸º trueï¼‰
+        private bool committing;            // æ ‡è®°å½“å‰æ˜¯å¦æ­£åœ¨æäº¤æ–‡æœ¬ï¼Œæäº¤æ—¶å…è®¸ Value å›å†™æ ¼å¼åŒ–æ˜¾ç¤º
 
         public NumericBox()
         {
-            // ¹Ì¶¨Íâ¹Û³ß´ç
+            // å›ºå®šå¤–è§‚å°ºå¯¸
             Height = 28;
             MinHeight = 24;
             Margin = new Thickness(0, 2, 0, 7);
-            Focusable = false;                  // ¿Ø¼ş±¾Éí²»¿É¾Û½¹£¬¾Û½¹ÓÉÄÚ²¿ TextBox ´¦Àí
-            UseLayoutRounding = true;           // ÏñËØ¶ÔÆë£¬±ÜÃâÄ£ºı
+            Focusable = false;                  // æ§ä»¶æœ¬èº«ä¸å¯èšç„¦ï¼Œèšç„¦ç”±å†…éƒ¨ TextBox å¤„ç†
+            UseLayoutRounding = true;           // åƒç´ å¯¹é½ï¼Œé¿å…æ¨¡ç³Š
             SnapsToDevicePixels = true;
 
-            // ¸ù²¼¾Ö£ºÁ½ÁĞ£¨×ó²àÎÄ±¾¿ò£¬ÓÒ²à°´Å¥Ãæ°å£©
+            // æ ¹å¸ƒå±€ï¼šä¸¤åˆ—ï¼ˆå·¦ä¾§æ–‡æœ¬æ¡†ï¼Œå³ä¾§æŒ‰é’®é¢æ¿ï¼‰
             Grid root = new Grid
             {
-                Background = BackgroundBrushValue,
                 SnapsToDevicePixels = true,
                 UseLayoutRounding = true
             };
+            root.SetResourceReference(Panel.BackgroundProperty, "Surface.Canvas");
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
 
-            // Íâ²ãÔ²½Ç±ß¿ò£¨Ä£Äâ WinForms FixedSingle ·ç¸ñ£¬µ«´øÔ²½Ç£©
+            // å¤–å±‚åœ†è§’è¾¹æ¡†ï¼ˆæ¨¡æ‹Ÿ WinForms FixedSingle é£æ ¼ï¼Œä½†å¸¦åœ†è§’ï¼‰
             Border border = new Border
             {
-                BorderBrush = BorderBrushValue,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(2),
-                Background = BackgroundBrushValue,
                 SnapsToDevicePixels = true,
                 UseLayoutRounding = true
             };
-            Grid.SetColumnSpan(border, 2);       // ±ß¿ò¸²¸ÇÁ½ÁĞ£¬ĞÎ³ÉÕûÌåÍâ¿ò
+            border.SetResourceReference(Border.BackgroundProperty, "Surface.Canvas");
+            border.SetResourceReference(Border.BorderBrushProperty, "Line.Normal");
+            Grid.SetColumnSpan(border, 2);       // è¾¹æ¡†è¦†ç›–ä¸¤åˆ—ï¼Œå½¢æˆæ•´ä½“å¤–æ¡†
             root.Children.Add(border);
 
-            // ÊıÖµÊäÈë¿ò
+            // æ•°å€¼è¾“å…¥æ¡†
             textBox = new TextBox
             {
-                BorderThickness = new Thickness(0),            // È¥µô×Ô´ø±ß¿ò£¬ÓÃÍâ²ã Border Í³Ò»»æÖÆ
+                BorderThickness = new Thickness(0),            // å»æ‰è‡ªå¸¦è¾¹æ¡†ï¼Œç”¨å¤–å±‚ Border ç»Ÿä¸€ç»˜åˆ¶
                 Background = Brushes.Transparent,
-                Foreground = TextBrushValue,
-                CaretBrush = new SolidColorBrush(Color.FromRgb(37, 217, 255)),
                 Padding = new Thickness(6, 1, 4, 1),
-                //HorizontalContentAlignment = HorizontalAlignment.Right,   // Êı×ÖÓÒ¶ÔÆë
+                //HorizontalContentAlignment = HorizontalAlignment.Right,   // æ•°å­—å³å¯¹é½
                 VerticalContentAlignment = VerticalAlignment.Center,
                 FontFamily = new FontFamily("Microsoft YaHei UI"),
                 FontSize = 12,
                 MinWidth = 0
             };
+            textBox.SetResourceReference(Control.ForegroundProperty, "Text.Primary");
+            textBox.SetResourceReference(TextBox.CaretBrushProperty, "Text.Primary");
 
             textBox.SetBinding(
      TextBox.HorizontalContentAlignmentProperty,
@@ -115,17 +108,17 @@ namespace FrameCommunity.UserControls
          Mode = BindingMode.OneWay
      });
 
-            // ×¢²áÊÂ¼ş
-            textBox.PreviewTextInput += OnPreviewTextInput;     // À¹½ØÊäÈë£¬Ö»ÔÊĞíºÏ·¨×Ö·û
-            textBox.PreviewKeyDown += OnPreviewKeyDown;         // ´¦ÀíÉÏÏÂ¼ıÍ·¼üÓë»Ø³µ
-            textBox.GotKeyboardFocus += OnGotKeyboardFocus;     // »ñµÃ½¹µãÊ±Ñ¡ÖĞÈ«²¿ÎÄ±¾
-            textBox.LostKeyboardFocus += OnLostKeyboardFocus;   // Ê§È¥½¹µãÊ±Ìá½»ÎÄ±¾
-            textBox.TextChanged += OnTextChanged;               // ÊµÊ±½âÎöÎÄ±¾²¢¸üĞÂ Value£¨½öÔÚ editing Ê±£©
-            DataObject.AddPastingHandler(textBox, OnPaste);     // À¹½ØÕ³ÌùÄÚÈİ
+            // æ³¨å†Œäº‹ä»¶
+            textBox.PreviewTextInput += OnPreviewTextInput;     // æ‹¦æˆªè¾“å…¥ï¼Œåªå…è®¸åˆæ³•å­—ç¬¦
+            textBox.PreviewKeyDown += OnPreviewKeyDown;         // å¤„ç†ä¸Šä¸‹ç®­å¤´é”®ä¸å›è½¦
+            textBox.GotKeyboardFocus += OnGotKeyboardFocus;     // è·å¾—ç„¦ç‚¹æ—¶é€‰ä¸­å…¨éƒ¨æ–‡æœ¬
+            textBox.LostKeyboardFocus += OnLostKeyboardFocus;   // å¤±å»ç„¦ç‚¹æ—¶æäº¤æ–‡æœ¬
+            textBox.TextChanged += OnTextChanged;               // å®æ—¶è§£ææ–‡æœ¬å¹¶æ›´æ–° Valueï¼ˆä»…åœ¨ editing æ—¶ï¼‰
+            DataObject.AddPastingHandler(textBox, OnPaste);     // æ‹¦æˆªç²˜è´´å†…å®¹
             Grid.SetColumn(textBox, 0);
             root.Children.Add(textBox);
 
-            // ÓÒ²à°´Å¥Ãæ°å£¨ÉÏÏÂµÈ·Ö£©
+            // å³ä¾§æŒ‰é’®é¢æ¿ï¼ˆä¸Šä¸‹ç­‰åˆ†ï¼‰
             Grid buttonPanel = new Grid
             {
                 Width = 20,
@@ -139,7 +132,7 @@ namespace FrameCommunity.UserControls
             Grid.SetColumn(buttonPanel, 1);
             root.Children.Add(buttonPanel);
 
-            // ´´½¨ÉÏÏÂ°´Å¥²¢¹ØÁªµã»÷ÊÂ¼ş
+            // åˆ›å»ºä¸Šä¸‹æŒ‰é’®å¹¶å…³è”ç‚¹å‡»äº‹ä»¶
             Button upButton = CreateStepButton(true);
             upButton.Click += delegate { Step(+1); };
             Grid.SetRow(upButton, 0);
@@ -150,11 +143,11 @@ namespace FrameCommunity.UserControls
             Grid.SetRow(downButton, 1);
             buttonPanel.Children.Add(downButton);
 
-            Content = root;            // ½«¹¹½¨ºÃµÄ²¼¾ÖÉèÎª¿Ø¼şÄÚÈİ
-            ApplyValue(Value);        // ³õÊ¼ÏÔÊ¾µ±Ç°Öµ
+            Content = root;            // å°†æ„å»ºå¥½çš„å¸ƒå±€è®¾ä¸ºæ§ä»¶å†…å®¹
+            ApplyValue(Value);        // åˆå§‹æ˜¾ç¤ºå½“å‰å€¼
         }
 
-        // -------------------- CLR ÊôĞÔ°ü×°Æ÷ --------------------
+        // -------------------- CLR å±æ€§åŒ…è£…å™¨ --------------------
         public double Value
         {
             get { return (double)GetValue(ValueProperty); }
@@ -191,9 +184,9 @@ namespace FrameCommunity.UserControls
             set => SetValue(TextHorizontalContentAlignmentProperty, value);
         }
 
-        // -------------------- ÒÀÀµÊôĞÔ±ä¸ü»Øµ÷ --------------------
+        // -------------------- ä¾èµ–å±æ€§å˜æ›´å›è°ƒ --------------------
         /// <summary>
-        /// Value ÊôĞÔ¸Ä±äÊ±¸üĞÂÎÄ±¾¿òÏÔÊ¾£¨³ı·ÇÕıÔÚÍ¬²½ÖĞ£©¡£
+        /// Value å±æ€§æ”¹å˜æ—¶æ›´æ–°æ–‡æœ¬æ¡†æ˜¾ç¤ºï¼ˆé™¤éæ­£åœ¨åŒæ­¥ä¸­ï¼‰ã€‚
         /// </summary>
         private static void OnValueChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
@@ -204,7 +197,7 @@ namespace FrameCommunity.UserControls
         }
 
         /// <summary>
-        /// Minimum »ò Maximum ¸Ä±äÊ±£¬Ç¿ÖÆ½«µ±Ç°Öµµ÷Õûµ½ĞÂ·¶Î§ÄÚ¡£
+        /// Minimum æˆ– Maximum æ”¹å˜æ—¶ï¼Œå¼ºåˆ¶å°†å½“å‰å€¼è°ƒæ•´åˆ°æ–°èŒƒå›´å†…ã€‚
         /// </summary>
         private static void OnRangeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
@@ -213,7 +206,7 @@ namespace FrameCommunity.UserControls
         }
 
         /// <summary>
-        /// DecimalPlaces ¸Ä±äÊ±£¬ÖØĞÂ¸ñÊ½»¯ÏÔÊ¾µ±Ç°Öµ£¨²»¸Ä±äµ×²ã Value£©¡£
+        /// DecimalPlaces æ”¹å˜æ—¶ï¼Œé‡æ–°æ ¼å¼åŒ–æ˜¾ç¤ºå½“å‰å€¼ï¼ˆä¸æ”¹å˜åº•å±‚ Valueï¼‰ã€‚
         /// </summary>
         private static void OnDecimalPlacesChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
@@ -221,42 +214,43 @@ namespace FrameCommunity.UserControls
             box.ApplyValue(box.Value);
         }
 
-        // -------------------- °´Å¥´´½¨ÓëÑùÊ½ --------------------
+        // -------------------- æŒ‰é’®åˆ›å»ºä¸æ ·å¼ --------------------
         /// <summary>
-        /// ´´½¨Ò»¸öÉÏÏÂ¼ıÍ·°´Å¥£¬Ê¹ÓÃÍ³Ò»ÑùÊ½ºÍ×Ô¶¨Òå¼ıÍ·Í¼±ê¡£
+        /// åˆ›å»ºä¸€ä¸ªä¸Šä¸‹ç®­å¤´æŒ‰é’®ï¼Œä½¿ç”¨ç»Ÿä¸€æ ·å¼å’Œè‡ªå®šä¹‰ç®­å¤´å›¾æ ‡ã€‚
         /// </summary>
         private static Button CreateStepButton(bool up)
         {
-            return new Button
+            Button button = new Button
             {
                 Style = CreateStepButtonStyle(),
                 Content = CreateArrowIcon(up)
             };
+            button.SetResourceReference(Control.BackgroundProperty, "Surface.PanelDeep");
+            button.SetResourceReference(Control.BorderBrushProperty, "Line.Normal");
+            return button;
         }
 
         /// <summary>
-        /// ¶¨Òå°´Å¥ÑùÊ½£ºÎŞÄÚ±ß¾à¡¢×ó±ß¿ò¡¢ÉîÉ«±³¾°¡¢ÎŞ½¹µã¡¢×îĞ¡³ß´çÎª0¡£
+        /// å®šä¹‰æŒ‰é’®æ ·å¼ï¼šæ— å†…è¾¹è·ã€å·¦è¾¹æ¡†ã€ä¸»é¢˜èƒŒæ™¯ã€æ— ç„¦ç‚¹ã€æœ€å°å°ºå¯¸ä¸º0ã€‚
         /// </summary>
         private static Style CreateStepButtonStyle()
         {
             Style style = new Style(typeof(Button));
             style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
             style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0)));
-            style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1, 0, 0, 0))); // Ö»ÏÔÊ¾×ó±ß·Ö¸îÏß
-            style.Setters.Add(new Setter(Control.BorderBrushProperty, BorderBrushValue));
-            style.Setters.Add(new Setter(Control.BackgroundProperty, ButtonBrushValue));
+            style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1, 0, 0, 0))); // åªæ˜¾ç¤ºå·¦è¾¹åˆ†å‰²çº¿
             style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Center));
             style.Setters.Add(new Setter(Control.VerticalContentAlignmentProperty, VerticalAlignment.Center));
-            style.Setters.Add(new Setter(Control.FocusableProperty, false));      // ²»ÈÃ°´Å¥»ñÈ¡½¹µã£¬±£³Ö½¹µãÔÚ TextBox
+            style.Setters.Add(new Setter(Control.FocusableProperty, false));      // ä¸è®©æŒ‰é’®è·å–ç„¦ç‚¹ï¼Œä¿æŒç„¦ç‚¹åœ¨ TextBox
             style.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 0.0));
             style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 0.0));
             return style;
         }
 
         /// <summary>
-        /// Éú³ÉÈı½ÇĞÎ¼ıÍ·Í¼±ê£¨Path£©£¬ÓÃ Grid ¾ÓÖĞ¡£
+        /// ç”Ÿæˆä¸‰è§’å½¢ç®­å¤´å›¾æ ‡ï¼ˆPathï¼‰ï¼Œç”¨ Grid å±…ä¸­ã€‚
         /// </summary>
-        /// <param name="up">true ±íÊ¾ÉÏ¼ıÍ·£¬false ÏÂ¼ıÍ·</param>
+        /// <param name="up">true è¡¨ç¤ºä¸Šç®­å¤´ï¼Œfalse ä¸‹ç®­å¤´</param>
         private static FrameworkElement CreateArrowIcon(bool up)
         {
             Grid host = new Grid
@@ -273,9 +267,8 @@ namespace FrameCommunity.UserControls
             {
                 Width = 10,
                 Height = 6,
-                // ÉÏ¼ıÍ·£º¶¥µãÔÚÉÏ£¬ÏÂ¼ıÍ·£º¶¥µãÔÚÏÂ
+                // ä¸Šç®­å¤´ï¼šé¡¶ç‚¹åœ¨ä¸Šï¼Œä¸‹ç®­å¤´ï¼šé¡¶ç‚¹åœ¨ä¸‹
                 Data = Geometry.Parse(up ? "M 0 6 L 5 0 L 10 6 Z" : "M 0 0 L 10 0 L 5 6 Z"),
-                Fill = IconBrushValue,
                 Stretch = Stretch.Fill,
                 StrokeThickness = 0,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -283,22 +276,23 @@ namespace FrameCommunity.UserControls
                 SnapsToDevicePixels = true,
                 UseLayoutRounding = true
             };
+            icon.SetResourceReference(Shape.FillProperty, "Text.Secondary");
             host.Children.Add(icon);
             return host;
         }
 
-        // -------------------- ÊäÈëÊÂ¼ş´¦Àí --------------------
+        // -------------------- è¾“å…¥äº‹ä»¶å¤„ç† --------------------
         /// <summary>
-        /// ×Ö·ûÊäÈëÇ°ÑéÖ¤£¬¾Ü¾ø·ÇÊı×Ö¡¢·Ç·¨Ğ¡Êıµã»ò¸ººÅÊäÈë¡£
+        /// å­—ç¬¦è¾“å…¥å‰éªŒè¯ï¼Œæ‹’ç»éæ•°å­—ã€éæ³•å°æ•°ç‚¹æˆ–è´Ÿå·è¾“å…¥ã€‚
         /// </summary>
         private void OnPreviewTextInput(object sender, TextCompositionEventArgs e)
         {
-            string candidate = BuildCandidateText(e.Text);   // Ä£ÄâÊäÈëºóµÄÎÄ±¾
-            e.Handled = !IsPotentialNumber(candidate);       // ²»ºÏ·¨ÔòÀ¹½Ø
+            string candidate = BuildCandidateText(e.Text);   // æ¨¡æ‹Ÿè¾“å…¥åçš„æ–‡æœ¬
+            e.Handled = !IsPotentialNumber(candidate);       // ä¸åˆæ³•åˆ™æ‹¦æˆª
         }
 
         /// <summary>
-        /// ¼üÅÌÊÂ¼ş£ºÉÏ/ÏÂ¼ıÍ·²½½ø£¬»Ø³µÌá½»²¢Ñ¡ÖĞÈ«²¿ÎÄ±¾¡£
+        /// é”®ç›˜äº‹ä»¶ï¼šä¸Š/ä¸‹ç®­å¤´æ­¥è¿›ï¼Œå›è½¦æäº¤å¹¶é€‰ä¸­å…¨éƒ¨æ–‡æœ¬ã€‚
         /// </summary>
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
@@ -318,14 +312,14 @@ namespace FrameCommunity.UserControls
 
             if (e.Key == Key.Enter)
             {
-                CommitText();               // ³¢ÊÔ½âÎö²¢¸üĞÂ Value
-                textBox.SelectAll();        // ×¼±¸ÏÂ´ÎÊäÈë
+                CommitText();               // å°è¯•è§£æå¹¶æ›´æ–° Value
+                textBox.SelectAll();        // å‡†å¤‡ä¸‹æ¬¡è¾“å…¥
                 e.Handled = true;
             }
         }
 
         /// <summary>
-        /// »ñµÃ¼üÅÌ½¹µã£º½øÈë±à¼­×´Ì¬£¬È«Ñ¡ÒÑÓĞÎÄ±¾¡£
+        /// è·å¾—é”®ç›˜ç„¦ç‚¹ï¼šè¿›å…¥ç¼–è¾‘çŠ¶æ€ï¼Œå…¨é€‰å·²æœ‰æ–‡æœ¬ã€‚
         /// </summary>
         private void OnGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
         {
@@ -334,7 +328,7 @@ namespace FrameCommunity.UserControls
         }
 
         /// <summary>
-        /// Ê§È¥¼üÅÌ½¹µã£ºÌá½»µ±Ç°ÎÄ±¾£¬ÍË³ö±à¼­×´Ì¬¡£
+        /// å¤±å»é”®ç›˜ç„¦ç‚¹ï¼šæäº¤å½“å‰æ–‡æœ¬ï¼Œé€€å‡ºç¼–è¾‘çŠ¶æ€ã€‚
         /// </summary>
         private void OnLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
         {
@@ -343,9 +337,9 @@ namespace FrameCommunity.UserControls
         }
 
         /// <summary>
-        /// ÎÄ±¾±ä»¯Ê±Ö»Ğ£ÑéÊäÈë£¬²»Á¢¿ÌĞ´»Ø Value¡£
-        /// ÒÔÇ°ÕâÀï»á±ßÊäÈë±ß´¥·¢ Value »Øµ÷ºÍ¸ñÊ½»¯£¬ÊäÈë 1000.000 ÕâÀà double Ê±»áÔì³É¹â±êÂÒÌøºÍÊı×ÖË³Ğò´íÂÒ¡£
-        /// ÏÖÔÚ¸ÄÎª»Ø³µ¡¢Ê§½¹¡¢ÉÏÏÂ°´Å¥Ê±Í³Ò»Ìá½»£¬±£Ö¤ÊÖ¶¯ÊäÈë¹ı³ÌÎÈ¶¨¡£
+        /// æ–‡æœ¬å˜åŒ–æ—¶åªæ ¡éªŒè¾“å…¥ï¼Œä¸ç«‹åˆ»å†™å› Valueã€‚
+        /// ä»¥å‰è¿™é‡Œä¼šè¾¹è¾“å…¥è¾¹è§¦å‘ Value å›è°ƒå’Œæ ¼å¼åŒ–ï¼Œè¾“å…¥ 1000.000 è¿™ç±» double æ—¶ä¼šé€ æˆå…‰æ ‡ä¹±è·³å’Œæ•°å­—é¡ºåºé”™ä¹±ã€‚
+        /// ç°åœ¨æ”¹ä¸ºå›è½¦ã€å¤±ç„¦ã€ä¸Šä¸‹æŒ‰é’®æ—¶ç»Ÿä¸€æäº¤ï¼Œä¿è¯æ‰‹åŠ¨è¾“å…¥è¿‡ç¨‹ç¨³å®šã€‚
         /// </summary>
         private void OnTextChanged(object sender, TextChangedEventArgs e)
         {
@@ -356,7 +350,7 @@ namespace FrameCommunity.UserControls
         }
 
         /// <summary>
-        /// Õ³Ìù´¦Àí£º¼ì²éÕ³ÌùºóµÄÎÄ±¾ÊÇ·ñÎªºÏ·¨Êı×Ö£¬·Ç·¨Ôò¾Ü¾øÕ³Ìù¡£
+        /// ç²˜è´´å¤„ç†ï¼šæ£€æŸ¥ç²˜è´´åçš„æ–‡æœ¬æ˜¯å¦ä¸ºåˆæ³•æ•°å­—ï¼Œéæ³•åˆ™æ‹’ç»ç²˜è´´ã€‚
         /// </summary>
         private void OnPaste(object sender, DataObjectPastingEventArgs e)
         {
@@ -371,9 +365,9 @@ namespace FrameCommunity.UserControls
             if (!IsPotentialNumber(candidate)) e.CancelCommand();
         }
 
-        // -------------------- ÎÄ±¾¹¹ÔìÓëÑéÖ¤ --------------------
+        // -------------------- æ–‡æœ¬æ„é€ ä¸éªŒè¯ --------------------
         /// <summary>
-        /// Ä£Äâ½«Ö¸¶¨ÎÄ±¾²åÈëµ½µ±Ç°ÎÄ±¾¿ò¹â±êÎ»ÖÃºóµÄ½á¹û×Ö·û´®¡£
+        /// æ¨¡æ‹Ÿå°†æŒ‡å®šæ–‡æœ¬æ’å…¥åˆ°å½“å‰æ–‡æœ¬æ¡†å…‰æ ‡ä½ç½®åçš„ç»“æœå­—ç¬¦ä¸²ã€‚
         /// </summary>
         private string BuildCandidateText(string input)
         {
@@ -386,22 +380,22 @@ namespace FrameCommunity.UserControls
         }
 
         /// <summary>
-        /// ÅĞ¶Ï×Ö·û´®ÊÇ·ñÎªºÏ·¨Êı×ÖµÄ¡°ÖĞ¼ä×´Ì¬¡±£¬ÔÊĞí¸ººÅ¡¢Ğ¡ÊıµãµÄ²¿·ÖÊäÈë¡£
-        /// ¸ù¾İ Minimum ºÍ DecimalPlaces ½øĞĞ¶îÍâÏŞÖÆ¡£
+        /// åˆ¤æ–­å­—ç¬¦ä¸²æ˜¯å¦ä¸ºåˆæ³•æ•°å­—çš„â€œä¸­é—´çŠ¶æ€â€ï¼Œå…è®¸è´Ÿå·ã€å°æ•°ç‚¹çš„éƒ¨åˆ†è¾“å…¥ã€‚
+        /// æ ¹æ® Minimum å’Œ DecimalPlaces è¿›è¡Œé¢å¤–é™åˆ¶ã€‚
         /// </summary>
         private bool IsPotentialNumber(string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return true;
-            if (text == "-" && Minimum < 0) return true;              // ÔÊĞíµ¥¸ö¸ººÅ
-            if ((text == "." || text == "-.") && Minimum < 0) return DecimalPlaces > 0; // ÔÊĞíĞ¡Êıµã£¬µ«Ç°ÌáÊÇĞ¡ÊıÎ»Êı>0ÇÒÔÊĞí¸ºÊı
-            if (DecimalPlaces <= 0 && text.IndexOf('.') >= 0) return false; // Ğ¡ÊıÎ»Êı=0Ê±½ûÖ¹Ğ¡Êıµã
-            // ³¢ÊÔÓÃ²»±äÎÄ»¯ºÍµ±Ç°ÎÄ»¯½âÎö£¬ÈÎÒ»³É¹¦¼´ºÏ·¨
+            if (text == "-" && Minimum < 0) return true;              // å…è®¸å•ä¸ªè´Ÿå·
+            if ((text == "." || text == "-.") && Minimum < 0) return DecimalPlaces > 0; // å…è®¸å°æ•°ç‚¹ï¼Œä½†å‰ææ˜¯å°æ•°ä½æ•°>0ä¸”å…è®¸è´Ÿæ•°
+            if (DecimalPlaces <= 0 && text.IndexOf('.') >= 0) return false; // å°æ•°ä½æ•°=0æ—¶ç¦æ­¢å°æ•°ç‚¹
+            // å°è¯•ç”¨ä¸å˜æ–‡åŒ–å’Œå½“å‰æ–‡åŒ–è§£æï¼Œä»»ä¸€æˆåŠŸå³åˆæ³•
             return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out _) ||
                    double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out _);
         }
 
         /// <summary>
-        /// °²È«µØ½«×Ö·û´®½âÎöÎª double£¬Ö§³Ö²»±äÎÄ»¯ºÍµ±Ç°ÎÄ»¯¡£
+        /// å®‰å…¨åœ°å°†å­—ç¬¦ä¸²è§£æä¸º doubleï¼Œæ”¯æŒä¸å˜æ–‡åŒ–å’Œå½“å‰æ–‡åŒ–ã€‚
         /// </summary>
         private bool TryParseText(string text, out double value)
         {
@@ -409,15 +403,15 @@ namespace FrameCommunity.UserControls
             return double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value);
         }
 
-        // -------------------- ÊıÖµÌá½»Óë²½½ø --------------------
+        // -------------------- æ•°å€¼æäº¤ä¸æ­¥è¿› --------------------
         /// <summary>
-        /// Ç¿ÖÆ½«µ±Ç°ÎÄ±¾¿òÄÚÈİ½âÎö²¢Ğ´Èë Value£¬Èô½âÎöÊ§°ÜÔò»Ö¸´Ô­Öµ¡£
+        /// å¼ºåˆ¶å°†å½“å‰æ–‡æœ¬æ¡†å†…å®¹è§£æå¹¶å†™å…¥ Valueï¼Œè‹¥è§£æå¤±è´¥åˆ™æ¢å¤åŸå€¼ã€‚
         /// </summary>
         private void CommitText()
         {
             if (!TryParseText(textBox.Text, out double parsed))
             {
-                ApplyValue(Value);      // »Ö¸´Ô­ÓĞÏÔÊ¾
+                ApplyValue(Value);      // æ¢å¤åŸæœ‰æ˜¾ç¤º
                 return;
             }
 
@@ -425,8 +419,8 @@ namespace FrameCommunity.UserControls
             committing = true;
             try
             {
-                SetCurrentValue(ValueProperty, parsed);  // ÉèÖÃÖµ£¨»á´¥·¢»Øµ÷Ë¢ĞÂÎÄ±¾¿ò£©
-                ApplyValue(parsed);                      // È·±£ÎÄ±¾¿òÏÔÊ¾Ò»ÖÂ
+                SetCurrentValue(ValueProperty, parsed);  // è®¾ç½®å€¼ï¼ˆä¼šè§¦å‘å›è°ƒåˆ·æ–°æ–‡æœ¬æ¡†ï¼‰
+                ApplyValue(parsed);                      // ç¡®ä¿æ–‡æœ¬æ¡†æ˜¾ç¤ºä¸€è‡´
             }
             finally
             {
@@ -435,19 +429,19 @@ namespace FrameCommunity.UserControls
         }
 
         /// <summary>
-        /// ¸ù¾İ direction ²½½øÊıÖµ£¬ÏÈÌá½»µ±Ç°ÊäÈëÔÙ¼ÆËãĞÂÖµ¡£
+        /// æ ¹æ® direction æ­¥è¿›æ•°å€¼ï¼Œå…ˆæäº¤å½“å‰è¾“å…¥å†è®¡ç®—æ–°å€¼ã€‚
         /// </summary>
         private void Step(int direction)
         {
-            CommitText();  // È·±£µ±Ç°±à¼­ÄÚÈİÒÑÌá½»
-            double step = Math.Max(0.000001, Math.Abs(Increment)); // ×îĞ¡²½½øÖµ·ÀÖ¹ËÀËø
+            CommitText();  // ç¡®ä¿å½“å‰ç¼–è¾‘å†…å®¹å·²æäº¤
+            double step = Math.Max(0.000001, Math.Abs(Increment)); // æœ€å°æ­¥è¿›å€¼é˜²æ­¢æ­»é”
             double value = Clamp(Round(Value + direction * step));
             SetCurrentValue(ValueProperty, value);
             ApplyValue(value);
         }
 
         /// <summary>
-        /// Ç¿ÖÆµ±Ç° Value ÊÊÓ¦ Minimum/Maximum ·¶Î§£¬ÈôÖµ±»ĞŞ¸ÄÔò¸üĞÂ¡£
+        /// å¼ºåˆ¶å½“å‰ Value é€‚åº” Minimum/Maximum èŒƒå›´ï¼Œè‹¥å€¼è¢«ä¿®æ”¹åˆ™æ›´æ–°ã€‚
         /// </summary>
         private void CoerceCurrentValue()
         {
@@ -457,7 +451,7 @@ namespace FrameCommunity.UserControls
         }
 
         /// <summary>
-        /// ½«Ö¸¶¨Öµ£¨ÒÑºÏ¹æ£©¸ñÊ½»¯²¢ÏÔÊ¾µ½ÎÄ±¾¿ò£¬Í¬Ê±·ÀÖ¹µİ¹éÍ¬²½¡£
+        /// å°†æŒ‡å®šå€¼ï¼ˆå·²åˆè§„ï¼‰æ ¼å¼åŒ–å¹¶æ˜¾ç¤ºåˆ°æ–‡æœ¬æ¡†ï¼ŒåŒæ—¶é˜²æ­¢é€’å½’åŒæ­¥ã€‚
         /// </summary>
         private void ApplyValue(double value)
         {
@@ -474,7 +468,7 @@ namespace FrameCommunity.UserControls
         }
 
         /// <summary>
-        /// °´ DecimalPlaces Ğ¡ÊıÎ»Êı¸ñÊ½»¯ÊıÖµ£¬²ÉÓÃ²»±äÎÄ»¯£¨·ÀÖ¹¶ººÅĞ¡ÊıµãÎÊÌâ£©¡£
+        /// æŒ‰ DecimalPlaces å°æ•°ä½æ•°æ ¼å¼åŒ–æ•°å€¼ï¼Œé‡‡ç”¨ä¸å˜æ–‡åŒ–ï¼ˆé˜²æ­¢é€—å·å°æ•°ç‚¹é—®é¢˜ï¼‰ã€‚
         /// </summary>
         private string FormatValue(double value)
         {
@@ -483,7 +477,7 @@ namespace FrameCommunity.UserControls
         }
 
         /// <summary>
-        /// °´ DecimalPlaces ½øĞĞËÄÉáÎåÈë£¨Ô¶ÀëÁã·½Ïò£¬Óë NumericUpDown Ò»ÖÂ£©¡£
+        /// æŒ‰ DecimalPlaces è¿›è¡Œå››èˆäº”å…¥ï¼ˆè¿œç¦»é›¶æ–¹å‘ï¼Œä¸ NumericUpDown ä¸€è‡´ï¼‰ã€‚
         /// </summary>
         private double Round(double value)
         {
@@ -492,14 +486,14 @@ namespace FrameCommunity.UserControls
         }
 
         /// <summary>
-        /// ½«ÖµÏŞÖÆÔÚ [Minimum, Maximum] ·¶Î§ÄÚ£¬²¢´¦Àí NaN/Infinity¡£
+        /// å°†å€¼é™åˆ¶åœ¨ [Minimum, Maximum] èŒƒå›´å†…ï¼Œå¹¶å¤„ç† NaN/Infinityã€‚
         /// </summary>
         private double Clamp(double value)
         {
             if (double.IsNaN(value) || double.IsInfinity(value)) value = 0;
             double min = Minimum;
             double max = Maximum;
-            if (max < min) max = min;        // ·ÀÖ¹×î´óÖµĞ¡ÓÚ×îĞ¡ÖµµÄÒì³£Çé¿ö
+            if (max < min) max = min;        // é˜²æ­¢æœ€å¤§å€¼å°äºæœ€å°å€¼çš„å¼‚å¸¸æƒ…å†µ
             if (value < min) value = min;
             if (value > max) value = max;
             return value;

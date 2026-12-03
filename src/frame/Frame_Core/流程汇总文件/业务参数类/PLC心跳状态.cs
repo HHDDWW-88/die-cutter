@@ -40,6 +40,12 @@ namespace Frame_Core.业务参数类
             }
         }
 
+        /// <summary>最近一次心跳写成功时刻（毫秒时间戳）；0 表示尚未成功过。</summary>
+        public static long LastSuccessMs
+        {
+            get { return System.Threading.Interlocked.Read(ref _最近成功毫秒); }
+        }
+
         public static void Reset()
         {
             System.Threading.Interlocked.Exchange(ref _最近成功毫秒, 0);

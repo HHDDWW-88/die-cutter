@@ -6,6 +6,8 @@ using FrameCommunity.UserControls;
 using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text;
@@ -57,11 +59,10 @@ namespace DevMgmt.Cameras.View
                     continue;
 
                 StackPanel itemRoot = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
-                itemRoot.Children.Add(new TextBlock
-                {
-                    Text = displayCfg.DisplayName,
-                    Foreground = (SolidColorBrush)new BrushConverter().ConvertFrom("#DCF8FF")
-                });
+                TextBlock label = new TextBlock { Text = displayCfg.DisplayName };
+                // 跟随主题，不能写死浅青色：浅色主题下会与白底重合，参数名直接“消失”。
+                label.SetResourceReference(TextBlock.ForegroundProperty, "Text.Primary");
+                itemRoot.Children.Add(label);
 
                 FrameworkElement inputElement = null;
                 Binding binding = new Binding(prop.Name) { Mode = BindingMode.TwoWay };
@@ -87,9 +88,9 @@ namespace DevMgmt.Cameras.View
                             {
                                 Width = 16,
                                 Height = 16,
-                                Fill = (SolidColorBrush)new BrushConverter().ConvertFrom("#DCF8FF"),
                                 Data = Geometry.Parse("M5,3 H31 V9 H9 L5,6 Z M9,9 H33 V31 H9 Z")
                             };
+                            icon.SetResourceReference(Shape.FillProperty, "Text.Primary");
                             btn.Content = icon;
                             btn.Tag = new Tuple<TextBox, ControlShowTypeEnum>(txt, displayCfg.ShowType);
                             btn.Click += PathSelectBtn_Click;
@@ -113,8 +114,28 @@ namespace DevMgmt.Cameras.View
                 {
                    
 
+                    // 归一化档位：值仍是 int，界面用下拉选择。
+                    if (displayCfg.ShowType == ControlShowTypeEnum.ComboBox &&
+                        displayCfg.ComboBoxItems != null && displayCfg.ComboBoxItems.Count > 0)
+                    {
+                        // SelectedItem + 值转换器：主题模板不处理 DisplayMemberPath 的选中项显示，
+                        // 且 SelectedValue 在此模板下选不中档位，直接按 int 值映射到 ComboBoxEnumItem。
+                        ComboBox combo = new ComboBox
+                        {
+                            IsEnabled = displayCfg.IsEnabled,
+                            ItemsSource = displayCfg.ComboBoxItems,
+                            DisplayMemberPath = "Text",
+                        };
+                        Binding comboBinding = new Binding(prop.Name)
+                        {
+                            Mode = BindingMode.TwoWay,
+                            Converter = new ComboBoxEnumItemConverter(displayCfg.ComboBoxItems),
+                        };
+                        combo.SetBinding(ComboBox.SelectedItemProperty, comboBinding);
+                        inputElement = combo;
+                    }
                     // 配置为使用文本框
-                    if (displayCfg.ShowType == ControlShowTypeEnum.TextBox)
+                    else if (displayCfg.ShowType == ControlShowTypeEnum.TextBox)
                     {
                         // 绑定转换器逻辑
                         if (prop.Name == nameof(CameraParameterBase.DevType))
@@ -154,6 +175,31 @@ namespace DevMgmt.Cameras.View
                 }
             }
         }
+        /// <summary>int 值 ↔ ComboBoxEnumItem 的双向转换，按 Value 精确选中档位。</summary>
+        private sealed class ComboBoxEnumItemConverter : IValueConverter
+        {
+            private readonly ObservableCollection<ComboBoxEnumItem> _items;
+            public ComboBoxEnumItemConverter(ObservableCollection<ComboBoxEnumItem> items) { _items = items; }
+
+            public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+            {
+                if (_items == null || value == null) return null;
+                int number;
+                try { number = System.Convert.ToInt32(value); }
+                catch { return null; }
+
+                foreach (ComboBoxEnumItem item in _items)
+                    if (item.Value == number) return item;
+                return null;
+            }
+
+            public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+            {
+                ComboBoxEnumItem item = value as ComboBoxEnumItem;
+                return item == null ? Binding.DoNothing : (object)item.Value;
+            }
+        }
+
         /// <summary> 文件/文件夹选择按钮点击事件（原有逻辑不变） </summary>
         private void PathSelectBtn_Click(object sender, RoutedEventArgs e)
         {

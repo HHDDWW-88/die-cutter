@@ -1,4 +1,4 @@
-﻿using FrameCommunity.语言;
+using FrameCommunity.语言;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -78,6 +78,12 @@ namespace FrameCommunity
         {
             get => _Text;
             set => SetProperty(ref _Text, value);
+        }
+
+        /// <summary>主题 ComboBox 模板的 ContentPresenter 未绑定 DisplayMemberPath，这里保证显示文本。</summary>
+        public override string ToString()
+        {
+            return string.IsNullOrEmpty(Text) ? Key : Text;
         }
     }
 

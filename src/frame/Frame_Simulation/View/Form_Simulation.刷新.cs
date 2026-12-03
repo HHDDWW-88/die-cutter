@@ -17,7 +17,7 @@ namespace Frame_Simulation.View
     {
         private Timer _flushTimer;
 
-        private long _lastBeatCount = -1;
+        private long _lastBeatPulse = -1;
         private bool _beatOn;
         private DateTime _lastBeatAt = DateTime.MinValue;
 
@@ -140,21 +140,37 @@ namespace Frame_Simulation.View
         }
 
         /// <summary>
-        /// 心跳点：收包计数一变就翻转一次颜色，频率即心跳频率；
-        /// 超过 3 秒没变化说明通讯断了，置灰——"不闪"本身就是要传达的信息。
+        /// 心跳点：优先看专用心跳时间戳，变化即翻转一次颜色（五金固定 1 秒）；
+        /// 没有专用来源时退回 PLC 服务端总收包计数（激光兜底）。
+        /// 超过 3 秒没变化置灰——"不闪"本身就是要传达的信息。
         /// </summary>
         private void RefreshHeartbeat()
         {
-            if (_runtime == null || _runtime.PlcServer == null || _runtime.PlcLinkSuspended)
+            if (_runtime == null || _runtime.PlcLinkSuspended)
             {
                 _heartbeat.BackColor = Color.Gainsboro;
                 return;
             }
 
-            long count = _runtime.PlcServer.ReceivedCount;
-            if (count != _lastBeatCount)
+            long pulse;
+            if (_runtime.HeartbeatPulseProvider != null)
             {
-                _lastBeatCount = count;
+                try { pulse = _runtime.HeartbeatPulseProvider(); }
+                catch { pulse = _lastBeatPulse; }
+            }
+            else if (_runtime.PlcServer != null)
+            {
+                pulse = _runtime.PlcServer.ReceivedCount;
+            }
+            else
+            {
+                _heartbeat.BackColor = Color.Gainsboro;
+                return;
+            }
+
+            if (pulse != _lastBeatPulse)
+            {
+                _lastBeatPulse = pulse;
                 _lastBeatAt = DateTime.Now;
                 _beatOn = !_beatOn;
                 _heartbeat.BackColor = _beatOn ? Color.SeaGreen : Color.LightGreen;
