@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ParamsFindIntersection xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <FilePath>D:\公司软件\die-cutter-feat-ui-unification\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-  <filePath>D:\公司软件\die-cutter-feat-ui-unification\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\极耳左侧交点</filePath>
+  <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\极耳左侧交点</filePath>
   <ImageSourceIndex>0</ImageSourceIndex>
   <ImageSourceModule>default</ImageSourceModule>
   <ImageSourceName>default</ImageSourceName>
@@ -46,6 +46,9 @@
   <m_fCurrentCol>0</m_fCurrentCol>
   <m_fCurrentAngle>0</m_fCurrentAngle>
   <m_bCurrentPoseValid>false</m_bCurrentPoseValid>
+  <m_bUseReferencePoint>false</m_bUseReferencePoint>
+  <m_fReferenceRow>0</m_fReferenceRow>
+  <m_fReferenceCol>0</m_fReferenceCol>
   <m_fFollowOffsetY>0</m_fFollowOffsetY>
   <m_fFollowOffsetX>0</m_fFollowOffsetX>
   <m_fFollowOffsetR>0</m_fFollowOffsetR>

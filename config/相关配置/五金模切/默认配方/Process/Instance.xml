@@ -2,8 +2,8 @@
 <List_x0060_1 xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ArrayOfModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫\拼大图模块</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫\拼大图模块</filePath>
       <ModuleName>拼大图模块</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -14,8 +14,8 @@
       <ProcessName>下线扫</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫\涂层抓边定位</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫\涂层抓边定位</filePath>
       <ModuleName>涂层抓边定位</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -26,8 +26,8 @@
       <ProcessName>下线扫</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫\精定位交点模块</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫\精定位交点模块</filePath>
       <ModuleName>精定位交点模块</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -38,8 +38,8 @@
       <ProcessName>下线扫</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫\拼小图模块</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫\拼小图模块</filePath>
       <ModuleName>拼小图模块</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>1</ModuleEncode>
@@ -52,8 +52,8 @@
   </ArrayOfModuleInfo>
   <ArrayOfModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫\拼大图模块</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫\拼大图模块</filePath>
       <ModuleName>拼大图模块</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -64,8 +64,8 @@
       <ProcessName>上线扫</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫\涂层抓边定位</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫\涂层抓边定位</filePath>
       <ModuleName>涂层抓边定位</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -76,8 +76,8 @@
       <ProcessName>上线扫</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫\精定位交点模块</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫\精定位交点模块</filePath>
       <ModuleName>精定位交点模块</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -88,8 +88,8 @@
       <ProcessName>上线扫</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫\拼小图模块</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫\拼小图模块</filePath>
       <ModuleName>拼小图模块</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>1</ModuleEncode>
@@ -102,8 +102,8 @@
   </ArrayOfModuleInfo>
   <ArrayOfModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫_极片EA\左侧涂层抓边定位</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫_极片EA\左侧涂层抓边定位</filePath>
       <ModuleName>左侧涂层抓边定位</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -114,8 +114,8 @@
       <ProcessName>下线扫_极片EA</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫_极片EA\右侧涂层抓边定位</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫_极片EA\右侧涂层抓边定位</filePath>
       <ModuleName>右侧涂层抓边定位</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>1</ModuleEncode>
@@ -126,8 +126,8 @@
       <ProcessName>下线扫_极片EA</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫_极片EA\AT抓边定位</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫_极片EA\AT抓边定位</filePath>
       <ModuleName>AT抓边定位</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>2</ModuleEncode>
@@ -138,8 +138,8 @@
       <ProcessName>下线扫_极片EA</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫_极片EA\AT漏金属检测模块</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫_极片EA\AT漏金属检测模块</filePath>
       <ModuleName>AT漏金属检测模块</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -150,8 +150,8 @@
       <ProcessName>下线扫_极片EA</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫_极片EA\边缘破损检测模块</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫_极片EA\边缘破损检测模块</filePath>
       <ModuleName>边缘破损检测模块</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>1</ModuleEncode>
@@ -162,8 +162,8 @@
       <ProcessName>下线扫_极片EA</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫_极片EA\涂布检测</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\下线扫_极片EA\涂布检测</filePath>
       <ModuleName>涂布检测</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -176,8 +176,8 @@
   </ArrayOfModuleInfo>
   <ArrayOfModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫_极片EA\左侧涂层抓边定位</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫_极片EA\左侧涂层抓边定位</filePath>
       <ModuleName>左侧涂层抓边定位</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -188,8 +188,8 @@
       <ProcessName>上线扫_极片EA</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫_极片EA\右侧涂层抓边定位</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫_极片EA\右侧涂层抓边定位</filePath>
       <ModuleName>右侧涂层抓边定位</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>1</ModuleEncode>
@@ -200,8 +200,8 @@
       <ProcessName>上线扫_极片EA</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫_极片EA\AT抓边定位</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫_极片EA\AT抓边定位</filePath>
       <ModuleName>AT抓边定位</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>2</ModuleEncode>
@@ -212,8 +212,8 @@
       <ProcessName>上线扫_极片EA</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫_极片EA\AT漏金属检测模块</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫_极片EA\AT漏金属检测模块</filePath>
       <ModuleName>AT漏金属检测模块</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -224,8 +224,8 @@
       <ProcessName>上线扫_极片EA</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫_极片EA\边缘破损检测模块</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫_极片EA\边缘破损检测模块</filePath>
       <ModuleName>边缘破损检测模块</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>1</ModuleEncode>
@@ -236,8 +236,8 @@
       <ProcessName>上线扫_极片EA</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫_极片EA\涂布检测</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫_极片EA\涂布检测</filePath>
       <ModuleName>涂布检测</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -250,8 +250,8 @@
   </ArrayOfModuleInfo>
   <ArrayOfModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左上\棋盘格标定</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左上\棋盘格标定</filePath>
       <ModuleName>棋盘格标定</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -262,8 +262,8 @@
       <ProcessName>左上</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左上\粗定位工具</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左上\粗定位工具</filePath>
       <ModuleName>粗定位工具</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -274,8 +274,8 @@
       <ProcessName>左上</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左上\V角凸点1</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左上\V角凸点1</filePath>
       <ModuleName>V角凸点1</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -286,8 +286,8 @@
       <ProcessName>左上</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左上\V角凸点2</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左上\V角凸点2</filePath>
       <ModuleName>V角凸点2</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>1</ModuleEncode>
@@ -298,8 +298,8 @@
       <ProcessName>左上</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左上\极片有无</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左上\极片有无</filePath>
       <ModuleName>极片有无</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -310,8 +310,8 @@
       <ProcessName>左上</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左上\顶部V角检测有无</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左上\顶部V角检测有无</filePath>
       <ModuleName>顶部V角检测有无</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>1</ModuleEncode>
@@ -324,8 +324,8 @@
   </ArrayOfModuleInfo>
   <ArrayOfModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\棋盘格标定</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\棋盘格标定</filePath>
       <ModuleName>棋盘格标定</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -336,8 +336,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\粗定位工具</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\粗定位工具</filePath>
       <ModuleName>粗定位工具</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -348,8 +348,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳左侧交点</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳左侧交点</filePath>
       <ModuleName>极耳左侧交点</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>1</ModuleEncode>
@@ -360,8 +360,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极片右侧抓边</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极片右侧抓边</filePath>
       <ModuleName>极片右侧抓边</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -372,8 +372,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳右侧抓边</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳右侧抓边</filePath>
       <ModuleName>极耳右侧抓边</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>1</ModuleEncode>
@@ -384,8 +384,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极片AT抓边</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极片AT抓边</filePath>
       <ModuleName>极片AT抓边</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>2</ModuleEncode>
@@ -396,8 +396,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳右侧组合交点</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳右侧组合交点</filePath>
       <ModuleName>极耳右侧组合交点</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -408,8 +408,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极片右侧组合交点</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极片右侧组合交点</filePath>
       <ModuleName>极片右侧组合交点</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>1</ModuleEncode>
@@ -420,8 +420,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳左根部组合交点</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳左根部组合交点</filePath>
       <ModuleName>极耳左根部组合交点</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>2</ModuleEncode>
@@ -432,8 +432,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳右根部组合交点</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳右根部组合交点</filePath>
       <ModuleName>极耳右根部组合交点</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>3</ModuleEncode>
@@ -444,8 +444,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\左侧V角凸点1</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\左侧V角凸点1</filePath>
       <ModuleName>左侧V角凸点1</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -456,8 +456,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\左侧V角凸点2</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\左侧V角凸点2</filePath>
       <ModuleName>左侧V角凸点2</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>1</ModuleEncode>
@@ -468,8 +468,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\右侧V角凸点1</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\右侧V角凸点1</filePath>
       <ModuleName>右侧V角凸点1</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>2</ModuleEncode>
@@ -480,8 +480,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\右侧V角凸点2</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\右侧V角凸点2</filePath>
       <ModuleName>右侧V角凸点2</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>3</ModuleEncode>
@@ -492,8 +492,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\左底部V角检测有无</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\左底部V角检测有无</filePath>
       <ModuleName>左底部V角检测有无</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -504,8 +504,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\右底部V角检测有无</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\右底部V角检测有无</filePath>
       <ModuleName>右底部V角检测有无</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>1</ModuleEncode>
@@ -516,8 +516,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极片有无</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极片有无</filePath>
       <ModuleName>极片有无</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>2</ModuleEncode>
@@ -528,8 +528,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳翻折检测</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳翻折检测</filePath>
       <ModuleName>极耳翻折检测</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>3</ModuleEncode>
@@ -540,8 +540,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳余料检测</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳余料检测</filePath>
       <ModuleName>极耳余料检测</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>4</ModuleEncode>
@@ -552,8 +552,8 @@
       <ProcessName>左下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳涂布内翻检测</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳涂布内翻检测</filePath>
       <ModuleName>极耳涂布内翻检测</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>5</ModuleEncode>
@@ -566,8 +566,8 @@
   </ArrayOfModuleInfo>
   <ArrayOfModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\棋盘格标定</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\棋盘格标定</filePath>
       <ModuleName>棋盘格标定</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -578,8 +578,8 @@
       <ProcessName>右下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\粗定位工具</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\粗定位工具</filePath>
       <ModuleName>粗定位工具</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -590,8 +590,8 @@
       <ProcessName>右下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\V角凸点1</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\V角凸点1</filePath>
       <ModuleName>V角凸点1</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -602,8 +602,8 @@
       <ProcessName>右下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\V角凸点2</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\V角凸点2</filePath>
       <ModuleName>V角凸点2</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>1</ModuleEncode>
@@ -614,8 +614,8 @@
       <ProcessName>右下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\极片有无</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\极片有无</filePath>
       <ModuleName>极片有无</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>0</ModuleEncode>
@@ -626,8 +626,8 @@
       <ProcessName>右下</ProcessName>
     </ModuleInfo>
     <ModuleInfo>
-      <FilePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-      <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\顶部V角检测有无</filePath>
+      <FilePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+      <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\顶部V角检测有无</filePath>
       <ModuleName>顶部V角检测有无</ModuleName>
       <ModuleRemarks />
       <ModuleEncode>1</ModuleEncode>

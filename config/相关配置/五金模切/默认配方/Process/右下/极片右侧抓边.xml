@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ParamsMeasureLine xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <FilePath>D:\公司软件\die-cutter-feat-ui-unification\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
-  <filePath>D:\公司软件\die-cutter-feat-ui-unification\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\极片右侧抓边</filePath>
+  <filePath>D:\公司软件\同步程序\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\右下\极片右侧抓边</filePath>
   <ImageSourceIndex>0</ImageSourceIndex>
   <ImageSourceModule>default</ImageSourceModule>
   <ImageSourceName>default</ImageSourceName>

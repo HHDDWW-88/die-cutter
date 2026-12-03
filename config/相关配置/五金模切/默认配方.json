@@ -1,6 +1,6 @@
 {
-  "filePath": "D:\\公司软件\\die-cutter-feat-ui-unification\\src\\frame\\Mef_VisionFrame\\bin\\Debug\\ZFormulaFile\\五金模切\\默认配方",
-  "fileFullPath": "D:\\公司软件\\die-cutter-feat-ui-unification\\src\\frame\\Mef_VisionFrame\\bin\\Debug\\ZFormulaFile\\五金模切\\默认配方.json",
+  "filePath": "D:\\公司软件\\同步程序\\src\\frame\\Mef_VisionFrame\\bin\\Debug\\ZFormulaFile\\五金模切\\默认配方",
+  "fileFullPath": "D:\\公司软件\\同步程序\\src\\frame\\Mef_VisionFrame\\bin\\Debug\\ZFormulaFile\\五金模切\\默认配方.json",
   "l_ReviewDefectCraftStation_1": [
     {
       "Id": 1,
@@ -605,7 +605,7 @@
       "TJ_Accumulate": false
     }
   ],
-  "V角检测启用": false,
+  "V角检测启用": true,
   "Crafts": [
     {
       "filePath": "",
@@ -647,28 +647,28 @@
             "Name": "CoatLftCol1",
             "Describe": "涂层区域左偏移Col1(mm)",
             "DataType": 4,
-            "Value": "10"
+            "Value": "0"
           },
           {
             "ID": 6,
             "Name": "CoatRgtCol2",
             "Describe": "涂层区域右偏移Col2(mm)",
             "DataType": 4,
-            "Value": "10"
+            "Value": "0"
           },
           {
             "ID": 7,
             "Name": "CoatTopRow1",
             "Describe": "涂层区域上偏移Row1(mm)",
             "DataType": 4,
-            "Value": "5"
+            "Value": "0"
           },
           {
             "ID": 8,
             "Name": "CoatTopRow2",
             "Describe": "涂层区域下偏移Row2(mm)",
             "DataType": 4,
-            "Value": "5"
+            "Value": "0"
           },
           {
             "ID": 9,
@@ -689,21 +689,21 @@
             "Name": "AtTopRow1",
             "Describe": "AT区域上偏移Row1(mm)",
             "DataType": 4,
-            "Value": "35"
+            "Value": "0"
           },
           {
             "ID": 12,
             "Name": "AtBotRow2",
             "Describe": "AT区域下偏移Row2(mm)",
             "DataType": 4,
-            "Value": "43"
+            "Value": "0"
           },
           {
             "ID": 13,
             "Name": "BreakLftCol1",
             "Describe": "破损区域左偏移Col1(mm)",
             "DataType": 4,
-            "Value": "5"
+            "Value": "0"
           },
           {
             "ID": 14,
@@ -717,21 +717,21 @@
             "Name": "BreakTopRow1",
             "Describe": "破损区域上偏移Row1(mm)",
             "DataType": 4,
-            "Value": "11"
+            "Value": "0"
           },
           {
             "ID": 16,
             "Name": "BreakBotRow2",
             "Describe": "破损区域下偏移Row2(mm)",
             "DataType": 4,
-            "Value": "5"
+            "Value": "0"
           },
           {
             "ID": 17,
             "Name": "BreakAreaW",
             "Describe": "破损检测区域宽度（mm）",
             "DataType": 4,
-            "Value": "10"
+            "Value": "0"
           }
         ]
       }
@@ -776,28 +776,28 @@
             "Name": "CoatLftCol1",
             "Describe": "涂层区域左偏移Col1(mm)",
             "DataType": 4,
-            "Value": "10"
+            "Value": "0"
           },
           {
             "ID": 6,
             "Name": "CoatRgtCol2",
             "Describe": "涂层区域右偏移Col2(mm)",
             "DataType": 4,
-            "Value": "10"
+            "Value": "0"
           },
           {
             "ID": 7,
             "Name": "CoatTopRow1",
             "Describe": "涂层区域上偏移Row1(mm)",
             "DataType": 4,
-            "Value": "5"
+            "Value": "0"
           },
           {
             "ID": 8,
             "Name": "CoatTopRow2",
             "Describe": "涂层区域下偏移Row2(mm)",
             "DataType": 4,
-            "Value": "5"
+            "Value": "0"
           },
           {
             "ID": 9,
@@ -818,21 +818,21 @@
             "Name": "AtTopRow1",
             "Describe": "AT区域上偏移Row1(mm)",
             "DataType": 4,
-            "Value": "35"
+            "Value": "0"
           },
           {
             "ID": 12,
             "Name": "AtBotRow2",
             "Describe": "AT区域下偏移Row2(mm)",
             "DataType": 4,
-            "Value": "43"
+            "Value": "0"
           },
           {
             "ID": 13,
             "Name": "BreakLftCol1",
             "Describe": "破损区域左偏移Col1(mm)",
             "DataType": 4,
-            "Value": "5"
+            "Value": "0"
           },
           {
             "ID": 14,
@@ -846,21 +846,21 @@
             "Name": "BreakTopRow1",
             "Describe": "破损区域上偏移Row1(mm)",
             "DataType": 4,
-            "Value": "11"
+            "Value": "0"
           },
           {
             "ID": 16,
             "Name": "BreakBotRow2",
             "Describe": "破损区域下偏移Row2(mm)",
             "DataType": 4,
-            "Value": "5"
+            "Value": "0"
           },
           {
             "ID": 17,
             "Name": "BreakAreaW",
             "Describe": "破损检测区域宽度（mm）",
             "DataType": 4,
-            "Value": "10"
+            "Value": "0"
           }
         ]
       }
@@ -1569,15 +1569,6 @@
       "EnableDataModel": false,
       "CompensateF": 0.0,
       "CompensateO": 0.0,
-      "ReviewStandardValue": 0.0,
-      "ReviewTolLower": 0.0,
-      "ReviewTolUpper": 0.0,
-      "ReviewContinuousCount": 0,
-      "ReviewBJ_Continuous": false,
-      "ReviewTJ_Continuous": false,
-      "ReviewAccumulateCount": 0,
-      "ReviewBJ_Accumulate": false,
-      "ReviewTJ_Accumulate": false,
       "ReviewEnabled": false
     },
     {
@@ -1606,15 +1597,6 @@
       "EnableDataModel": false,
       "CompensateF": 0.0,
       "CompensateO": 0.0,
-      "ReviewStandardValue": 0.0,
-      "ReviewTolLower": 0.0,
-      "ReviewTolUpper": 0.0,
-      "ReviewContinuousCount": 0,
-      "ReviewBJ_Continuous": false,
-      "ReviewTJ_Continuous": false,
-      "ReviewAccumulateCount": 0,
-      "ReviewBJ_Accumulate": false,
-      "ReviewTJ_Accumulate": false,
       "ReviewEnabled": false
     },
     {
@@ -1643,15 +1625,6 @@
       "EnableDataModel": false,
       "CompensateF": 0.0,
       "CompensateO": 0.0,
-      "ReviewStandardValue": 0.0,
-      "ReviewTolLower": 0.0,
-      "ReviewTolUpper": 0.0,
-      "ReviewContinuousCount": 0,
-      "ReviewBJ_Continuous": false,
-      "ReviewTJ_Continuous": false,
-      "ReviewAccumulateCount": 0,
-      "ReviewBJ_Accumulate": false,
-      "ReviewTJ_Accumulate": false,
       "ReviewEnabled": false
     },
     {
@@ -1680,93 +1653,10 @@
       "EnableDataModel": false,
       "CompensateF": 0.0,
       "CompensateO": 0.0,
-      "ReviewStandardValue": 0.0,
-      "ReviewTolLower": 0.0,
-      "ReviewTolUpper": 0.0,
-      "ReviewContinuousCount": 0,
-      "ReviewBJ_Continuous": false,
-      "ReviewTJ_Continuous": false,
-      "ReviewAccumulateCount": 0,
-      "ReviewBJ_Accumulate": false,
-      "ReviewTJ_Accumulate": false,
       "ReviewEnabled": false
     },
     {
       "Id": 5,
-      "Enable": true,
-      "Name": "上左V宽X",
-      "Describe": "上左V宽X",
-      "CalibrateCoeff": 1.0,
-      "MeasureOffset": 0.0,
-      "CalcFormula": 2,
-      "CameraId1": 2,
-      "DataSource1": "V角凸点1",
-      "CameraId2": 2,
-      "DataSource2": "粗定位工具.抓边1",
-      "StandardValue": 0.0,
-      "DBTolLower": 0.0,
-      "DBTolUpper": 0.0,
-      "DBContinuous": 0,
-      "DBEnable": false,
-      "ContinuousCount": 0,
-      "BJ_Continuous": false,
-      "TJ_Continuous": false,
-      "AccumulateCount": 0,
-      "BJ_Accumulate": false,
-      "TJ_Accumulate": false,
-      "EnableDataModel": false,
-      "CompensateF": 0.0,
-      "CompensateO": 0.0,
-      "ReviewStandardValue": 0.0,
-      "ReviewTolLower": 0.0,
-      "ReviewTolUpper": 0.0,
-      "ReviewContinuousCount": 0,
-      "ReviewBJ_Continuous": false,
-      "ReviewTJ_Continuous": false,
-      "ReviewAccumulateCount": 0,
-      "ReviewBJ_Accumulate": false,
-      "ReviewTJ_Accumulate": false,
-      "ReviewEnabled": false
-    },
-    {
-      "Id": 6,
-      "Enable": true,
-      "Name": "上左V深Y",
-      "Describe": "上左V深Y",
-      "CalibrateCoeff": 1.0,
-      "MeasureOffset": 0.0,
-      "CalcFormula": 2,
-      "CameraId1": 2,
-      "DataSource1": "V角凸点2",
-      "CameraId2": 2,
-      "DataSource2": "粗定位工具.抓边2",
-      "StandardValue": 0.0,
-      "DBTolLower": 0.0,
-      "DBTolUpper": 0.0,
-      "DBContinuous": 0,
-      "DBEnable": false,
-      "ContinuousCount": 0,
-      "BJ_Continuous": false,
-      "TJ_Continuous": false,
-      "AccumulateCount": 0,
-      "BJ_Accumulate": false,
-      "TJ_Accumulate": false,
-      "EnableDataModel": false,
-      "CompensateF": 0.0,
-      "CompensateO": 0.0,
-      "ReviewStandardValue": 0.0,
-      "ReviewTolLower": 0.0,
-      "ReviewTolUpper": 0.0,
-      "ReviewContinuousCount": 0,
-      "ReviewBJ_Continuous": false,
-      "ReviewTJ_Continuous": false,
-      "ReviewAccumulateCount": 0,
-      "ReviewBJ_Accumulate": false,
-      "ReviewTJ_Accumulate": false,
-      "ReviewEnabled": false
-    },
-    {
-      "Id": 7,
       "Enable": true,
       "Name": "极耳宽度",
       "Describe": "极耳宽度",
@@ -1791,19 +1681,10 @@
       "EnableDataModel": false,
       "CompensateF": 0.0,
       "CompensateO": 0.0,
-      "ReviewStandardValue": 0.0,
-      "ReviewTolLower": 0.0,
-      "ReviewTolUpper": 0.0,
-      "ReviewContinuousCount": 0,
-      "ReviewBJ_Continuous": false,
-      "ReviewTJ_Continuous": false,
-      "ReviewAccumulateCount": 0,
-      "ReviewBJ_Accumulate": false,
-      "ReviewTJ_Accumulate": false,
       "ReviewEnabled": false
     },
     {
-      "Id": 8,
+      "Id": 6,
       "Enable": true,
       "Name": "极耳高度",
       "Describe": "极耳高度",
@@ -1828,19 +1709,10 @@
       "EnableDataModel": false,
       "CompensateF": 0.0,
       "CompensateO": 0.0,
-      "ReviewStandardValue": 0.0,
-      "ReviewTolLower": 0.0,
-      "ReviewTolUpper": 0.0,
-      "ReviewContinuousCount": 0,
-      "ReviewBJ_Continuous": false,
-      "ReviewTJ_Continuous": false,
-      "ReviewAccumulateCount": 0,
-      "ReviewBJ_Accumulate": false,
-      "ReviewTJ_Accumulate": false,
       "ReviewEnabled": false
     },
     {
-      "Id": 9,
+      "Id": 7,
       "Enable": true,
       "Name": "极耳左肩宽",
       "Describe": "极耳左肩宽",
@@ -1865,19 +1737,10 @@
       "EnableDataModel": false,
       "CompensateF": 0.0,
       "CompensateO": 0.0,
-      "ReviewStandardValue": 0.0,
-      "ReviewTolLower": 0.0,
-      "ReviewTolUpper": 0.0,
-      "ReviewContinuousCount": 0,
-      "ReviewBJ_Continuous": false,
-      "ReviewTJ_Continuous": false,
-      "ReviewAccumulateCount": 0,
-      "ReviewBJ_Accumulate": false,
-      "ReviewTJ_Accumulate": false,
       "ReviewEnabled": false
     },
     {
-      "Id": 10,
+      "Id": 8,
       "Enable": true,
       "Name": "带料高",
       "Describe": "带料高",
@@ -1902,93 +1765,10 @@
       "EnableDataModel": false,
       "CompensateF": 0.0,
       "CompensateO": 0.0,
-      "ReviewStandardValue": 0.0,
-      "ReviewTolLower": 0.0,
-      "ReviewTolUpper": 0.0,
-      "ReviewContinuousCount": 0,
-      "ReviewBJ_Continuous": false,
-      "ReviewTJ_Continuous": false,
-      "ReviewAccumulateCount": 0,
-      "ReviewBJ_Accumulate": false,
-      "ReviewTJ_Accumulate": false,
       "ReviewEnabled": false
     },
     {
-      "Id": 11,
-      "Enable": true,
-      "Name": "极片角度",
-      "Describe": "极片角度",
-      "CalibrateCoeff": 1.0,
-      "MeasureOffset": 0.0,
-      "CalcFormula": 4,
-      "CameraId1": 2,
-      "DataSource1": "粗定位工具.抓边1",
-      "CameraId2": 2,
-      "DataSource2": "粗定位工具.抓边2",
-      "StandardValue": 0.0,
-      "DBTolLower": 0.0,
-      "DBTolUpper": 0.0,
-      "DBContinuous": 0,
-      "DBEnable": false,
-      "ContinuousCount": 0,
-      "BJ_Continuous": false,
-      "TJ_Continuous": false,
-      "AccumulateCount": 0,
-      "BJ_Accumulate": false,
-      "TJ_Accumulate": false,
-      "EnableDataModel": false,
-      "CompensateF": 0.0,
-      "CompensateO": 0.0,
-      "ReviewStandardValue": 0.0,
-      "ReviewTolLower": 0.0,
-      "ReviewTolUpper": 0.0,
-      "ReviewContinuousCount": 0,
-      "ReviewBJ_Continuous": false,
-      "ReviewTJ_Continuous": false,
-      "ReviewAccumulateCount": 0,
-      "ReviewBJ_Accumulate": false,
-      "ReviewTJ_Accumulate": false,
-      "ReviewEnabled": false
-    },
-    {
-      "Id": 12,
-      "Enable": true,
-      "Name": "单片长度",
-      "Describe": "单片长度",
-      "CalibrateCoeff": 1.0,
-      "MeasureOffset": 0.0,
-      "CalcFormula": 1,
-      "CameraId1": 2,
-      "DataSource1": "粗定位工具.抓边2",
-      "CameraId2": 3,
-      "DataSource2": "粗定位工具.抓边2",
-      "StandardValue": 0.0,
-      "DBTolLower": 0.0,
-      "DBTolUpper": 0.0,
-      "DBContinuous": 0,
-      "DBEnable": false,
-      "ContinuousCount": 0,
-      "BJ_Continuous": false,
-      "TJ_Continuous": false,
-      "AccumulateCount": 0,
-      "BJ_Accumulate": false,
-      "TJ_Accumulate": false,
-      "EnableDataModel": false,
-      "CompensateF": 0.0,
-      "CompensateO": 0.0,
-      "ReviewStandardValue": 0.0,
-      "ReviewTolLower": 0.0,
-      "ReviewTolUpper": 0.0,
-      "ReviewContinuousCount": 0,
-      "ReviewBJ_Continuous": false,
-      "ReviewTJ_Continuous": false,
-      "ReviewAccumulateCount": 0,
-      "ReviewBJ_Accumulate": false,
-      "ReviewTJ_Accumulate": false,
-      "ReviewEnabled": false
-    },
-    {
-      "Id": 13,
+      "Id": 9,
       "Enable": true,
       "Name": "单片宽度",
       "Describe": "单片宽度",
@@ -2013,15 +1793,118 @@
       "EnableDataModel": false,
       "CompensateF": 0.0,
       "CompensateO": 0.0,
-      "ReviewStandardValue": 0.0,
-      "ReviewTolLower": 0.0,
-      "ReviewTolUpper": 0.0,
-      "ReviewContinuousCount": 0,
-      "ReviewBJ_Continuous": false,
-      "ReviewTJ_Continuous": false,
-      "ReviewAccumulateCount": 0,
-      "ReviewBJ_Accumulate": false,
-      "ReviewTJ_Accumulate": false,
+      "ReviewEnabled": false
+    },
+    {
+      "Id": 10,
+      "Enable": true,
+      "Name": "上左V宽X",
+      "Describe": "上左V宽X",
+      "CalibrateCoeff": 1.0,
+      "MeasureOffset": 0.0,
+      "CalcFormula": 2,
+      "CameraId1": 2,
+      "DataSource1": "V角凸点1",
+      "CameraId2": 2,
+      "DataSource2": "粗定位工具.抓边1",
+      "StandardValue": 0.0,
+      "DBTolLower": 0.0,
+      "DBTolUpper": 0.0,
+      "DBContinuous": 0,
+      "DBEnable": false,
+      "ContinuousCount": 0,
+      "BJ_Continuous": false,
+      "TJ_Continuous": false,
+      "AccumulateCount": 0,
+      "BJ_Accumulate": false,
+      "TJ_Accumulate": false,
+      "EnableDataModel": false,
+      "CompensateF": 0.0,
+      "CompensateO": 0.0,
+      "ReviewEnabled": false
+    },
+    {
+      "Id": 11,
+      "Enable": true,
+      "Name": "上左V深Y",
+      "Describe": "上左V深Y",
+      "CalibrateCoeff": 1.0,
+      "MeasureOffset": 0.0,
+      "CalcFormula": 2,
+      "CameraId1": 2,
+      "DataSource1": "V角凸点2",
+      "CameraId2": 2,
+      "DataSource2": "粗定位工具.抓边2",
+      "StandardValue": 0.0,
+      "DBTolLower": 0.0,
+      "DBTolUpper": 0.0,
+      "DBContinuous": 0,
+      "DBEnable": false,
+      "ContinuousCount": 0,
+      "BJ_Continuous": false,
+      "TJ_Continuous": false,
+      "AccumulateCount": 0,
+      "BJ_Accumulate": false,
+      "TJ_Accumulate": false,
+      "EnableDataModel": false,
+      "CompensateF": 0.0,
+      "CompensateO": 0.0,
+      "ReviewEnabled": false
+    },
+    {
+      "Id": 12,
+      "Enable": true,
+      "Name": "极片角度",
+      "Describe": "极片角度",
+      "CalibrateCoeff": 1.0,
+      "MeasureOffset": 0.0,
+      "CalcFormula": 4,
+      "CameraId1": 2,
+      "DataSource1": "粗定位工具.抓边1",
+      "CameraId2": 2,
+      "DataSource2": "粗定位工具.抓边2",
+      "StandardValue": 0.0,
+      "DBTolLower": 0.0,
+      "DBTolUpper": 0.0,
+      "DBContinuous": 0,
+      "DBEnable": false,
+      "ContinuousCount": 0,
+      "BJ_Continuous": false,
+      "TJ_Continuous": false,
+      "AccumulateCount": 0,
+      "BJ_Accumulate": false,
+      "TJ_Accumulate": false,
+      "EnableDataModel": false,
+      "CompensateF": 0.0,
+      "CompensateO": 0.0,
+      "ReviewEnabled": false
+    },
+    {
+      "Id": 13,
+      "Enable": true,
+      "Name": "单片长度",
+      "Describe": "单片长度",
+      "CalibrateCoeff": 1.0,
+      "MeasureOffset": 0.0,
+      "CalcFormula": 1,
+      "CameraId1": 2,
+      "DataSource1": "粗定位工具.抓边2",
+      "CameraId2": 3,
+      "DataSource2": "粗定位工具.抓边2",
+      "StandardValue": 0.0,
+      "DBTolLower": 0.0,
+      "DBTolUpper": 0.0,
+      "DBContinuous": 0,
+      "DBEnable": false,
+      "ContinuousCount": 0,
+      "BJ_Continuous": false,
+      "TJ_Continuous": false,
+      "AccumulateCount": 0,
+      "BJ_Accumulate": false,
+      "TJ_Accumulate": false,
+      "EnableDataModel": false,
+      "CompensateF": 0.0,
+      "CompensateO": 0.0,
       "ReviewEnabled": false
     }
   ],
@@ -2242,11 +2125,11 @@
       "TJ_Accumulate": false
     }
   ],
-  "IsAT": true,
+  "IsAT": false,
   "CraftType": 1,
   "MachineNumber": "机台号",
   "RecipeName": "默认配方",
-  "Electrode": 1,
+  "Electrode": 0,
   "M_GlobalVariable": {
     "l_GlobalVariableItems": [
       {
@@ -2268,14 +2151,14 @@
         "Name": "是否启用V角检测",
         "Describe": "是否启用V角检测（1=启用，0=禁用）",
         "DataType": 1,
-        "Value": "0"
+        "Value": "1"
       },
       {
         "ID": 4,
         "Name": "带AT",
         "Describe": "带AT（1=启用，0=禁用）",
         "DataType": 5,
-        "Value": "1"
+        "Value": "0"
       },
       {
         "ID": 5,
@@ -2322,7 +2205,7 @@
       {
         "ID": 11,
         "Name": "下线片距",
-        "Describe": "上下线相机之间隔几片，0=同一片；下线帧号=上线帧号-该值",
+        "Describe": "已废弃：上下线独立计数，不再使用固定片距",
         "DataType": 1,
         "Value": "0"
       },
@@ -2331,28 +2214,28 @@
         "Name": "PieWidth",
         "Describe": "(缺陷相机)极片宽度(mm)",
         "DataType": 4,
-        "Value": "900"
+        "Value": "0"
       },
       {
         "ID": 13,
         "Name": "PieHeight",
         "Describe": "(缺陷相机)极片高度(mm)",
         "DataType": 4,
-        "Value": "230"
+        "Value": "0"
       },
       {
         "ID": 14,
         "Name": "CropCenterOffset",
         "Describe": "居中裁图偏移距离(px)",
         "DataType": 4,
-        "Value": "1250"
+        "Value": "0"
       },
       {
         "ID": 15,
         "Name": "CropHeightScale",
         "Describe": "裁图高度比例系数",
         "DataType": 4,
-        "Value": "1"
+        "Value": "0"
       },
       {
         "ID": 16,
