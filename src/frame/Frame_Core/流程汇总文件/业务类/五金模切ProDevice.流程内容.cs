@@ -1198,6 +1198,7 @@ namespace Frame_Core.业务类
                     params涂布缺陷检测.PixelToMmV = Calipix_y;
 
                     //位置跟随
+                    params涂布缺陷检测.EnablePositionFollow =false;//默认不跟随
                     //params涂布缺陷检测.BaseCol = point基准.Col;
                     params涂布缺陷检测.BaseCol = 0;
                     params涂布缺陷检测.BaseRow = 0;
@@ -1206,8 +1207,6 @@ namespace Frame_Core.业务类
                     params涂布缺陷检测.CurrentCol = 0;
                     params涂布缺陷检测.CurrentRow = 0;
                     params涂布缺陷检测.CurrentAngle = 0;
-
-                    params涂布缺陷检测.EnablePositionFollow = true;
 
                     if (Plugin涂布缺陷检测.ExecuteObj())
                     {
@@ -1256,6 +1255,7 @@ namespace Frame_Core.业务类
                     params边缘破损检测模块.m_fLocalRoiRow1 = 1 + BrokenTopRow;
                     params边缘破损检测模块.m_fLocalRoiRow2 = EAimageInfo.imageHeight - 1 - BrokenBottomRow;
 
+                    params边缘破损检测模块.m_bUsePositionFollow = false;//默认不跟随
                     /*params边缘破损检测模块.TopOffsetRow = BrokenTopRow;
                     params边缘破损检测模块.BottomOffsetRow = BrokenBottomRow;
                     params边缘破损检测模块.LeftOffsetCol = BrokenLeftCol;
@@ -1339,11 +1339,11 @@ namespace Frame_Core.业务类
                     #region AT漏金属检测模块
                     if (isAT)
                     {
+                        
                         //检测边缘破损//位置跟随一定要启用//用的就是左侧抓边跟随定位//检测层不跟随
                         IPlugin PluginAT漏金属检测模块 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"AT漏金属检测模块");
                         ParamsBlobAnalysis paramsAT漏金属检测模块 = PluginAT漏金属检测模块.PluginParams as ParamsBlobAnalysis;
                         paramsAT漏金属检测模块.ho_Image = EAimageInfo.ho_image;
-
                         paramsAT漏金属检测模块.m_fLocalRoiRow1 = 1 + ATTopRow;
                         //paramsAT漏金属检测模块.m_fLocalRoiCol1 = (LineAT抓边定位.ColBegin + LineAT抓边定位.ColEnd) / 2 - offsetX; 
                         paramsAT漏金属检测模块.m_fLocalRoiCol1 = (LineAT抓边定位.ColBegin + LineAT抓边定位.ColEnd) / 2 + ATLeftCol;
@@ -1351,6 +1351,7 @@ namespace Frame_Core.业务类
                         //paramsAT漏金属检测模块.m_fLocalRoiCol2 = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2 - offsetX;
                         paramsAT漏金属检测模块.m_fLocalRoiCol2 = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2 - ATRightCol;
 
+                        paramsAT漏金属检测模块.m_bUsePositionFollow = false;//默认不跟随
                         /*paramsAT漏金属检测模块.TopOffsetRow = ATTopRow;
                         paramsAT漏金属检测模块.BottomOffsetRow = ATBottomRow;
                         paramsAT漏金属检测模块.LeftOffsetCol = ATLeftCol;
