@@ -23,12 +23,6 @@ namespace Frame_Simulation
         /// <summary>本次代际完成的帧数。</summary>
         public int Count;
 
-        /// <summary>
-        /// 是否显示"单站能力"。只有串行处理的工位（尺寸）才有意义；
-        /// 线扫耗时包含流水线排队，1000/平均不再是工位能力。
-        /// </summary>
-        public bool ShowProcessingCapacity;
-
         /// <summary>最近若干帧的帧号，按完成顺序。</summary>
         public int[] FrameIds = new int[0];
 
@@ -41,8 +35,8 @@ namespace Frame_Simulation
         /// <summary>与 FrameIds 一一对应的判定状态。</summary>
         public SimTimingVerdict[] Verdicts = new SimTimingVerdict[0];
 
-        /// <summary>累计统计时长（毫秒）：首帧完成起点到最近一帧完成。</summary>
-        public double DurationMs;
+        /// <summary>实际吞吐（片/秒）：最近 10 秒滚动窗口的完成率，暂停/停触发的空洞会滚出窗口。</summary>
+        public double ThroughputPerSecond;
 
         public double LastMs;
         public double AvgMs;

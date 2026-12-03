@@ -411,31 +411,29 @@ namespace Mef_VisionFrame.Simulation
             Frame_Core.业务参数类.FrameTimingSnapshot[] snapshots =
                 Frame_Core.业务参数类.五金模切帧计时.GetSnapshot();
 
+            // 三工位都展示“单站能力”：口径是 1000/处理平均耗时（视觉取图→结算），
+            // 不含帧队列排队；线扫的端到端耗时含排队，不能拿来折算能力。
             return new[]
             {
-                ToSimTiming("上线扫", snapshots[0], false),
-                ToSimTiming("下线扫", snapshots[1], false),
-                // 尺寸工位串行处理，平均耗时能折算成单站能力；线扫是流水线，
-                // 耗时含排队，折算出的值会低于实际吞吐，不能当能力展示。
-                ToSimTiming("尺寸工位", snapshots[2], true),
+                ToSimTiming("上线扫", snapshots[0]),
+                ToSimTiming("下线扫", snapshots[1]),
+                ToSimTiming("尺寸工位", snapshots[2]),
             };
         }
 
         private static Frame_Simulation.SimStationTimingState ToSimTiming(
-            string name, Frame_Core.业务参数类.FrameTimingSnapshot snapshot,
-            bool showProcessingCapacity)
+            string name, Frame_Core.业务参数类.FrameTimingSnapshot snapshot)
         {
             return new Frame_Simulation.SimStationTimingState
             {
                 Name = name,
-                ShowProcessingCapacity = showProcessingCapacity,
                 Version = snapshot.Version,
                 Count = snapshot.Count,
                 FrameIds = snapshot.FrameIds,
                 ElapsedMs = snapshot.ElapsedMs,
                 ProcessElapsedMs = snapshot.ProcessElapsedMs,
                 Verdicts = ToSimVerdicts(snapshot.Verdicts),
-                DurationMs = snapshot.DurationMs,
+                ThroughputPerSecond = snapshot.ThroughputPerSecond,
                 LastMs = snapshot.LastMs,
                 AvgMs = snapshot.AvgMs,
                 MinMs = snapshot.MinMs,

@@ -163,9 +163,8 @@ namespace Frame_Simulation.View
         }
 
         /// <summary>
-        /// 数据版本未变直接返回，避免 200ms 定时器做无意义重绘。
-        /// 产能按累计吞吐计算：完成片数 / 统计时长(秒)，单位产品片数/秒。
-        /// 统计时长 = 首帧完成起点到最近一帧完成，不是单片耗时，也不是最近窗口平均。
+        /// 数据版本未变时只刷新统计文本：吞吐是滚动窗口，暂停/停触发的空洞滑出后
+        /// 即使没有新样本，数值也应随之回落；折线没变就不重绘。
         /// </summary>
         public void Apply(SimStationTimingState state)
         {
@@ -175,7 +174,11 @@ namespace Frame_Simulation.View
                 return;
             }
 
-            if (state.Version == _version) return;
+            if (state.Version == _version)
+            {
+                if (state.Count > 0) UpdateStats(state);
+                return;
+            }
             _version = state.Version;
 
             double[] values = state.ElapsedMs ?? new double[0];
@@ -234,25 +237,42 @@ namespace Frame_Simulation.View
             _plotView.Plot.SetAxisLimits(xMin, xMax, 0, yMax);
             SetFrameTicks(xMin, xMax);
 
-            long lastFrameId = frameIds.Length > 0 ? frameIds[Math.Min(count, frameIds.Length) - 1] : 0;
-            // 实际吞吐受上游供料节拍限制；单站能力 = 1000/平均耗时，是工位自身能跑的上限。
-            double capacityPerSecond = state.DurationMs > 0
-                ? state.Count * 1000.0 / state.DurationMs
-                : 0;
+            UpdateStats(state);
+
+            RefreshPlot();
+        }
+
+        /// <summary>
+        /// 指标行：实际吞吐是最近 10 秒的滚动窗口完成率，单站能力 = 1000/处理平均耗时。
+        /// 两者口径不同——实际吞吐受上游供料节拍限制，单站能力是工位自身上限。
+        /// </summary>
+        private void UpdateStats(SimStationTimingState state)
+        {
             double processAvgMs = state.ProcessAvgMs > 0 ? state.ProcessAvgMs : state.AvgMs;
             double processingCapacity = processAvgMs > 0 ? 1000.0 / processAvgMs : 0;
             // 指标放最前：窗口变窄时先保证关键指标可见，末尾统计交给 AutoEllipsis。
-            // 单站能力只对串行工位展示；线扫耗时含流水线排队，折算值会低于实际吞吐。
-            string head = string.Format("实际吞吐 {0:0.00} 片/秒", capacityPerSecond);
-            if (state.ShowProcessingCapacity)
-                head += string.Format(" | 单站能力 {0:0.0} 片/秒", processingCapacity);
-            head += string.Format(" | 样本 {0} | 最近帧 {1}", state.Count, lastFrameId);
-            _stats.Text = head + Environment.NewLine + string.Format(
+            // 单站能力三工位都展示：处理耗时从视觉取图算起、不含帧队列排队，
+            // 端到端耗时含排队，不能拿来折算能力。
+            string head = string.Format("实际吞吐 {0:0.00} 片/秒 | 单站能力 {1:0.0} 片/秒",
+                state.ThroughputPerSecond, processingCapacity);
+            head += string.Format(" | 样本 {0} | 最近帧 {1}", state.Count, LastFrameIdOf(state));
+            string text = head + Environment.NewLine + string.Format(
                 "端到端 当前/均/最大 {0:0}/{1:0}/{2:0} ms | 处理 {3:0}/{4:0}/{5:0} ms",
                 state.LastMs, state.AvgMs, state.MaxMs,
                 state.ProcessLastMs, state.ProcessAvgMs, state.ProcessMaxMs);
 
-            RefreshPlot();
+            // 滚动窗口让文本每拍都可能变化；文本相同不重复赋值，避免无谓重绘。
+            if (_stats.Text != text) _stats.Text = text;
+        }
+
+        /// <summary>图上的最后一个帧号；样本按 MaxPoints 截断，与折线保持一致。</summary>
+        private static long LastFrameIdOf(SimStationTimingState state)
+        {
+            int[] frameIds = state.FrameIds ?? new int[0];
+            int count = Math.Min((state.ElapsedMs ?? new double[0]).Length, MaxPoints);
+            return count > 0 && frameIds.Length > 0
+                ? frameIds[Math.Min(count, frameIds.Length) - 1]
+                : 0;
         }
 
         private void SetEmpty()
@@ -262,7 +282,7 @@ namespace Frame_Simulation.View
             _okPoints.Reset();
             _ngPoints.Reset();
             _reviewPoints.Reset();
-            _stats.Text = "等待数据 | 产能 0.00 片/秒";
+            _stats.Text = "等待数据 | 实际吞吐 0.00 片/秒";
             _plotView.Plot.SetAxisLimits(0, 10, 0, 20);
             SetFrameTicks(0, 10);
             RefreshPlot();

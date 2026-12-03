@@ -19,8 +19,8 @@ namespace Frame_Core.业务参数类
         public double ProcessAvgMs;
         public double ProcessMinMs;
         public double ProcessMaxMs;
-        /// <summary>累计统计时长：首帧完成起点到最近一帧完成为止（毫秒）。</summary>
-        public double DurationMs;
+        /// <summary>实际吞吐（片/秒）：最近 ThroughputWindowMs 的滚动窗口完成率。</summary>
+        public double ThroughputPerSecond;
         public double LastMs;
         public double AvgMs;
         public double MinMs;
@@ -39,6 +39,12 @@ namespace Frame_Core.业务参数类
     {
         /// <summary>每个工位保留的样本数，与主界面曲线图的 100 点窗口一致。</summary>
         public const int WindowCapacity = 100;
+
+        /// <summary>实际吞吐的滚动窗口（毫秒）。暂停/停触发的空洞在窗口滑过后自然排除，不会永久压低数值。</summary>
+        public const int ThroughputWindowMs = 10000;
+
+        /// <summary>完成时刻环形缓冲容量：按仿真产能上限 1000 片/分（约 16.7 片/秒）覆盖一个窗口。</summary>
+        private const int ThroughputRingCapacity = 256;
 
         private sealed class StationBuffer
         {
@@ -59,10 +65,20 @@ namespace Frame_Core.业务参数类
             public int RingCount;
             public int TotalCount;
             public long Version;
-            /// <summary>首个完成帧的起点时刻；0 表示尚未有完成帧。</summary>
+            /// <summary>首个完成帧的起点时刻；0 表示尚未有完成帧。吞吐窗口据此确定启动阶段的统计时长。</summary>
             public long FirstCompletedStartMs;
-            /// <summary>最近一个完成帧的结束时刻；用于累计吞吐。</summary>
-            public long LastEndMs;
+            /// <summary>完成帧的完成时刻（环形，容量覆盖一个吞吐窗口）。</summary>
+            public readonly long[] CompletedAtMs = new long[ThroughputRingCapacity];
+            public int CompletionHead;
+            public int CompletionCount;
+
+            /// <summary>登记一帧的完成时刻；与 Push 同一次 End 调用，天然成对。</summary>
+            public void PushCompletion(long endMs)
+            {
+                CompletedAtMs[CompletionHead] = endMs;
+                CompletionHead = (CompletionHead + 1) % ThroughputRingCapacity;
+                if (CompletionCount < ThroughputRingCapacity) CompletionCount++;
+            }
 
             public void Push(int frameId, double elapsedMs, double processElapsedMs, FrameSettlementState verdict)
             {
@@ -85,11 +101,13 @@ namespace Frame_Core.业务参数类
                 Array.Clear(ElapsedMs, 0, ElapsedMs.Length);
                 Array.Clear(ProcessElapsedMs, 0, ProcessElapsedMs.Length);
                 Array.Clear(Verdicts, 0, Verdicts.Length);
+                Array.Clear(CompletedAtMs, 0, CompletedAtMs.Length);
                 Head = 0;
                 RingCount = 0;
                 TotalCount = 0;
                 FirstCompletedStartMs = 0;
-                LastEndMs = 0;
+                CompletionHead = 0;
+                CompletionCount = 0;
                 Version++;
             }
         }
@@ -212,9 +230,9 @@ namespace Frame_Core.业务参数类
                     buffer.OpenProcess.Remove(frameId);
                 }
 
-                // 累计吞吐的统计时长：从首个完成帧的起点到最近一帧完成。
+                // 吞吐窗口的起点基准：首个完成帧的起点。
                 if (buffer.FirstCompletedStartMs == 0) buffer.FirstCompletedStartMs = startMs;
-                buffer.LastEndMs = endMs;
+                buffer.PushCompletion(endMs);
                 buffer.Push(frameId, elapsed, processElapsed, verdict);
             }
         }
@@ -321,9 +339,7 @@ namespace Frame_Core.业务参数类
                 ElapsedMs = elapsed,
                 ProcessElapsedMs = processElapsed,
                 Verdicts = verdicts,
-                DurationMs = buffer.LastEndMs > buffer.FirstCompletedStartMs
-                    ? buffer.LastEndMs - buffer.FirstCompletedStartMs
-                    : 0,
+                ThroughputPerSecond = WindowThroughput(buffer, MonotonicClock.NowMs()),
                 LastMs = count == 0 ? 0 : elapsed[count - 1],
                 AvgMs = count == 0 ? 0 : sum / count,
                 MinMs = count == 0 ? 0 : min,
@@ -333,6 +349,36 @@ namespace Frame_Core.业务参数类
                 ProcessMinMs = count == 0 ? 0 : processMin,
                 ProcessMaxMs = count == 0 ? 0 : processMax,
             };
+        }
+
+        /// <summary>
+        /// 最近 ThroughputWindowMs 内的完成帧率（片/秒）。
+        ///
+        /// 窗口起点取 max(now - 窗口, 首个完成帧起点)：启动阶段按已统计时长折算，避免开局偏低；
+        /// 稳态时就是窗口内完成帧数 / 窗口时长。暂停、停触发、故障造成的空洞没有完成帧，
+        /// 窗口滑过后自然排除，恢复后最多一个窗口即回到真实节拍——不能用"首帧到末帧"的累计跨度，
+        /// 否则一次暂停会永久压低数值。
+        /// </summary>
+        private static double WindowThroughput(StationBuffer buffer, long nowMs)
+        {
+            if (buffer.CompletionCount == 0 || buffer.FirstCompletedStartMs == 0) return 0;
+
+            long windowStart = nowMs - ThroughputWindowMs;
+            if (windowStart < buffer.FirstCompletedStartMs) windowStart = buffer.FirstCompletedStartMs;
+
+            long spanMs = nowMs - windowStart;
+            if (spanMs <= 0) return 0;
+
+            // 完成时刻按时间递增，从最新往回数；遇到窗口外的更早样本即可停止。
+            int count = 0;
+            for (int i = 0; i < buffer.CompletionCount; i++)
+            {
+                int index = (buffer.CompletionHead - 1 - i + ThroughputRingCapacity) % ThroughputRingCapacity;
+                if (buffer.CompletedAtMs[index] < windowStart) break;
+                count++;
+            }
+
+            return count * 1000.0 / spanMs;
         }
     }
 }

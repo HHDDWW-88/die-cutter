@@ -696,7 +696,7 @@ namespace MetalRunHarness
             Check(up.ProcessElapsedMs.Length == 1 && up.ProcessLastMs >= 5 && up.ProcessLastMs < up.LastMs,
                 "处理耗时从视觉取图开始，不包含入队排队");
             Check(up.Verdicts[0] == FrameSettlementState.Ok, "样本携带 OK 判定");
-            Check(up.DurationMs >= up.LastMs && up.DurationMs > 0, "累计统计时长覆盖首帧");
+            Check(up.ThroughputPerSecond > 0, "窗口吞吐覆盖首帧");
 
             五金模切帧计时.End(1, Up, FrameSettlementState.Ok);
             Check(五金模切帧计时.GetSnapshot()[0].Count == 1, "重复 End 不产生第二条样本");
