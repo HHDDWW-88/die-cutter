@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ParamsTemplateMatch xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <FilePath>D:\公司软件\die-cutter-feat-ui-unification\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+  <filePath>D:\公司软件\die-cutter-feat-ui-unification\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫\极耳模板匹配定位</filePath>
+  <m_bIsEnable>true</m_bIsEnable>
+  <m_bUseLocalRoi>false</m_bUseLocalRoi>
+  <m_bShowViewRoi>true</m_bShowViewRoi>
+  <m_bShowTemplateRoi>true</m_bShowTemplateRoi>
+  <m_bShowLocalRoi>true</m_bShowLocalRoi>
+  <m_bEditTemplateRoi>true</m_bEditTemplateRoi>
+  <m_bEditLocalRoi>false</m_bEditLocalRoi>
+  <m_nTemplateRoiShapeType>13</m_nTemplateRoiShapeType>
+  <m_nLocalRoiShapeType>13</m_nLocalRoiShapeType>
+  <m_bRoiFollowMatch>true</m_bRoiFollowMatch>
+  <m_bUsePositionFollow>false</m_bUsePositionFollow>
+  <m_bUseMaskRoi>false</m_bUseMaskRoi>
+  <m_bShowMaskRoi>true</m_bShowMaskRoi>
+  <m_bEditMaskRoi>false</m_bEditMaskRoi>
+  <m_fFollowBaseRow>0</m_fFollowBaseRow>
+  <m_fFollowBaseCol>0</m_fFollowBaseCol>
+  <m_fFollowBaseAngleDeg>0</m_fFollowBaseAngleDeg>
+  <m_fFollowCurrentRow>0</m_fFollowCurrentRow>
+  <m_fFollowCurrentCol>0</m_fFollowCurrentCol>
+  <m_fFollowCurrentAngleDeg>0</m_fFollowCurrentAngleDeg>
+  <m_strTemplateRootDir>D:\公司软件\die-cutter-feat-ui-unification\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫\极耳模板匹配定位</m_strTemplateRootDir>
+  <m_fLocalRoiRow1>0</m_fLocalRoiRow1>
+  <m_fLocalRoiCol1>0</m_fLocalRoiCol1>
+  <m_fLocalRoiRow2>3000</m_fLocalRoiRow2>
+  <m_fLocalRoiCol2>4096</m_fLocalRoiCol2>
+  <CreateOptions>
+    <MatchMode>Shape</MatchMode>
+    <ModelCreatingMethod>1</ModelCreatingMethod>
+    <NumLevels>3</NumLevels>
+    <AngleStartDeg>-180</AngleStartDeg>
+    <AngleExtentDeg>360</AngleExtentDeg>
+    <AngleStepDeg>0</AngleStepDeg>
+    <Optimization>auto</Optimization>
+    <Metric>use_polarity</Metric>
+    <Contrast>30</Contrast>
+    <MinContrast>10</MinContrast>
+  </CreateOptions>
+  <FindOptions>
+    <AngleStartDeg>-180</AngleStartDeg>
+    <AngleExtentDeg>360</AngleExtentDeg>
+    <MinScore>0.5</MinScore>
+    <NumMatches>1</NumMatches>
+    <MaxOverlap>0.5</MaxOverlap>
+    <SubPixel>least_squares</SubPixel>
+    <NumLevels>3</NumLevels>
+    <Greediness>0.9</Greediness>
+    <TimeoutMs>5000</TimeoutMs>
+  </FindOptions>
+  <Templates />
+  <m_lMaskRoiParams />
+</ParamsTemplateMatch>

@@ -40,6 +40,15 @@ namespace Frame_Core.业务类
                 string pluginName;
                 IPlugin Plugin;
 
+                pluginName = "图像裁切工具(槽位，侧基准边)";
+                IPlugin PluginCropLength = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
+                PluginCropLength.moduleInfo.ModuleName = "拼大图模块";
+                PluginCropLength.moduleInfo.PluginName = pluginName;
+                ParamsCropPart CropSideLengthParams = PluginCropLength.PluginParams as ParamsCropPart; //里氏转换
+                CropSideLengthParams.CropShaftCol = 0;
+                CropSideLengthParams.CropShaftRow = 0;
+                process.AddModuleObj(PluginCropLength);
+
                 //基准边，用与涂层定位使用
                 ParamsMeasureLine Params;
                 pluginName = "直线抓边工具";
@@ -50,15 +59,12 @@ namespace Frame_Core.业务类
                 process.AddModuleObj(Plugin);
 
 
-
-                pluginName = "图像裁切工具(槽位，侧基准边)";
-                IPlugin PluginCropLength = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
-                PluginCropLength.moduleInfo.ModuleName = "拼大图模块";
-                PluginCropLength.moduleInfo.PluginName = pluginName;
-                ParamsCropPart CropSideLengthParams = PluginCropLength.PluginParams as ParamsCropPart; //里氏转换
-                CropSideLengthParams.CropShaftCol = 0;
-                CropSideLengthParams.CropShaftRow = 0;
-                process.AddModuleObj(PluginCropLength);
+                pluginName = "两线交点工具";
+                Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
+                Plugin.moduleInfo.ModuleName = "精定位交点模块";
+                Plugin.moduleInfo.PluginName = pluginName;
+                ParamsFindIntersection paramsFindIntersection = Plugin.PluginParams as ParamsFindIntersection;
+                process.AddModuleObj(Plugin);
 
                 pluginName = "图像裁切工具(槽位，侧基准边)";
                 IPlugin PluginCropSmall = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
@@ -76,14 +82,6 @@ namespace Frame_Core.业务类
                 //ParamsTemplateMatch paramsTemplateMatch = PluginMatch.PluginParams as ParamsTemplateMatch; //里氏转换
                 //process.AddModuleObj(PluginMatch);
 
-
-
-                pluginName = "两线交点工具";
-                Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
-                Plugin.moduleInfo.ModuleName = "精定位交点模块";
-                Plugin.moduleInfo.PluginName = pluginName;
-                ParamsFindIntersection paramsFindIntersection = Plugin.PluginParams as ParamsFindIntersection;
-                process.AddModuleObj(Plugin);
 
                 //pluginName = "凸点测量检测";
                 //IPlugin PluginReusableMeasure = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
@@ -161,7 +159,7 @@ namespace Frame_Core.业务类
                 ParamsBlobAnalysis paramsATBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
                 process.AddModuleObj(Plugin);
 
- 
+
 
 
                 pluginName = "Blob分析工具";
@@ -466,7 +464,7 @@ namespace Frame_Core.业务类
                 double Calipix_y = Service_Camera.GetCam_CalibrationValue_Y(camID);
                 double Calipix_x = Service_Camera.GetCam_CalibrationValue_X(camID);
                 //这里接工艺
-               // double ABMis = (m_craft.Get_GlobalVariableItem(camID, "CamABGap")?.Value.ToDouble() ?? 0) / Calipix_y;
+                // double ABMis = (m_craft.Get_GlobalVariableItem(camID, "CamABGap")?.Value.ToDouble() ?? 0) / Calipix_y;
                 //裁图高度比例系数
                 double CropHeightScale = (m_craft.Get_GlobalVariableItem("CropHeightScale")?.Value.ToDouble() ?? 1);
 
@@ -589,9 +587,9 @@ namespace Frame_Core.业务类
                         }
 
                         //归一化
-                         NormalizaLocation2((int)image1.image_ID, (image1.imageHeight + image2.imageHeight) / 2, image1.imageHeight, out int id, out double line);
-                   
-                        CropPartParams.PartSizeRow =(int)((image1.imageHeight + image2.imageHeight));
+                        NormalizaLocation2((int)image1.image_ID, (image1.imageHeight + image2.imageHeight) / 2, image1.imageHeight, out int id, out double line);
+
+                        CropPartParams.PartSizeRow = (int)((image1.imageHeight + image2.imageHeight));
                         CropPartParams.PartSizeCol = image1.imageWidth;
                         CropPartParams.PartCenterID = id;
                         CropPartParams.PartCenterRow = line;
@@ -996,7 +994,7 @@ namespace Frame_Core.业务类
             MessageNotify.AddErrorLog($"裁图流程异常，帧 {imageInfo.image_ID} 已按 NG 交给 EA 流程结算：{error.Message}");
         }
 
-    
+
 
         /// <summary>
         /// 线扫2预处理流程
@@ -1031,7 +1029,7 @@ namespace Frame_Core.业务类
 
                 //承接极性，方便切换
                 int PoleMode = (int)m_craft.Electrode;
-           
+
 
                 //极片高度，这里接工艺
                 double PieHeight = (m_craft.Get_GlobalVariableItem("PieHeight")?.Value.ToDouble() ?? 0) / Calipix_y;
@@ -1112,18 +1110,18 @@ namespace Frame_Core.业务类
                     }
 
                     //不进入检测，默认NG
-                    if(EAimageInfo.NgType>0)
+                    if (EAimageInfo.NgType > 0)
                     {
                         HOperatorSet.GenEmptyObj(out HObject region);
                         HOperatorSet.CountSeconds(out Product极片EA.detectionTime.Image_EndTime);
                         HTuple end2 = (Product极片EA.detectionTime.Image_EndTime - Product极片EA.detectionTime.Image_StartTime) * 1000;
                         ShowHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"当前耗时:{end2.D.ToString("0.00")}" });
-                       
+
                         NgDefectResult ngDefect = new NgDefectResult();
                         // 拼接/裁图没成功时这里只是占位结果：不能再借"涂布不良"这个名字，
                         // 否则良率表里"涂布不良"会恒等于总数，真正的原因被埋掉。
                         ngDefect.ClassName = EAimageInfo.NgType == 2 ? DieCutDefectCatalog.首片NG : DieCutDefectCatalog.裁图异常;
-                        ngDefect.Area =999999;
+                        ngDefect.Area = 999999;
                         ngDefect.HeightPx = 999999;
                         ngDefect.WidthPx = 999999;
                         ngDefect.Height = 999999;
@@ -1189,7 +1187,8 @@ namespace Frame_Core.业务类
                         IPlugin PluginAT抓边定位 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"AT抓边定位");
                         ParamsMeasureLine paramsAT抓边定位 = PluginAT抓边定位.PluginParams as ParamsMeasureLine;
                         paramsAT抓边定位.ho_Image = EAimageInfo.ho_image;
-                        paramsAT抓边定位.hv_RoiMidColumn = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2 + PieWidth + ATWidth; ;
+                        //paramsAT抓边定位.hv_RoiMidColumn = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2 + PieWidth + ATWidth; ;
+                        paramsAT抓边定位.hv_RoiMidColumn = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2 - ATWidth; ;
                         //paramsAT抓边定位.hv_RoiMidRow = (Line左侧涂层抓边定位.RowBegin + Line左侧涂层抓边定位.RowEnd) / 2;
                         LineAT抓边定位 = new LineInfo() { StrLineName = "AT抓边定位", strMoudleName = "AT抓边定位", nProcessID = ProcessID };
                         bool AT抓边成功 = PluginAT抓边定位.ExecuteObj();
@@ -1216,26 +1215,29 @@ namespace Frame_Core.业务类
                     //offsetX的意思是默认涂层不跟随
                     double offsetX = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2 - point基准.Col;
                     params涂布缺陷检测.ho_Image = EAimageInfo.ho_image;
-                    params涂布缺陷检测.LocalRoi.Col1 = ((Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2) - offsetX;
-                    params涂布缺陷检测.LocalRoi.Col2 = ((Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2) - offsetX + PieWidth;
-                    params涂布缺陷检测.LocalRoi.Row1 = 1;
-                    params涂布缺陷检测.LocalRoi.Row2 = EAimageInfo.imageHeight - 1;
-                    params涂布缺陷检测.LocalRoi.TopOffsetRow = CoatTopRow;
-                    params涂布缺陷检测.LocalRoi.BottomOffsetRow = CoatBottomRow;
-                    params涂布缺陷检测.LocalRoi.LeftOffsetCol = CoatLeftCol;
-                    params涂布缺陷检测.LocalRoi.RightOffsetCol = CoatRightCol;
+                    // params涂布缺陷检测.LocalRoi.Col1 = ((Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2) + offsetX;
+                    //params涂布缺陷检测.LocalRoi.Col2 = ((Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2) - offsetX + PieWidth;
+                    params涂布缺陷检测.LocalRoi.Col1 = ((Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2) + CoatLeftCol;
+                    params涂布缺陷检测.LocalRoi.Col2 = ((Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2) + PieWidth - CoatRightCol;
+                    params涂布缺陷检测.LocalRoi.Row1 = 1 + CoatTopRow;
+                    params涂布缺陷检测.LocalRoi.Row2 = EAimageInfo.imageHeight - 1 - CoatBottomRow;
+                    // params涂布缺陷检测.LocalRoi.TopOffsetRow = CoatTopRow;
+                    //params涂布缺陷检测.LocalRoi.BottomOffsetRow = CoatBottomRow;
+                    //params涂布缺陷检测.LocalRoi.LeftOffsetCol = CoatLeftCol;
+                    //params涂布缺陷检测.LocalRoi.RightOffsetCol = CoatRightCol;
                     params涂布缺陷检测.PixelToMmH = Calipix_x;
                     params涂布缺陷检测.PixelToMmV = Calipix_y;
 
                     //位置跟随
-                    params涂布缺陷检测.BaseCol = point基准.Col;
+                    params涂布缺陷检测.EnablePositionFollow =false;//默认不跟随
+                    //params涂布缺陷检测.BaseCol = point基准.Col;
+                    params涂布缺陷检测.BaseCol = 0;
                     params涂布缺陷检测.BaseRow = 0;
                     params涂布缺陷检测.BaseAngle = 0;
-                    params涂布缺陷检测.CurrentCol = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2;
+                    //params涂布缺陷检测.CurrentCol = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2;
+                    params涂布缺陷检测.CurrentCol = 0;
                     params涂布缺陷检测.CurrentRow = 0;
                     params涂布缺陷检测.CurrentAngle = 0;
-
-                    params涂布缺陷检测.EnablePositionFollow = true;
 
                     if (Plugin涂布缺陷检测.ExecuteObj())
                     {
@@ -1274,30 +1276,33 @@ namespace Frame_Core.业务类
 
                     //检测边缘破损//位置跟随一定要启用//用的就是左侧抓边跟随定位//检测区域用offsetX默认不跟随
 
-                    LineInfo Line破损基准 = isAT? LineAT抓边定位 : Line右侧涂层抓边定位;
+                    LineInfo Line破损基准 = isAT ? LineAT抓边定位 : Line左侧涂层抓边定位;
 
                     IPlugin Plugin边缘破损检测模块 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"边缘破损检测模块");
                     ParamsBlobAnalysis params边缘破损检测模块 = Plugin边缘破损检测模块.PluginParams as ParamsBlobAnalysis;
                     params边缘破损检测模块.ho_Image = EAimageInfo.ho_image;
-                    params边缘破损检测模块.m_fLocalRoiCol2 = (Line破损基准.ColBegin + Line破损基准.ColEnd) / 2 - offsetX;
-                    params边缘破损检测模块.m_fLocalRoiCol1 = params边缘破损检测模块.m_fLocalRoiCol2 - BrokenWidth;
-                    params边缘破损检测模块.m_fLocalRoiRow1 = 1;
-                    params边缘破损检测模块.m_fLocalRoiRow2 = EAimageInfo.imageHeight - 1;
+                    params边缘破损检测模块.m_fLocalRoiCol1 = (Line破损基准.ColBegin + Line破损基准.ColEnd) / 2 + BrokenLeftCol;
+                    params边缘破损检测模块.m_fLocalRoiCol2 = params边缘破损检测模块.m_fLocalRoiCol1 + BrokenWidth - BrokenRightCol;
+                    params边缘破损检测模块.m_fLocalRoiRow1 = 1 + BrokenTopRow;
+                    params边缘破损检测模块.m_fLocalRoiRow2 = EAimageInfo.imageHeight - 1 - BrokenBottomRow;
 
-                    params边缘破损检测模块.TopOffsetRow = BrokenTopRow;
+                    params边缘破损检测模块.m_bUsePositionFollow = false;//默认不跟随
+                    /*params边缘破损检测模块.TopOffsetRow = BrokenTopRow;
                     params边缘破损检测模块.BottomOffsetRow = BrokenBottomRow;
                     params边缘破损检测模块.LeftOffsetCol = BrokenLeftCol;
-                    params边缘破损检测模块.RightOffsetCol = BrokenRightCol;
+                    params边缘破损检测模块.RightOffsetCol = BrokenRightCol;*/
 
-                    params边缘破损检测模块.m_fBaseCol = point基准.Col;
+                    //params边缘破损检测模块.m_fBaseCol = point基准.Col;
+                    params边缘破损检测模块.m_fBaseCol = 0;
                     params边缘破损检测模块.m_fBaseRow = 0;
                     params边缘破损检测模块.m_fBaseAngle = 0;
-                    params边缘破损检测模块.m_fCurrentCol = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2;
+                    //params边缘破损检测模块.m_fCurrentCol = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2;
+                    params边缘破损检测模块.m_fCurrentCol = 0;
                     params边缘破损检测模块.m_fCurrentRow = 0;
                     params边缘破损检测模块.m_fCurrentAngle = 0;
                     params边缘破损检测模块.m_bUsePositionFollow = true;
 
-                    if(params边缘破损检测模块.m_bIsEnable)
+                    if (params边缘破损检测模块.m_bIsEnable)
                     {
                         if (Plugin边缘破损检测模块.ExecuteObj())
                         {
@@ -1359,38 +1364,43 @@ namespace Frame_Core.业务类
                         }
                     }
 
-                  
+
                     #endregion
 
                     #region AT漏金属检测模块
                     if (isAT)
                     {
+                        
                         //检测边缘破损//位置跟随一定要启用//用的就是左侧抓边跟随定位//检测层不跟随
                         IPlugin PluginAT漏金属检测模块 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"AT漏金属检测模块");
                         ParamsBlobAnalysis paramsAT漏金属检测模块 = PluginAT漏金属检测模块.PluginParams as ParamsBlobAnalysis;
                         paramsAT漏金属检测模块.ho_Image = EAimageInfo.ho_image;
+                        paramsAT漏金属检测模块.m_fLocalRoiRow1 = 1 + ATTopRow;
+                        //paramsAT漏金属检测模块.m_fLocalRoiCol1 = (LineAT抓边定位.ColBegin + LineAT抓边定位.ColEnd) / 2 - offsetX; 
+                        paramsAT漏金属检测模块.m_fLocalRoiCol1 = (LineAT抓边定位.ColBegin + LineAT抓边定位.ColEnd) / 2 + ATLeftCol;
+                        paramsAT漏金属检测模块.m_fLocalRoiRow2 = EAimageInfo.imageHeight - 1 - ATBottomRow;
+                        //paramsAT漏金属检测模块.m_fLocalRoiCol2 = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2 - offsetX;
+                        paramsAT漏金属检测模块.m_fLocalRoiCol2 = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2 - ATRightCol;
 
-                        paramsAT漏金属检测模块.m_fLocalRoiRow1 = 1;
-                        paramsAT漏金属检测模块.m_fLocalRoiCol1 = (Line右侧涂层抓边定位.ColBegin + Line右侧涂层抓边定位.ColEnd) / 2 - offsetX;
-                        paramsAT漏金属检测模块.m_fLocalRoiRow2 = EAimageInfo.imageHeight - 1;
-                        paramsAT漏金属检测模块.m_fLocalRoiCol2 = (LineAT抓边定位.ColBegin + LineAT抓边定位.ColEnd) / 2 - offsetX;
-
-                        paramsAT漏金属检测模块.TopOffsetRow = ATTopRow;
+                        paramsAT漏金属检测模块.m_bUsePositionFollow = false;//默认不跟随
+                        /*paramsAT漏金属检测模块.TopOffsetRow = ATTopRow;
                         paramsAT漏金属检测模块.BottomOffsetRow = ATBottomRow;
                         paramsAT漏金属检测模块.LeftOffsetCol = ATLeftCol;
-                        paramsAT漏金属检测模块.RightOffsetCol = ATRightCol;
+                        paramsAT漏金属检测模块.RightOffsetCol = ATRightCol;*/
 
-                        paramsAT漏金属检测模块.m_fBaseCol = point基准.Col;
+                        //paramsAT漏金属检测模块.m_fBaseCol = point基准.Col;
+                        paramsAT漏金属检测模块.m_fBaseCol = 0;
                         paramsAT漏金属检测模块.m_fBaseRow = 0;
                         paramsAT漏金属检测模块.m_fBaseAngle = 0;
 
-                        paramsAT漏金属检测模块.m_fCurrentCol = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2;
+                        //paramsAT漏金属检测模块.m_fCurrentCol = (Line左侧涂层抓边定位.ColBegin + Line左侧涂层抓边定位.ColEnd) / 2;
+                        paramsAT漏金属检测模块.m_fCurrentCol = 0;
                         paramsAT漏金属检测模块.m_fCurrentRow = 0;
                         paramsAT漏金属检测模块.m_fCurrentAngle = 0;
                         paramsAT漏金属检测模块.m_bUsePositionFollow = true;
 
 
-                        if(paramsAT漏金属检测模块.m_bIsEnable)
+                        if (paramsAT漏金属检测模块.m_bIsEnable)
                         {
                             if (PluginAT漏金属检测模块.ExecuteObj())
                             {
@@ -1451,7 +1461,7 @@ namespace Frame_Core.业务类
                             }
                         }
 
-                      
+
 
 
 
@@ -1627,8 +1637,8 @@ namespace Frame_Core.业务类
                     paramsMeasureLine.m_fBaseCol = point基准.Col;
                     paramsMeasureLine.m_fBaseRow = point基准.Row;
                     paramsMeasureLine.m_fBaseAngle = 0;
-                    paramsMeasureLine.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col- 基准点.Col;
-                    paramsMeasureLine.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row- 基准点.Row;
+                    paramsMeasureLine.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                    paramsMeasureLine.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                     paramsMeasureLine.m_fCurrentAngle = 0;
 
                     LineInfo Line极片右侧抓边Info = new LineInfo() { StrLineName = "极片右侧抓边", strMoudleName = "极片右侧抓边", nProcessID = ProcessID };
@@ -1647,8 +1657,8 @@ namespace Frame_Core.业务类
                     paramsMeasureLine.m_fBaseCol = point基准.Col;
                     paramsMeasureLine.m_fBaseRow = point基准.Row;
                     paramsMeasureLine.m_fBaseAngle = 0;
-                    paramsMeasureLine.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col- 基准点.Col;
-                    paramsMeasureLine.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row- 基准点.Row;
+                    paramsMeasureLine.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                    paramsMeasureLine.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                     paramsMeasureLine.m_fCurrentAngle = 0;
 
                     LineInfo Line极耳右侧抓边Info = new LineInfo() { StrLineName = "极耳右侧抓边", strMoudleName = "极耳右侧抓边", nProcessID = ProcessID };
@@ -1667,8 +1677,8 @@ namespace Frame_Core.业务类
                         paramsMeasureLine.m_fBaseCol = point基准.Col;
                         paramsMeasureLine.m_fBaseRow = point基准.Row;
                         paramsMeasureLine.m_fBaseAngle = 0;
-                        paramsMeasureLine.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col- 基准点.Col;
-                        paramsMeasureLine.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row- 基准点.Row;
+                        paramsMeasureLine.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                        paramsMeasureLine.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                         paramsMeasureLine.m_fCurrentAngle = 0;
 
                         Line极片AT抓边Info = new LineInfo() { StrLineName = "极片AT抓边", strMoudleName = "极片AT抓边", nProcessID = ProcessID };
@@ -1798,186 +1808,186 @@ namespace Frame_Core.业务类
                     // 总开关关闭：整段 V角凸点测量都不执行（不建点、不进 PointResults、不画十字）
                     if (v角检测启用)
                     {
-                    PointInfo point左侧V角凸点1 = new PointInfo() { nProcessID = ProcessID, ModuleName = "左侧V角凸点1" };
-                    PointInfo point左侧V角凸点2 = new PointInfo() { nProcessID = ProcessID, ModuleName = "左侧V角凸点2" };
-                    PointInfo point右侧V角凸点1 = new PointInfo() { nProcessID = ProcessID, ModuleName = "右侧V角凸点1" };
-                    PointInfo point右侧V角凸点2 = new PointInfo() { nProcessID = ProcessID, ModuleName = "右侧V角凸点2" };
-                    HOperatorSet.GenCrossContourXld(out HObject cross, point左侧V角凸点1.Row, point左侧V角凸点1.Col, 10, 45);
-                    ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
-                    HOperatorSet.GenCrossContourXld(out cross, point左侧V角凸点2.Row, point左侧V角凸点2.Col, 10, 45);
-                    ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
-                    HOperatorSet.GenCrossContourXld(out cross, point右侧V角凸点1.Row, point右侧V角凸点1.Col, 10, 45);
-                    ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
-                    HOperatorSet.GenCrossContourXld(out cross, point右侧V角凸点2.Row, point右侧V角凸点2.Col, 10, 45);
-                    ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
+                        PointInfo point左侧V角凸点1 = new PointInfo() { nProcessID = ProcessID, ModuleName = "左侧V角凸点1" };
+                        PointInfo point左侧V角凸点2 = new PointInfo() { nProcessID = ProcessID, ModuleName = "左侧V角凸点2" };
+                        PointInfo point右侧V角凸点1 = new PointInfo() { nProcessID = ProcessID, ModuleName = "右侧V角凸点1" };
+                        PointInfo point右侧V角凸点2 = new PointInfo() { nProcessID = ProcessID, ModuleName = "右侧V角凸点2" };
+                        HOperatorSet.GenCrossContourXld(out HObject cross, point左侧V角凸点1.Row, point左侧V角凸点1.Col, 10, 45);
+                        ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
+                        HOperatorSet.GenCrossContourXld(out cross, point左侧V角凸点2.Row, point左侧V角凸点2.Col, 10, 45);
+                        ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
+                        HOperatorSet.GenCrossContourXld(out cross, point右侧V角凸点1.Row, point右侧V角凸点1.Col, 10, 45);
+                        ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
+                        HOperatorSet.GenCrossContourXld(out cross, point右侧V角凸点2.Row, point右侧V角凸点2.Col, 10, 45);
+                        ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
 
 
-                    //开下并行//减少耗时
-                    Parallel.Invoke(
-                    #region point左侧V角凸点1
-                    () =>
+                        //开下并行//减少耗时
+                        Parallel.Invoke(
+                        #region point左侧V角凸点1
+                        () =>
 
-                    {
-                        IPlugin Plugin左侧V角凸点1 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"左侧V角凸点1");
-                        ParamsReusableMeasureDetect Params左侧V角凸点1 = Plugin左侧V角凸点1.PluginParams as ParamsReusableMeasureDetect;
-                        Params左侧V角凸点1.ho_Image = InfoImgInfo.ho_image;
-                        Params左侧V角凸点1.EnableJumpDetection = true;
-                        Params左侧V角凸点1.m_bUsePositionFollow = true;
-                        Params左侧V角凸点1.m_bCurrentPoseValid = true;
-                        Params左侧V角凸点1.m_fBaseCol = point基准.Col;
-                        Params左侧V角凸点1.m_fBaseRow = point基准.Row;
-                        Params左侧V角凸点1.m_fBaseAngle = 0;
-                        Params左侧V角凸点1.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
-                        Params左侧V角凸点1.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
-                       // Params左侧V角凸点1.m_fCurrentRow = 0;
-                        if (Plugin左侧V角凸点1.ExecuteObj())
                         {
-                            if (Params左侧V角凸点1.EnableJumpDetection)
+                            IPlugin Plugin左侧V角凸点1 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"左侧V角凸点1");
+                            ParamsReusableMeasureDetect Params左侧V角凸点1 = Plugin左侧V角凸点1.PluginParams as ParamsReusableMeasureDetect;
+                            Params左侧V角凸点1.ho_Image = InfoImgInfo.ho_image;
+                            Params左侧V角凸点1.EnableJumpDetection = true;
+                            Params左侧V角凸点1.m_bUsePositionFollow = true;
+                            Params左侧V角凸点1.m_bCurrentPoseValid = true;
+                            Params左侧V角凸点1.m_fBaseCol = point基准.Col;
+                            Params左侧V角凸点1.m_fBaseRow = point基准.Row;
+                            Params左侧V角凸点1.m_fBaseAngle = 0;
+                            Params左侧V角凸点1.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                            Params左侧V角凸点1.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
+                            // Params左侧V角凸点1.m_fCurrentRow = 0;
+                            if (Plugin左侧V角凸点1.ExecuteObj())
                             {
-                                point左侧V角凸点1.Col = Params左侧V角凸点1.JumpOutput.IntersectionCol;
-                                point左侧V角凸点1.Row = Params左侧V角凸点1.JumpOutput.IntersectionRow;
-                                point左侧V角凸点1.ModuleName = "左侧V角凸点1";
-                                point左侧V角凸点1.nProcessID = ProcessID;
-                                point左侧V角凸点1.bIsSuccess = true;
+                                if (Params左侧V角凸点1.EnableJumpDetection)
+                                {
+                                    point左侧V角凸点1.Col = Params左侧V角凸点1.JumpOutput.IntersectionCol;
+                                    point左侧V角凸点1.Row = Params左侧V角凸点1.JumpOutput.IntersectionRow;
+                                    point左侧V角凸点1.ModuleName = "左侧V角凸点1";
+                                    point左侧V角凸点1.nProcessID = ProcessID;
+                                    point左侧V角凸点1.bIsSuccess = true;
+
+                                }
+
+
 
                             }
-
-
-
-                        }
-                        else
-                        {
-
-                            AppLog.Debug($"流程{Plugin左侧V角凸点1.moduleInfo.ProcessID}&&{Plugin左侧V角凸点1.moduleInfo.ModuleName}---{Params左侧V角凸点1.m_strRunMessage}");
-                        }
-                    },
-                    #endregion, 
-                    #region point左侧V角凸点2
-                    () =>
-
-                    {
-
-                        IPlugin Plugin左侧V角凸点2 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"左侧V角凸点2");
-                        ParamsReusableMeasureDetect Params左侧V角凸点2 = Plugin左侧V角凸点2.PluginParams as ParamsReusableMeasureDetect;
-                        Params左侧V角凸点2.ho_Image = InfoImgInfo.ho_image;
-                        Params左侧V角凸点2.EnableJumpDetection = true;
-                        Params左侧V角凸点2.m_bUsePositionFollow = true;
-                        Params左侧V角凸点2.m_bCurrentPoseValid = true;
-                        Params左侧V角凸点2.m_fBaseCol = point基准.Col;
-                        Params左侧V角凸点2.m_fBaseRow = point基准.Row;
-                        Params左侧V角凸点2.m_fBaseAngle = 0;
-                        Params左侧V角凸点2.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col- 基准点.Col;
-                        Params左侧V角凸点2.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row- 基准点.Row;
-                        //Params左侧V角凸点2.m_fCurrentRow = 0;
-                        if (Plugin左侧V角凸点2.ExecuteObj())
-                        {
-                            if (Params左侧V角凸点2.EnableJumpDetection)
+                            else
                             {
-                                point左侧V角凸点2.Col = Params左侧V角凸点2.JumpOutput.IntersectionCol;
-                                point左侧V角凸点2.Row = Params左侧V角凸点2.JumpOutput.IntersectionRow;
-                                point左侧V角凸点2.ModuleName = "左侧V角凸点2";
-                                point左侧V角凸点2.nProcessID = ProcessID;
-                                point左侧V角凸点2.bIsSuccess = true;
+
+                                AppLog.Debug($"流程{Plugin左侧V角凸点1.moduleInfo.ProcessID}&&{Plugin左侧V角凸点1.moduleInfo.ModuleName}---{Params左侧V角凸点1.m_strRunMessage}");
+                            }
+                        },
+                        #endregion, 
+                        #region point左侧V角凸点2
+                        () =>
+
+                        {
+
+                            IPlugin Plugin左侧V角凸点2 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"左侧V角凸点2");
+                            ParamsReusableMeasureDetect Params左侧V角凸点2 = Plugin左侧V角凸点2.PluginParams as ParamsReusableMeasureDetect;
+                            Params左侧V角凸点2.ho_Image = InfoImgInfo.ho_image;
+                            Params左侧V角凸点2.EnableJumpDetection = true;
+                            Params左侧V角凸点2.m_bUsePositionFollow = true;
+                            Params左侧V角凸点2.m_bCurrentPoseValid = true;
+                            Params左侧V角凸点2.m_fBaseCol = point基准.Col;
+                            Params左侧V角凸点2.m_fBaseRow = point基准.Row;
+                            Params左侧V角凸点2.m_fBaseAngle = 0;
+                            Params左侧V角凸点2.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                            Params左侧V角凸点2.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
+                            //Params左侧V角凸点2.m_fCurrentRow = 0;
+                            if (Plugin左侧V角凸点2.ExecuteObj())
+                            {
+                                if (Params左侧V角凸点2.EnableJumpDetection)
+                                {
+                                    point左侧V角凸点2.Col = Params左侧V角凸点2.JumpOutput.IntersectionCol;
+                                    point左侧V角凸点2.Row = Params左侧V角凸点2.JumpOutput.IntersectionRow;
+                                    point左侧V角凸点2.ModuleName = "左侧V角凸点2";
+                                    point左侧V角凸点2.nProcessID = ProcessID;
+                                    point左侧V角凸点2.bIsSuccess = true;
+
+                                }
+
+
 
                             }
-
-
-
-                        }
-                        else
-                        {
-
-                            AppLog.Debug($"流程{Plugin左侧V角凸点2.moduleInfo.ProcessID}&&{Plugin左侧V角凸点2.moduleInfo.ModuleName}---{Params左侧V角凸点2.m_strRunMessage}");
-                        }
-                    },
-                    #endregion
-                    #region point右侧V角凸点1
-                    () =>
-                    {
-                        IPlugin Plugin右侧V角凸点1 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"右侧V角凸点1");
-                        ParamsReusableMeasureDetect Params右侧V角凸点1 = Plugin右侧V角凸点1.PluginParams as ParamsReusableMeasureDetect;
-                        Params右侧V角凸点1.ho_Image = InfoImgInfo.ho_image;
-                        Params右侧V角凸点1.EnableJumpDetection = true;
-                        Params右侧V角凸点1.m_bUsePositionFollow = true;
-                        Params右侧V角凸点1.m_bCurrentPoseValid = true;
-                        Params右侧V角凸点1.m_fBaseCol = point基准.Col;
-                        Params右侧V角凸点1.m_fBaseRow = point基准.Row;
-                        Params右侧V角凸点1.m_fBaseAngle = 0;
-                        Params右侧V角凸点1.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
-                        Params右侧V角凸点1.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
-                        //Params右侧V角凸点1.m_fCurrentRow = 0;
-                        if (Plugin右侧V角凸点1.ExecuteObj())
-                        {
-                            if (Params右侧V角凸点1.EnableJumpDetection)
+                            else
                             {
-                                point右侧V角凸点1.Col = Params右侧V角凸点1.JumpOutput.IntersectionCol;
-                                point右侧V角凸点1.Row = Params右侧V角凸点1.JumpOutput.IntersectionRow;
-                                point右侧V角凸点1.ModuleName = "右侧V角凸点1";
-                                point右侧V角凸点1.nProcessID = ProcessID;
-                                point右侧V角凸点1.bIsSuccess = true;
+
+                                AppLog.Debug($"流程{Plugin左侧V角凸点2.moduleInfo.ProcessID}&&{Plugin左侧V角凸点2.moduleInfo.ModuleName}---{Params左侧V角凸点2.m_strRunMessage}");
+                            }
+                        },
+                        #endregion
+                        #region point右侧V角凸点1
+                        () =>
+                        {
+                            IPlugin Plugin右侧V角凸点1 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"右侧V角凸点1");
+                            ParamsReusableMeasureDetect Params右侧V角凸点1 = Plugin右侧V角凸点1.PluginParams as ParamsReusableMeasureDetect;
+                            Params右侧V角凸点1.ho_Image = InfoImgInfo.ho_image;
+                            Params右侧V角凸点1.EnableJumpDetection = true;
+                            Params右侧V角凸点1.m_bUsePositionFollow = true;
+                            Params右侧V角凸点1.m_bCurrentPoseValid = true;
+                            Params右侧V角凸点1.m_fBaseCol = point基准.Col;
+                            Params右侧V角凸点1.m_fBaseRow = point基准.Row;
+                            Params右侧V角凸点1.m_fBaseAngle = 0;
+                            Params右侧V角凸点1.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                            Params右侧V角凸点1.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
+                            //Params右侧V角凸点1.m_fCurrentRow = 0;
+                            if (Plugin右侧V角凸点1.ExecuteObj())
+                            {
+                                if (Params右侧V角凸点1.EnableJumpDetection)
+                                {
+                                    point右侧V角凸点1.Col = Params右侧V角凸点1.JumpOutput.IntersectionCol;
+                                    point右侧V角凸点1.Row = Params右侧V角凸点1.JumpOutput.IntersectionRow;
+                                    point右侧V角凸点1.ModuleName = "右侧V角凸点1";
+                                    point右侧V角凸点1.nProcessID = ProcessID;
+                                    point右侧V角凸点1.bIsSuccess = true;
+
+                                }
+
+
 
                             }
-
-
-
-                        }
-                        else
-                        {
-
-                            AppLog.Debug($"流程{Plugin右侧V角凸点1.moduleInfo.ProcessID}&&{Plugin右侧V角凸点1.moduleInfo.ModuleName}---{Params右侧V角凸点1.m_strRunMessage}");
-                        }
-                    },
-                    #endregion
-                    #region point右侧V角凸点2
-                    () =>
-                    {
-                        IPlugin Plugin右侧V角凸点2 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"右侧V角凸点2");
-                        ParamsReusableMeasureDetect Params右侧V角凸点2 = Plugin右侧V角凸点2.PluginParams as ParamsReusableMeasureDetect;
-                        Params右侧V角凸点2.ho_Image = InfoImgInfo.ho_image;
-                        Params右侧V角凸点2.EnableJumpDetection = true;
-                        Params右侧V角凸点2.m_bUsePositionFollow = true;
-                        Params右侧V角凸点2.m_bCurrentPoseValid = true;
-                        Params右侧V角凸点2.m_fBaseCol = point基准.Col;
-                        Params右侧V角凸点2.m_fBaseRow = point基准.Row;
-                        Params右侧V角凸点2.m_fBaseAngle = 0;
-                        Params右侧V角凸点2.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
-                        Params右侧V角凸点2.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
-                        //Params右侧V角凸点2.m_fCurrentRow = 0;
-                        if (Plugin右侧V角凸点2.ExecuteObj())
-                        {
-                            if (Params右侧V角凸点2.EnableJumpDetection)
+                            else
                             {
-                                point右侧V角凸点2.Col = Params右侧V角凸点2.JumpOutput.IntersectionCol;
-                                point右侧V角凸点2.Row = Params右侧V角凸点2.JumpOutput.IntersectionRow;
-                                point右侧V角凸点2.ModuleName = "右侧V角凸点2";
-                                point右侧V角凸点2.nProcessID = ProcessID;
-                                point右侧V角凸点2.bIsSuccess = true;
+
+                                AppLog.Debug($"流程{Plugin右侧V角凸点1.moduleInfo.ProcessID}&&{Plugin右侧V角凸点1.moduleInfo.ModuleName}---{Params右侧V角凸点1.m_strRunMessage}");
                             }
-
-
-
-                        }
-                        else
+                        },
+                        #endregion
+                        #region point右侧V角凸点2
+                        () =>
                         {
+                            IPlugin Plugin右侧V角凸点2 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"右侧V角凸点2");
+                            ParamsReusableMeasureDetect Params右侧V角凸点2 = Plugin右侧V角凸点2.PluginParams as ParamsReusableMeasureDetect;
+                            Params右侧V角凸点2.ho_Image = InfoImgInfo.ho_image;
+                            Params右侧V角凸点2.EnableJumpDetection = true;
+                            Params右侧V角凸点2.m_bUsePositionFollow = true;
+                            Params右侧V角凸点2.m_bCurrentPoseValid = true;
+                            Params右侧V角凸点2.m_fBaseCol = point基准.Col;
+                            Params右侧V角凸点2.m_fBaseRow = point基准.Row;
+                            Params右侧V角凸点2.m_fBaseAngle = 0;
+                            Params右侧V角凸点2.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                            Params右侧V角凸点2.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
+                            //Params右侧V角凸点2.m_fCurrentRow = 0;
+                            if (Plugin右侧V角凸点2.ExecuteObj())
+                            {
+                                if (Params右侧V角凸点2.EnableJumpDetection)
+                                {
+                                    point右侧V角凸点2.Col = Params右侧V角凸点2.JumpOutput.IntersectionCol;
+                                    point右侧V角凸点2.Row = Params右侧V角凸点2.JumpOutput.IntersectionRow;
+                                    point右侧V角凸点2.ModuleName = "右侧V角凸点2";
+                                    point右侧V角凸点2.nProcessID = ProcessID;
+                                    point右侧V角凸点2.bIsSuccess = true;
+                                }
 
-                            AppLog.Debug($"流程{Plugin右侧V角凸点2.moduleInfo.ProcessID}&&{Plugin右侧V角凸点2.moduleInfo.ModuleName}---{Params右侧V角凸点2.m_strRunMessage}");
+
+
+                            }
+                            else
+                            {
+
+                                AppLog.Debug($"流程{Plugin右侧V角凸点2.moduleInfo.ProcessID}&&{Plugin右侧V角凸点2.moduleInfo.ModuleName}---{Params右侧V角凸点2.m_strRunMessage}");
+                            }
                         }
-                    }
-                    #endregion
-                    );
+                        #endregion
+                        );
 
-                    Product尺寸.PointResults.Add(point左侧V角凸点1);
-                    Product尺寸.PointResults.Add(point左侧V角凸点2);
-                    Product尺寸.PointResults.Add(point右侧V角凸点1);
-                    Product尺寸.PointResults.Add(point右侧V角凸点2);
-                    HOperatorSet.GenCrossContourXld(out cross, point左侧V角凸点1.Row, point左侧V角凸点1.Col, 10, 45);
-                    ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
-                    HOperatorSet.GenCrossContourXld(out cross, point左侧V角凸点2.Row, point左侧V角凸点2.Col, 10, 45);
-                    ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
-                    HOperatorSet.GenCrossContourXld(out cross, point右侧V角凸点1.Row, point右侧V角凸点1.Col, 10, 45);
-                    ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
-                    HOperatorSet.GenCrossContourXld(out cross, point右侧V角凸点2.Row, point右侧V角凸点2.Col, 10, 45);
-                    ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
+                        Product尺寸.PointResults.Add(point左侧V角凸点1);
+                        Product尺寸.PointResults.Add(point左侧V角凸点2);
+                        Product尺寸.PointResults.Add(point右侧V角凸点1);
+                        Product尺寸.PointResults.Add(point右侧V角凸点2);
+                        HOperatorSet.GenCrossContourXld(out cross, point左侧V角凸点1.Row, point左侧V角凸点1.Col, 10, 45);
+                        ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
+                        HOperatorSet.GenCrossContourXld(out cross, point左侧V角凸点2.Row, point左侧V角凸点2.Col, 10, 45);
+                        ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
+                        HOperatorSet.GenCrossContourXld(out cross, point右侧V角凸点1.Row, point右侧V角凸点1.Col, 10, 45);
+                        ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
+                        HOperatorSet.GenCrossContourXld(out cross, point右侧V角凸点2.Row, point右侧V角凸点2.Col, 10, 45);
+                        ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
 
                     }
                     #endregion
@@ -2012,7 +2022,7 @@ namespace Frame_Core.业务类
                             params左底部V角检测有无.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                             // paramsBlobAnalysis.m_fCurrentAngle = 0;
                             params左底部V角检测有无.m_bUsePositionFollow = true;
-                            if(params左底部V角检测有无.m_bIsEnable)
+                            if (params左底部V角检测有无.m_bIsEnable)
                             {
                                 if (Plugin左底部V角检测有无.ExecuteObj())
                                 {
@@ -2070,7 +2080,7 @@ namespace Frame_Core.业务类
                             }
 
 
-                        
+
                         },
                     #endregion
 
@@ -2089,7 +2099,7 @@ namespace Frame_Core.业务类
                                 // paramsBlobAnalysis.m_fCurrentAngle = 0;
                                 params右底部V角检测有无.m_bUsePositionFollow = true;
 
-                                if(params右底部V角检测有无.m_bIsEnable)
+                                if (params右底部V角检测有无.m_bIsEnable)
                                 {
                                     if (Plugin右底部V角检测有无.ExecuteObj())
                                     {
@@ -2145,7 +2155,7 @@ namespace Frame_Core.业务类
                                         return;
                                     }
                                 }
-                              
+
                             },
                     #endregion
 
@@ -2163,7 +2173,7 @@ namespace Frame_Core.业务类
                         // paramsBlobAnalysis.m_fCurrentAngle = 0;
                         params极片有无.m_bUsePositionFollow = true;
 
-                        if(params极片有无.m_bIsEnable)
+                        if (params极片有无.m_bIsEnable)
                         {
                             if (Plugin极片有无.ExecuteObj())
                             {
@@ -2219,7 +2229,7 @@ namespace Frame_Core.业务类
                             }
                         }
 
-                       
+
                     },
                     #endregion ，
 
@@ -2237,7 +2247,7 @@ namespace Frame_Core.业务类
                                   // paramsBlobAnalysis.m_fCurrentAngle = 0;
                                   params极耳翻折检测.m_bUsePositionFollow = true;
 
-                                  if(params极耳翻折检测.m_bIsEnable)
+                                  if (params极耳翻折检测.m_bIsEnable)
                                   {
                                       if (Plugin极耳翻折检测.ExecuteObj())
                                       {
@@ -2293,7 +2303,7 @@ namespace Frame_Core.业务类
                                       }
                                   }
 
-                                
+
                               },
                     #endregion
 
@@ -2310,7 +2320,7 @@ namespace Frame_Core.业务类
                                         params极耳余料检测.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                                         // paramsBlobAnalysis.m_fCurrentAngle = 0;
                                         params极耳余料检测.m_bUsePositionFollow = true;
-                                        if(params极耳余料检测.m_bIsEnable)
+                                        if (params极耳余料检测.m_bIsEnable)
                                         {
                                             if (Plugin极耳余料检测.ExecuteObj())
                                             {
@@ -2368,7 +2378,7 @@ namespace Frame_Core.业务类
                                                 return;
                                             }
                                         }
-                                      
+
                                     },
                     #endregion
 
@@ -2387,7 +2397,7 @@ namespace Frame_Core.业务类
                                         params极耳涂布内翻检测.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                                         // paramsBlobAnalysis.m_fCurrentAngle = 0;
                                         params极耳涂布内翻检测.m_bUsePositionFollow = true;
-                                        if(params极耳涂布内翻检测.m_bIsEnable)
+                                        if (params极耳涂布内翻检测.m_bIsEnable)
                                         {
                                             if (Plugin极耳涂布内翻检测.ExecuteObj())
                                             {
@@ -2447,7 +2457,7 @@ namespace Frame_Core.业务类
                                         }
 
 
-                                 
+
                                     }
                                     #endregion
                                     );
@@ -2477,43 +2487,98 @@ namespace Frame_Core.业务类
 
                     #region 棋盘格坐标转换
                     IPlugin plugin棋盘格标定 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"棋盘格标定");
-                    ParamsCACRunCalibration params棋盘格标定 = plugin棋盘格标定.PluginParams as ParamsCACRunCalibration;
-                    params棋盘格标定.ho_Image = InfoImgInfo.ho_image;
+                    ParamsCACRunCalibration params棋盘格标定 = plugin棋盘格标定?.PluginParams as ParamsCACRunCalibration;
+                    //标定模块缺失或参数为空时整段跳过：坐标保持像素值，不做物理换算
+                    bool b标定可用 = plugin棋盘格标定 != null && params棋盘格标定 != null;
+                    if (b标定可用)
+                    {
+                        params棋盘格标定.ho_Image = InfoImgInfo.ho_image;
+                    }
+
+                    //直线转换坐标
                     for (int i = 0; i < Product尺寸.LineInfosResult.Count; i++)
                     {
                         LineInfo lineInfo = Product尺寸.LineInfosResult[i].Copy();
+                        double boardX = 0; double boardY = 0;
+                        string errorMessage = null;
 
-                        ExecuteBoardCalibration(lineInfo.ColBegin, lineInfo.RowBegin,
-                           plugin棋盘格标定, params棋盘格标定, out lineInfo.ColBegin, out lineInfo.RowBegin, out string errorMessage);
+                        //起点坐标转换：标定成功才写物理坐标，失败保留像素坐标
+                        if (b标定可用 && ExecuteBoardCalibration(lineInfo.ColBegin, lineInfo.RowBegin,
+                           plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            lineInfo.ColBegin = boardX;
+                            lineInfo.RowBegin = boardY;
+                        }
 
-                        ExecuteBoardCalibration(lineInfo.ColEnd, lineInfo.RowEnd,
-                           plugin棋盘格标定, params棋盘格标定, out lineInfo.ColEnd, out lineInfo.RowEnd, out errorMessage);
+                        //终点坐标转换：标定成功才写物理坐标，失败保留像素坐标
+                        if (b标定可用 && ExecuteBoardCalibration(lineInfo.ColEnd, lineInfo.RowEnd,
+                           plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            lineInfo.ColEnd = boardX;
+                            lineInfo.RowEnd = boardY;
+                        }
                         Product尺寸.LineInfosResult[i] = lineInfo;
-
                     }
 
+                    //直线交点工具坐标转换
                     for (int i = 0; i < Product尺寸.CrossPointInfos.Count; i++)
                     {
                         OutCrossGroup outCrossGroup = Product尺寸.CrossPointInfos[i].Copy();
+                        double boardX = 0; double boardY = 0;
+                        string errorMessage = null;
 
-                        ExecuteBoardCalibration(outCrossGroup.LineInfo1.ColBegin, outCrossGroup.LineInfo1.RowBegin,
-                            plugin棋盘格标定, params棋盘格标定, out outCrossGroup.LineInfo1.ColBegin, out outCrossGroup.LineInfo1.RowBegin, out string errorMessage);
-                        ExecuteBoardCalibration(outCrossGroup.LineInfo1.ColEnd, outCrossGroup.LineInfo1.RowEnd,
-                        plugin棋盘格标定, params棋盘格标定, out outCrossGroup.LineInfo1.ColEnd, out outCrossGroup.LineInfo1.RowEnd, out errorMessage);
-                        ExecuteBoardCalibration(outCrossGroup.LineInfo2.ColBegin, outCrossGroup.LineInfo2.RowBegin,
-                                plugin棋盘格标定, params棋盘格标定, out outCrossGroup.LineInfo2.ColBegin, out outCrossGroup.LineInfo2.RowBegin, out errorMessage);
-                        ExecuteBoardCalibration(outCrossGroup.LineInfo2.ColEnd, outCrossGroup.LineInfo2.RowEnd,
-                               plugin棋盘格标定, params棋盘格标定, out outCrossGroup.LineInfo2.ColEnd, out outCrossGroup.LineInfo2.RowEnd, out errorMessage);
-                        ExecuteBoardCalibration(outCrossGroup.point.Col, outCrossGroup.point.Row,
-                              plugin棋盘格标定, params棋盘格标定, out outCrossGroup.point.Col, out outCrossGroup.point.Row, out errorMessage);
+                        //直线1起点坐标转换：标定成功才写物理坐标，失败保留像素坐标
+                        if (b标定可用 && ExecuteBoardCalibration(outCrossGroup.LineInfo1.ColBegin, outCrossGroup.LineInfo1.RowBegin,
+                            plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            outCrossGroup.LineInfo1.ColBegin = boardX;
+                            outCrossGroup.LineInfo1.RowBegin = boardY;
+                        }
+                        //直线1终点坐标转换：标定成功才写物理坐标，失败保留像素坐标
+                        if (b标定可用 && ExecuteBoardCalibration(outCrossGroup.LineInfo1.ColEnd, outCrossGroup.LineInfo1.RowEnd,
+                            plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            outCrossGroup.LineInfo1.ColEnd = boardX;
+                            outCrossGroup.LineInfo1.RowEnd = boardY;
+                        }
+                        //直线2起点坐标转换：标定成功才写物理坐标，失败保留像素坐标
+                        if (b标定可用 && ExecuteBoardCalibration(outCrossGroup.LineInfo2.ColBegin, outCrossGroup.LineInfo2.RowBegin,
+                            plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            outCrossGroup.LineInfo2.ColBegin = boardX;
+                            outCrossGroup.LineInfo2.RowBegin = boardY;
+                        }
+                        //直线2终点坐标转换：标定成功才写物理坐标，失败保留像素坐标
+                        if (b标定可用 && ExecuteBoardCalibration(outCrossGroup.LineInfo2.ColEnd, outCrossGroup.LineInfo2.RowEnd,
+                            plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            outCrossGroup.LineInfo2.ColEnd = boardX;
+                            outCrossGroup.LineInfo2.RowEnd = boardY;
+                        }
+                        //交点坐标转换：标定成功才写物理坐标，失败保留像素坐标
+                        if (b标定可用 && ExecuteBoardCalibration(outCrossGroup.point.Col, outCrossGroup.point.Row,
+                            plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            outCrossGroup.point.Col = boardX;
+                            outCrossGroup.point.Row = boardY;
+                        }
+
                         Product尺寸.CrossPointInfos[i] = outCrossGroup;
                     }
 
+                    //点坐标转换
                     for (int i = 0; i < Product尺寸.PointResults.Count; i++)
                     {
                         PointInfo point = Product尺寸.PointResults[i].Copy();
-                        ExecuteBoardCalibration(point.Col, point.Row,
-                            plugin棋盘格标定, params棋盘格标定, out point.Col, out point.Row, out string errorMessage);
+                        double boardX = 0; double boardY = 0;
+                        string errorMessage = null;
+
+                        if (b标定可用 && ExecuteBoardCalibration(point.Col, point.Row,
+                            plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            point.Col = boardX;
+                            point.Row = boardY;
+                        }
 
                         Product尺寸.PointResults[i] = point;
                     }
@@ -2634,88 +2699,88 @@ namespace Frame_Core.业务类
                     // 总开关关闭：整段 V角凸点测量都不执行（不建点、不进 PointResults、不画十字）
                     if (v角检测启用)
                     {
-                    PointInfo pointV角凸点1 = new PointInfo() { nProcessID = ProcessID, ModuleName = "V角凸点1" };
-                    PointInfo pointV角凸点2 = new PointInfo() { nProcessID = ProcessID, ModuleName = "V角凸点2" };
-                    Parallel.Invoke
-                        (
-                    #region V角凸点1
-                        () =>
-                        {
-                            IPlugin PluginV角凸点1 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"V角凸点1");
-                            ParamsReusableMeasureDetect ParamsV角凸点1 = PluginV角凸点1.PluginParams as ParamsReusableMeasureDetect;
-                            ParamsV角凸点1.ho_Image = InfoImgInfo.ho_image;
-                            ParamsV角凸点1.EnableJumpDetection = true;
-                            ParamsV角凸点1.m_bUsePositionFollow = true;
-                            ParamsV角凸点1.m_bCurrentPoseValid = true;
-                            ParamsV角凸点1.m_fBaseCol = point基准.Col;
-                            ParamsV角凸点1.m_fBaseRow = point基准.Row;
-                            ParamsV角凸点1.m_fBaseAngle = 0;
-                            ParamsV角凸点1.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
-                            ParamsV角凸点1.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
-                            //ParamsV角凸点1.m_fCurrentRow = 0;
-                            if (PluginV角凸点1.ExecuteObj())
+                        PointInfo pointV角凸点1 = new PointInfo() { nProcessID = ProcessID, ModuleName = "V角凸点1" };
+                        PointInfo pointV角凸点2 = new PointInfo() { nProcessID = ProcessID, ModuleName = "V角凸点2" };
+                        Parallel.Invoke
+                            (
+                        #region V角凸点1
+                            () =>
                             {
-                                if (ParamsV角凸点1.EnableJumpDetection)
+                                IPlugin PluginV角凸点1 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"V角凸点1");
+                                ParamsReusableMeasureDetect ParamsV角凸点1 = PluginV角凸点1.PluginParams as ParamsReusableMeasureDetect;
+                                ParamsV角凸点1.ho_Image = InfoImgInfo.ho_image;
+                                ParamsV角凸点1.EnableJumpDetection = true;
+                                ParamsV角凸点1.m_bUsePositionFollow = true;
+                                ParamsV角凸点1.m_bCurrentPoseValid = true;
+                                ParamsV角凸点1.m_fBaseCol = point基准.Col;
+                                ParamsV角凸点1.m_fBaseRow = point基准.Row;
+                                ParamsV角凸点1.m_fBaseAngle = 0;
+                                ParamsV角凸点1.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                                ParamsV角凸点1.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
+                                //ParamsV角凸点1.m_fCurrentRow = 0;
+                                if (PluginV角凸点1.ExecuteObj())
                                 {
-                                    pointV角凸点1.Col = ParamsV角凸点1.JumpOutput.IntersectionCol;
-                                    pointV角凸点1.Row = ParamsV角凸点1.JumpOutput.IntersectionRow;
-                                    pointV角凸点1.bIsSuccess = true;
+                                    if (ParamsV角凸点1.EnableJumpDetection)
+                                    {
+                                        pointV角凸点1.Col = ParamsV角凸点1.JumpOutput.IntersectionCol;
+                                        pointV角凸点1.Row = ParamsV角凸点1.JumpOutput.IntersectionRow;
+                                        pointV角凸点1.bIsSuccess = true;
+                                    }
+
+
+
                                 }
-
-
-
-                            }
-                            else
-                            {
-
-                                AppLog.Debug($"流程{PluginV角凸点1.moduleInfo.ProcessID}&&{PluginV角凸点1.moduleInfo.ModuleName}---{ParamsV角凸点1.m_strRunMessage}");
-                            }
-                        },
-                    #endregion
-
-                    #region V角凸点2
-                        () =>
-                        {
-                            IPlugin PluginV角凸点2 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"V角凸点2");
-                            ParamsReusableMeasureDetect ParamsV角凸点2 = PluginV角凸点2.PluginParams as ParamsReusableMeasureDetect;
-                            ParamsV角凸点2.ho_Image = InfoImgInfo.ho_image;
-                            ParamsV角凸点2.EnableJumpDetection = true;
-                            ParamsV角凸点2.m_bUsePositionFollow = true;
-                            ParamsV角凸点2.m_bCurrentPoseValid = true;
-                            ParamsV角凸点2.m_fBaseCol = point基准.Col;
-                            ParamsV角凸点2.m_fBaseRow = point基准.Row;
-                            ParamsV角凸点2.m_fBaseAngle = 0;
-                            ParamsV角凸点2.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
-                            ParamsV角凸点2.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
-                            //ParamsV角凸点2.m_fCurrentRow = 0;
-                            if (PluginV角凸点2.ExecuteObj())
-                            {
-                                if (ParamsV角凸点2.EnableJumpDetection)
+                                else
                                 {
-                                    pointV角凸点2.Col = ParamsV角凸点2.JumpOutput.IntersectionCol;
-                                    pointV角凸点2.Row = ParamsV角凸点2.JumpOutput.IntersectionRow;
-                                    pointV角凸点2.bIsSuccess = true;
+
+                                    AppLog.Debug($"流程{PluginV角凸点1.moduleInfo.ProcessID}&&{PluginV角凸点1.moduleInfo.ModuleName}---{ParamsV角凸点1.m_strRunMessage}");
                                 }
-
-
-
-                            }
-                            else
-                            {
-
-                                AppLog.Debug($"流程{PluginV角凸点2.moduleInfo.ProcessID}&&{PluginV角凸点2.moduleInfo.ModuleName}---{ParamsV角凸点2.m_strRunMessage}");
-                            }
-                        }
+                            },
                         #endregion
-                        )
-                      ;
 
-                    Product尺寸.PointResults.Add(pointV角凸点1);
-                    Product尺寸.PointResults.Add(pointV角凸点2);
-                    HOperatorSet.GenCrossContourXld(out HObject cross, pointV角凸点1.Row, pointV角凸点1.Col, 10, 45);
-                    ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
-                    HOperatorSet.GenCrossContourXld(out cross, pointV角凸点2.Row, pointV角凸点2.Col, 10, 45);
-                    ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
+                        #region V角凸点2
+                            () =>
+                            {
+                                IPlugin PluginV角凸点2 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"V角凸点2");
+                                ParamsReusableMeasureDetect ParamsV角凸点2 = PluginV角凸点2.PluginParams as ParamsReusableMeasureDetect;
+                                ParamsV角凸点2.ho_Image = InfoImgInfo.ho_image;
+                                ParamsV角凸点2.EnableJumpDetection = true;
+                                ParamsV角凸点2.m_bUsePositionFollow = true;
+                                ParamsV角凸点2.m_bCurrentPoseValid = true;
+                                ParamsV角凸点2.m_fBaseCol = point基准.Col;
+                                ParamsV角凸点2.m_fBaseRow = point基准.Row;
+                                ParamsV角凸点2.m_fBaseAngle = 0;
+                                ParamsV角凸点2.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                                ParamsV角凸点2.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
+                                //ParamsV角凸点2.m_fCurrentRow = 0;
+                                if (PluginV角凸点2.ExecuteObj())
+                                {
+                                    if (ParamsV角凸点2.EnableJumpDetection)
+                                    {
+                                        pointV角凸点2.Col = ParamsV角凸点2.JumpOutput.IntersectionCol;
+                                        pointV角凸点2.Row = ParamsV角凸点2.JumpOutput.IntersectionRow;
+                                        pointV角凸点2.bIsSuccess = true;
+                                    }
+
+
+
+                                }
+                                else
+                                {
+
+                                    AppLog.Debug($"流程{PluginV角凸点2.moduleInfo.ProcessID}&&{PluginV角凸点2.moduleInfo.ModuleName}---{ParamsV角凸点2.m_strRunMessage}");
+                                }
+                            }
+                        #endregion
+                            )
+                          ;
+
+                        Product尺寸.PointResults.Add(pointV角凸点1);
+                        Product尺寸.PointResults.Add(pointV角凸点2);
+                        HOperatorSet.GenCrossContourXld(out HObject cross, pointV角凸点1.Row, pointV角凸点1.Col, 10, 45);
+                        ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
+                        HOperatorSet.GenCrossContourXld(out cross, pointV角凸点2.Row, pointV角凸点2.Col, 10, 45);
+                        ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
 
                     }
                     #endregion
@@ -2740,7 +2805,7 @@ namespace Frame_Core.业务类
                             params极片有无.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                             // paramsBlobAnalysis.m_fCurrentAngle = 0;
                             params极片有无.m_bUsePositionFollow = true;
-                            if(params极片有无.m_bIsEnable)
+                            if (params极片有无.m_bIsEnable)
                             {
                                 if (Plugin极片有无.ExecuteObj())
                                 {
@@ -2796,7 +2861,7 @@ namespace Frame_Core.业务类
                                     return;
                                 }
                             }
-                          
+
                         },
                     #endregion
 
@@ -2814,7 +2879,7 @@ namespace Frame_Core.业务类
                         params顶部V角检测有无.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                         // paramsBlobAnalysis.m_fCurrentAngle = 0;
                         params顶部V角检测有无.m_bUsePositionFollow = true;
-                        if(params顶部V角检测有无.m_bIsEnable)
+                        if (params顶部V角检测有无.m_bIsEnable)
                         {
                             if (Plugin顶部V角检测有无.ExecuteObj())
                             {
@@ -2869,7 +2934,7 @@ namespace Frame_Core.业务类
                                 return;
                             }
                         }
-                      
+
                         ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow极片有无);
                         ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow顶部V角检测有无);
                     }
@@ -2897,44 +2962,100 @@ namespace Frame_Core.业务类
 
                     #region 棋盘格坐标转换
                     IPlugin plugin棋盘格标定 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"棋盘格标定");
-                    ParamsCACRunCalibration params棋盘格标定 = plugin棋盘格标定.PluginParams as ParamsCACRunCalibration;
-                    params棋盘格标定.ho_Image = InfoImgInfo.ho_image;
+                    ParamsCACRunCalibration params棋盘格标定 = plugin棋盘格标定?.PluginParams as ParamsCACRunCalibration;
+                    //标定模块缺失或参数为空时整段跳过：坐标保持像素值，不做物理换算
+                    bool b标定可用 = plugin棋盘格标定 != null && params棋盘格标定 != null;
+                    if (b标定可用)
+                    {
+                        params棋盘格标定.ho_Image = InfoImgInfo.ho_image;
+                    }
 
+                    //直线转换坐标
                     for (int i = 0; i < Product尺寸.LineInfosResult.Count; i++)
                     {
                         LineInfo lineInfo = Product尺寸.LineInfosResult[i].Copy();
+                        double boardX = 0; double boardY = 0;
+                        string errorMessage = null;
 
-                        ExecuteBoardCalibration(lineInfo.ColBegin, lineInfo.RowBegin,
-                           plugin棋盘格标定, params棋盘格标定, out lineInfo.ColBegin, out lineInfo.RowBegin, out string errorMessage);
+                        //起点坐标转换：标定成功才写物理坐标，失败保留像素坐标
+                        if (b标定可用 && ExecuteBoardCalibration(lineInfo.ColBegin, lineInfo.RowBegin,
+                           plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            lineInfo.ColBegin = boardX;
+                            lineInfo.RowBegin = boardY;
+                        }
 
-                        ExecuteBoardCalibration(lineInfo.ColEnd, lineInfo.RowEnd,
-                           plugin棋盘格标定, params棋盘格标定, out lineInfo.ColEnd, out lineInfo.RowEnd, out errorMessage);
+                        //终点坐标转换：标定成功才写物理坐标，失败保留像素坐标
+                        if (b标定可用 && ExecuteBoardCalibration(lineInfo.ColEnd, lineInfo.RowEnd,
+                           plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            lineInfo.ColEnd = boardX;
+                            lineInfo.RowEnd = boardY;
+                        }
                         Product尺寸.LineInfosResult[i] = lineInfo;
                     }
 
+                    //直线交点工具坐标转换
                     for (int i = 0; i < Product尺寸.CrossPointInfos.Count; i++)
                     {
                         OutCrossGroup outCrossGroup = Product尺寸.CrossPointInfos[i].Copy();
-                        ExecuteBoardCalibration(outCrossGroup.LineInfo1.ColBegin, outCrossGroup.LineInfo1.RowBegin,
-                            plugin棋盘格标定, params棋盘格标定, out outCrossGroup.LineInfo1.ColBegin, out outCrossGroup.LineInfo1.RowBegin, out string errorMessage);
-                        ExecuteBoardCalibration(outCrossGroup.LineInfo1.ColEnd, outCrossGroup.LineInfo1.RowEnd,
-                        plugin棋盘格标定, params棋盘格标定, out outCrossGroup.LineInfo1.ColEnd, out outCrossGroup.LineInfo1.RowEnd, out errorMessage);
-                        ExecuteBoardCalibration(outCrossGroup.LineInfo2.ColBegin, outCrossGroup.LineInfo2.RowBegin,
-                                plugin棋盘格标定, params棋盘格标定, out outCrossGroup.LineInfo2.ColBegin, out outCrossGroup.LineInfo2.RowBegin, out errorMessage);
-                        ExecuteBoardCalibration(outCrossGroup.LineInfo2.ColEnd, outCrossGroup.LineInfo2.RowEnd,
-                               plugin棋盘格标定, params棋盘格标定, out outCrossGroup.LineInfo2.ColEnd, out outCrossGroup.LineInfo2.RowEnd, out errorMessage);
-                        ExecuteBoardCalibration(outCrossGroup.point.Col, outCrossGroup.point.Row,
-                              plugin棋盘格标定, params棋盘格标定, out outCrossGroup.point.Col, out outCrossGroup.point.Row, out errorMessage);
+                        double boardX = 0; double boardY = 0;
+                        string errorMessage = null;
+
+                        //直线1起点坐标转换：标定成功才写物理坐标，失败保留像素坐标
+                        if (b标定可用 && ExecuteBoardCalibration(outCrossGroup.LineInfo1.ColBegin, outCrossGroup.LineInfo1.RowBegin,
+                            plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            outCrossGroup.LineInfo1.ColBegin = boardX;
+                            outCrossGroup.LineInfo1.RowBegin = boardY;
+                        }
+                        //直线1终点坐标转换：标定成功才写物理坐标，失败保留像素坐标
+                        if (b标定可用 && ExecuteBoardCalibration(outCrossGroup.LineInfo1.ColEnd, outCrossGroup.LineInfo1.RowEnd,
+                            plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            outCrossGroup.LineInfo1.ColEnd = boardX;
+                            outCrossGroup.LineInfo1.RowEnd = boardY;
+                        }
+                        //直线2起点坐标转换：标定成功才写物理坐标，失败保留像素坐标
+                        if (b标定可用 && ExecuteBoardCalibration(outCrossGroup.LineInfo2.ColBegin, outCrossGroup.LineInfo2.RowBegin,
+                            plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            outCrossGroup.LineInfo2.ColBegin = boardX;
+                            outCrossGroup.LineInfo2.RowBegin = boardY;
+                        }
+                        //直线2终点坐标转换：标定成功才写物理坐标，失败保留像素坐标
+                        if (b标定可用 && ExecuteBoardCalibration(outCrossGroup.LineInfo2.ColEnd, outCrossGroup.LineInfo2.RowEnd,
+                            plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            outCrossGroup.LineInfo2.ColEnd = boardX;
+                            outCrossGroup.LineInfo2.RowEnd = boardY;
+                        }
+                        //交点坐标转换：标定成功才写物理坐标，失败保留像素坐标
+                        if (b标定可用 && ExecuteBoardCalibration(outCrossGroup.point.Col, outCrossGroup.point.Row,
+                            plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            outCrossGroup.point.Col = boardX;
+                            outCrossGroup.point.Row = boardY;
+                        }
+
                         Product尺寸.CrossPointInfos[i] = outCrossGroup;
                     }
 
+                    //点坐标转换
                     for (int i = 0; i < Product尺寸.PointResults.Count; i++)
                     {
                         PointInfo point = Product尺寸.PointResults[i].Copy();
-                        ExecuteBoardCalibration(point.Col, point.Row,
-                            plugin棋盘格标定, params棋盘格标定, out point.Col, out point.Row, out string errorMessage);
-                        Product尺寸.PointResults[i] = point;
+                        double boardX = 0; double boardY = 0;
+                        string errorMessage = null;
 
+                        if (b标定可用 && ExecuteBoardCalibration(point.Col, point.Row,
+                            plugin棋盘格标定, params棋盘格标定, out boardX, out boardY, out errorMessage))
+                        {
+                            point.Col = boardX;
+                            point.Row = boardY;
+                        }
+
+                        Product尺寸.PointResults[i] = point;
                     }
 
                     #endregion

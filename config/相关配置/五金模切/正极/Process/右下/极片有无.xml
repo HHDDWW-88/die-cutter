@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ParamsBlobAnalysis xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <FilePath>D:\公司软件\die-cutter-feat-ui-unification\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+  <filePath>D:\公司软件\die-cutter-feat-ui-unification\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\正极\Process\右下\极片有无</filePath>
+  <m_bIsEnable>true</m_bIsEnable>
+  <m_nOverTime>1000</m_nOverTime>
+  <m_nDetectMode>1</m_nDetectMode>
+  <m_bUseLocalRoi>true</m_bUseLocalRoi>
+  <m_bUseMaskRoi>true</m_bUseMaskRoi>
+  <m_bShowViewRoi>true</m_bShowViewRoi>
+  <m_bUsePositionFollow>false</m_bUsePositionFollow>
+  <m_fLocalRoiRow1>1000</m_fLocalRoiRow1>
+  <m_fLocalRoiCol1>800</m_fLocalRoiCol1>
+  <m_fLocalRoiRow2>2600</m_fLocalRoiRow2>
+  <m_fLocalRoiCol2>3600</m_fLocalRoiCol2>
+  <m_fThresholdMin>0</m_fThresholdMin>
+  <m_fThresholdMax>180</m_fThresholdMax>
+  <m_nMorphMode>4</m_nMorphMode>
+  <m_fMorphRadius>3</m_fMorphRadius>
+  <m_nSortFeature>0</m_nSortFeature>
+  <m_nSortDirection>1</m_nSortDirection>
+  <m_fBaseRow>0</m_fBaseRow>
+  <m_fBaseCol>0</m_fBaseCol>
+  <m_fBaseAngle>0</m_fBaseAngle>
+  <m_fCurrentRow>0</m_fCurrentRow>
+  <m_fCurrentCol>0</m_fCurrentCol>
+  <m_fCurrentAngle>0</m_fCurrentAngle>
+  <m_lMaskRoiParams />
+  <m_lFilterRules />
+  <TopOffsetRow>0</TopOffsetRow>
+  <BottomOffsetRow>0</BottomOffsetRow>
+  <LeftOffsetCol>0</LeftOffsetCol>
+  <RightOffsetCol>0</RightOffsetCol>
+</ParamsBlobAnalysis>
