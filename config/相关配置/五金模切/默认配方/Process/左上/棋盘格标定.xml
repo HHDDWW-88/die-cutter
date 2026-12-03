@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ParamsCACRunCalibration xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <FilePath>D:\公司软件\die-cutter-feat-ui-unification\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+  <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左上\棋盘格标定</filePath>
+  <m_bIsEnable>true</m_bIsEnable>
+  <m_bEnableRoi>true</m_bEnableRoi>
+  <m_bShowViewRoi>true</m_bShowViewRoi>
+  <m_fRoiRow1>100</m_fRoiRow1>
+  <m_fRoiCol1>100</m_fRoiCol1>
+  <m_fRoiRow2>1200</m_fRoiRow2>
+  <m_fRoiCol2>1800</m_fRoiCol2>
+  <m_nBoardRows>10</m_nBoardRows>
+  <m_nBoardColumns>10</m_nBoardColumns>
+  <m_fSpacingX>10</m_fSpacingX>
+  <m_fSpacingY>10</m_fSpacingY>
+  <m_fOriginX>0</m_fOriginX>
+  <m_fOriginY>0</m_fOriginY>
+  <m_fQrPhysicalWidth>10</m_fQrPhysicalWidth>
+  <m_fQrPhysicalHeight>10</m_fQrPhysicalHeight>
+  <m_nSerialBaseIndex>1</m_nSerialBaseIndex>
+  <m_nQrPerRow>5</m_nQrPerRow>
+  <m_nQrColumnStep>2</m_nQrColumnStep>
+  <m_nQrRowStep>1</m_nQrRowStep>
+  <m_nQrOddRowColumnOffset>1</m_nQrOddRowColumnOffset>
+  <m_bInvertRowAxis>false</m_bInvertRowAxis>
+  <m_bInvertColumnAxis>false</m_bInvertColumnAxis>
+  <m_strQrPolarity>dark_on_light</m_strQrPolarity>
+  <m_strQrDefaultParameters>maximum_recognition</m_strQrDefaultParameters>
+  <m_strCenterSource>SmallestRectangleCenter</m_strCenterSource>
+  <m_strMappingModel>Affine</m_strMappingModel>
+  <m_nStopAfterResultNum>97</m_nStopAfterResultNum>
+  <m_fMaxAllowedErrorMm>0.2</m_fMaxAllowedErrorMm>
+  <m_fInputPixelRow>0</m_fInputPixelRow>
+  <m_fInputPixelCol>0</m_fInputPixelCol>
+  <m_strMatrixSavePath />
+  <m_lPixelToBoardMatrix />
+  <m_lBoardToPixelMatrix />
+  <m_bHasValidMatrix>false</m_bHasValidMatrix>
+  <m_strMatrixStateText>无有效矩阵</m_strMatrixStateText>
+  <m_strMatrixCheckMessage>没有有效矩阵：参数中没有完整矩阵数据，请在插件界面生成矩阵并保存参数</m_strMatrixCheckMessage>
+  <m_strLastSaveTime />
+  <m_nDetectedCount>0</m_nDetectedCount>
+  <m_nUsedCount>0</m_nUsedCount>
+  <m_fAvgErrorMm>0</m_fAvgErrorMm>
+  <m_fRmsErrorMm>0</m_fRmsErrorMm>
+  <m_fMaxErrorMm>0</m_fMaxErrorMm>
+</ParamsCACRunCalibration>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ParamsCropPart xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <FilePath>D:\公司软件\die-cutter-feat-ui-unification\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+  <filePath>D:\公司软件\上传软件\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\上线扫\拼小图模块</filePath>
+  <PartCenterID>1</PartCenterID>
+  <PartCenterRow>4000</PartCenterRow>
+  <PartCenterCol>1000</PartCenterCol>
+  <PartSizeRow>3800</PartSizeRow>
+  <PartSizeCol>2000</PartSizeCol>
+  <CropShaftRow>0</CropShaftRow>
+  <CropShaftCol>0</CropShaftCol>
+</ParamsCropPart>
