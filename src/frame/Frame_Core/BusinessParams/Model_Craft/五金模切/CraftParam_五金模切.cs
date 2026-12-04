@@ -321,7 +321,10 @@ namespace Frame_Core
 
             l_SizeCraftStation_3.AppVariableByOrder("极耳宽度", CalcFormulaEnum.点点, tab, "极耳左侧交点.交点", tab, "极耳右侧组合交点", overwrite);
             l_SizeCraftStation_3.AppVariableByOrder("极耳高度", CalcFormulaEnum.线线Y, tab, "粗定位工具.抓边2", tab, "极耳左侧交点.抓边2", overwrite);
+
             l_SizeCraftStation_3.AppVariableByOrder("极耳左肩宽", CalcFormulaEnum.线线X, tab, "粗定位工具.抓边1", tab, "极耳左侧交点.抓边1", overwrite);
+            l_SizeCraftStation_3.AppVariableByOrder("极耳右肩宽", CalcFormulaEnum.线线X, tab, "粗定位工具.抓边1", tab, "极耳右侧交点.抓边1", overwrite);
+
             l_SizeCraftStation_3.AppVariableByOrder("带料高", CalcFormulaEnum.线线Y, tab, "极片AT抓边", tab, "极耳左侧交点.抓边2", overwrite);
             l_SizeCraftStation_3.AppVariableByOrder("单片宽度", CalcFormulaEnum.线线X, plain_1, "粗定位工具.抓边1", tab, "极片右侧抓边", overwrite);
 
@@ -394,7 +397,7 @@ namespace Frame_Core
             // 装项只增不覆盖（见 AppVariableByOrder），所以这件事必须靠版本号驱动，且只跑一次。
             target.AddVariableByOrder(loaded, CraftVersionKey, "配方结构版本（勿手改）", DataTypeEnum.Int, SizeCraftVersion.ToString());
 
-            target.AddVariableByOrder(loaded, "极耳在左侧", "左侧为1右侧为0", DataTypeEnum.Int, "1");
+            target.AddVariableByOrder(loaded, "极耳在左侧", "左侧为0右侧为1", DataTypeEnum.Int, "1");
             // V角总开关：1=启用，0=禁用。老配方缺项按 1 补齐，升级前后行为一致。
             target.AddVariableByOrder(loaded, V角检测开关名, "是否启用V角检测（1=启用，0=禁用）", DataTypeEnum.Int, "1");
             target.AddVariableByOrder(loaded, "带AT", "带AT（1=启用，0=禁用）", DataTypeEnum.Bool, "0");
