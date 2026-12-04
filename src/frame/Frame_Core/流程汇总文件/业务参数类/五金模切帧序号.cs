@@ -17,10 +17,10 @@ namespace Frame_Core.业务参数类
     }
 
     /// <summary>
-    /// 尺寸工位帧号：按"组窗口"分配，不按相机分配。
+    /// 尺寸工位帧号：按"组的相机集合"分配，不按到达时间切窗。
     ///
-    /// 三路相机各自触发，窗口内到达的复用同一个号；窗口超时或已满三路则开新窗。
-    /// 这样"同一组必然同号、不同组必然不同号"，合并槽才能通过比较帧号发现错配。
+    /// 三路相机各自触发，每路每片只取一个号。迟到的相机并入最早一个还缺它的组，
+    /// 于是它归回本应所属的那一片，不会占掉下一片的名额；三路齐了即封组。
     ///
     /// 为什么不让第一个完成的路决定帧号：那样三路天然相等，
     /// "帧号不一致"这个故障永远检测不出来。
@@ -29,26 +29,32 @@ namespace Frame_Core.业务参数类
     {
         public const int CamerasPerGroup = 3;
 
-        private readonly object _sync = new object();
-        private int _seq;
-        private int _windowFrameId;
-        private int _windowTaken;
-        private long _windowOpenedAt;
+        /// <summary>一个组：同帧号 + 已入组的相机。按创建顺序排队，迟到的一路从旧到新找。</summary>
+        private sealed class FrameGroup
+        {
+            public int FrameId;
+            public long OpenedAt;
+            public readonly HashSet<string> Cameras = new HashSet<string>();
+        }
 
-        /// <summary>仿真单步的一次性帧号。下一次开新窗口时优先使用并清空。</summary>
+        private readonly object _sync = new object();
+        private readonly List<FrameGroup> _groups = new List<FrameGroup>();
+        private int _seq;
+
+        /// <summary>仿真单步的一次性帧号。下一次新建组时优先使用并清空。</summary>
         private int _manualFrameId;
 
-        /// <summary>窗口宽度。超过则视为下一组，重新取号。</summary>
+        /// <summary>组的最大存活时间。超过仍不齐则封组，下一路另开新组。</summary>
         public int WindowMilliseconds { get; set; } = 1500;
 
-        /// <summary>上一个窗口分配的帧号（0 表示还没开过窗）。界面展示用。</summary>
+        /// <summary>最近分配的帧号（0 表示还没分配过）。界面展示用。</summary>
         public int CurrentFrameId { get { lock (_sync) { return _seq; } } }
 
-        /// <summary>上一组窗口关闭时缺了几路（0 表示齐）。用于提示缺帧。</summary>
+        /// <summary>最近封组时缺了几路（0 表示齐）。用于提示缺帧。</summary>
         public int LastWindowMissing { get; private set; }
 
         /// <summary>
-        /// 帧号来源。默认 null = 本序号器自增（真机走这条，行为一字不改）。
+        /// 帧号来源。默认 null = 本序号器自增（真机走这条）。
         ///
         /// 仿真注入"产品令牌"取号器：号来自下线接受时发出的令牌，
         /// 因此尺寸帧号落后于下线号；上下线是两个独立工位，与上线号无关。
@@ -57,29 +63,30 @@ namespace Frame_Core.业务参数类
         public Func<int> NextFrameIdProvider { get; set; }
 
         /// <summary>
-        /// 一组三路取号。尺寸工位与线扫相互独立：这里只做自己的计数，
-        /// 不看上线帧号，也不计算"落后几片"——落后是触发延时造成的自然结果。
+        /// 某一路相机取号。cameraKey 是相机的稳定身份（用相机名）：
+        /// 同一路在同一组里只能占一个位置；迟到的一路回填旧组，组满 3 路即封组。
         /// </summary>
-        public int Acquire()
+        public int Acquire(string cameraKey)
         {
             lock (_sync)
             {
                 long now = MonotonicClock.NowMs();
-                bool windowValid = _windowFrameId != 0
-                    && _windowTaken < CamerasPerGroup
-                    && now - _windowOpenedAt < WindowMilliseconds;
+                Expire(now);
 
-                if (windowValid)
+                // 从旧到新找第一个还缺这一路的组：迟到的路属于更早那一片。
+                // 若按到达时间开窗，下一片的帧会抢走本组第 3 个名额，组永远凑不齐。
+                for (int i = 0; i < _groups.Count; i++)
                 {
-                    _windowTaken++;
-                    return _windowFrameId;
-                }
+                    FrameGroup group = _groups[i];
+                    if (group.Cameras.Contains(cameraKey)) continue;
 
-                // 每个新窗口开启时都要刷新上一组的到齐情况。
-                // 只在"不满"时写会让缺过一次之后永远显示旧值，齐了也要写 0。
-                if (_windowFrameId != 0)
-                {
-                    LastWindowMissing = Math.Max(0, CamerasPerGroup - _windowTaken);
+                    group.Cameras.Add(cameraKey);
+                    if (group.Cameras.Count >= CamerasPerGroup)
+                    {
+                        _groups.RemoveAt(i);
+                        LastWindowMissing = 0;
+                    }
+                    return group.FrameId;
                 }
 
                 int next;
@@ -94,44 +101,42 @@ namespace Frame_Core.业务参数类
                     next = NextFrameIdProvider != null ? NextFrameIdProvider() : _seq + 1;
                 }
 
-                // 没有可用产品号（队列空）：不开窗，返回 0 让上层丢弃这一帧。
-                // 若把 0 写进窗口，三路会分别复用到 0 和不存在的 1，触发"帧号不一致"告警。
+                // 没有可用产品号（队列空）：不开组，返回 0 让上层丢弃这一帧。
                 if (next <= 0) return 0;
 
                 _seq = next;
-                _windowFrameId = _seq;
-                _windowOpenedAt = now;
-                _windowTaken = 1;
-                return _seq;
-            }
-        }
-
-        /// <summary>预算丢帧时关闭当前组窗口，避免下一片复用旧帧号。</summary>
-        public void AbortWindow()
-        {
-            lock (_sync)
-            {
-                if (_windowFrameId != 0)
-                    LastWindowMissing = Math.Max(0, CamerasPerGroup - _windowTaken);
-                _windowFrameId = 0;
-                _windowTaken = 0;
-                _windowOpenedAt = 0;
-                _manualFrameId = 0;
+                FrameGroup created = new FrameGroup { FrameId = next, OpenedAt = now };
+                created.Cameras.Add(cameraKey);
+                _groups.Add(created);
+                return next;
             }
         }
 
         /// <summary>
-        /// 仿真单步：强制下一组窗口使用指定帧号，并关闭当前窗口。
-        /// 三路必须在新窗口内先后取号，才能同号。
+        /// 预算丢帧：这一路本片没图，撤掉它本应并入的组，
+        /// 避免下一片的帧回填进来把两片拼成一组。
         /// </summary>
+        public void AbortWindow(string cameraKey)
+        {
+            lock (_sync)
+            {
+                for (int i = 0; i < _groups.Count; i++)
+                {
+                    if (_groups[i].Cameras.Contains(cameraKey)) continue;
+                    LastWindowMissing = Math.Max(0, CamerasPerGroup - _groups[i].Cameras.Count);
+                    _groups.RemoveAt(i);
+                    return;
+                }
+            }
+        }
+
+        /// <summary>仿真单步：强制下一组使用指定帧号，并丢弃当前未封的组。</summary>
         public void PushManualFrameId(int frameId)
         {
             lock (_sync)
             {
                 _manualFrameId = frameId;
-                _windowFrameId = 0;
-                _windowTaken = 0;
-                _windowOpenedAt = 0;
+                _groups.Clear();
             }
         }
 
@@ -140,11 +145,22 @@ namespace Frame_Core.业务参数类
             lock (_sync)
             {
                 _seq = 0;
-                _windowFrameId = 0;
-                _windowTaken = 0;
-                _windowOpenedAt = 0;
+                _groups.Clear();
                 _manualFrameId = 0;
                 LastWindowMissing = 0;
+            }
+        }
+
+        /// <summary>封掉超过窗口仍不齐的组；只影响取号，结算仍由尺寸工位超时路径负责。</summary>
+        private void Expire(long now)
+        {
+            for (int i = 0; i < _groups.Count; )
+            {
+                FrameGroup group = _groups[i];
+                if (now - group.OpenedAt < WindowMilliseconds) { i++; continue; }
+
+                LastWindowMissing = Math.Max(0, CamerasPerGroup - group.Cameras.Count);
+                _groups.RemoveAt(i);
             }
         }
     }

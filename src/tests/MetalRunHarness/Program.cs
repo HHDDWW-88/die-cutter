@@ -46,6 +46,7 @@ namespace MetalRunHarness
             TestRateMonitor();
             TestHeartbeatState();
             TestSizeManualFrameId();
+            TestSizeLateCameraKeepsGroup();
             TestLineScanIndependentCounters();
             TestLiveFramesStationScoped();
             TestFrameTiming();
@@ -635,10 +636,24 @@ namespace MetalRunHarness
             SizeFrameSequencer sequencer = new SizeFrameSequencer();
             sequencer.PushManualFrameId(42);
 
-            Check(sequencer.Acquire() == 42, "手动帧号第一路");
-            Check(sequencer.Acquire() == 42, "同窗口第二路同号");
-            Check(sequencer.Acquire() == 42, "同窗口第三路同号");
-            Check(sequencer.Acquire() == 43, "下一窗口回到自增");
+            Check(sequencer.Acquire("左上") == 42, "手动帧号第一路");
+            Check(sequencer.Acquire("左下") == 42, "同组第二路同号");
+            Check(sequencer.Acquire("右下") == 42, "同组第三路同号");
+            Check(sequencer.Acquire("左上") == 43, "下一组回到自增");
+        }
+
+        /// <summary>迟到的一路回填旧组：不能把下一片的帧挤成本组第 3 路，否则三路帧号永久错开。</summary>
+        private static void TestSizeLateCameraKeepsGroup()
+        {
+            SizeFrameSequencer sequencer = new SizeFrameSequencer();
+
+            Check(sequencer.Acquire("左上") == 1, "迟到组：左上先到开组");
+            Check(sequencer.Acquire("右下") == 1, "迟到组：右下并入本组");
+            Check(sequencer.Acquire("左上") == 2, "迟到组：左上下一片另开新组");
+            Check(sequencer.Acquire("左下") == 1, "迟到组：左下迟到回填旧组");
+            Check(sequencer.Acquire("右下") == 2, "迟到组：右下并入下一片");
+            Check(sequencer.Acquire("左下") == 2, "迟到组：左下随下一片封组");
+            Check(sequencer.Acquire("左上") == 3, "迟到组：封组后新号自增");
         }
 
         /// <summary>上下线是两个独立工位：各自自增，互不读取、互不校验。</summary>

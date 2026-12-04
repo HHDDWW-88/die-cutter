@@ -174,7 +174,7 @@ namespace Frame_Core.业务参数类
                 return false;
             }
 
-            int frameId = 五金模切帧序号.Size.Acquire();
+            int frameId = 五金模切帧序号.Size.Acquire(strCamreaName);
             if (frameId <= 0)
             {
                 // 仿真令牌空/尺寸先到：没有可用产品号，丢弃这一帧，不能把 0 写进 image_ID 并登记
@@ -211,8 +211,8 @@ namespace Frame_Core.业务参数类
                 return true;
             }
 
-            // 一路丢帧即关闭当前组窗口：本组按缺路超时/NG，下一片新号，避免跨片复用。
-            五金模切帧序号.Size.AbortWindow();
+            // 一路丢帧即撤销本片所在组：本组按缺路超时/NG，下一片新号，避免跨片复用。
+            五金模切帧序号.Size.AbortWindow(strCamreaName);
             NoteDroppedFrame();
             五金模切帧门控.NoteDropped(DisplayName ?? strCamreaName, "尺寸组缓冲已满");
             return false;

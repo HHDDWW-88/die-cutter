@@ -115,6 +115,7 @@ namespace Frame_Core
             craftBase1.CraftType = craftType;
             craftBase1.RecipeName = recipeName;
             craftBase1.filePath = recipeFilePath;
+            craftBase1.fileFullPath = recipeFilePath + ".json"; // 路径以本次实际读取位置为准，不沿用配方里残留的旧机器绝对路径
             craftBase1.Init(length);
 
             // 布尔全局变量统一为 1/0（兼容旧配方的 true/false），保存时落盘

@@ -98,7 +98,8 @@ namespace Frame_Core
                         ShowHalconWindow showHalconWindow = target_SaveQueue.DataQueue.Dequeue();
                         if (showHalconWindow != null)
                         {
-                            if (showHalconWindow.m_imageSavePathInfo.IsSave)
+                            // 仿真只验证流程，生产图不落盘，防止长时间仿真撑爆磁盘
+                            if (!Project.Instance.Is_simulation && showHalconWindow.m_imageSavePathInfo.IsSave)
                             {
                                 target_SaveQueue.State = true;
                                 await Task.Run(() =>
@@ -285,7 +286,8 @@ namespace Frame_Core
             {
                 MessageNotify.AddErrorLog($"【{showHalconWindow.m_strCamName}】-【显示】失败：{result.Message}");
             }
-            if (showHalconWindow.m_imageSavePathInfo.IsScreenshot)
+            // 仿真不生成截图，避免截图队列反复生成后丢弃
+            if (!Project.Instance.Is_simulation && showHalconWindow.m_imageSavePathInfo.IsScreenshot)
             {
                 if (showHalconWindow.m_imageSavePathInfo.IsHighDefinitionCapture)
                 {

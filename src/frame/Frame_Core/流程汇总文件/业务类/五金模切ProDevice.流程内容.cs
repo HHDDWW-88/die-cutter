@@ -1081,6 +1081,7 @@ namespace Frame_Core.业务类
                 if (TryTakeEAImage(ProParm模切业务, out EAimageInfo))
                 {
                     currentFrameId = (int)EAimageInfo.image_ID;
+                    TraceEaImageFlow("EA出队", CID, EAimageInfo);
                     DieCutEAProduct Product极片EA = new DieCutEAProduct();
                     // 帧号写进产品：Server 侧异常补结算不依赖显示窗口是否构造完整
                     Product极片EA.FrameId = (int)EAimageInfo.image_ID;
