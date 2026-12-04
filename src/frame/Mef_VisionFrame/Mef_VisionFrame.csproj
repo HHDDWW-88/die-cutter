@@ -349,6 +349,15 @@
       <DependentUpon>Form_SizeStationEdit.cs</DependentUpon>
     </Compile>
     <Compile Include="8数据分析\ConfigModel.cs" />
+    <Compile Include="8数据分析\ProductionImageRecord.cs" />
+    <Compile Include="8数据分析\ProductionDataIndex.cs" />
+    <Compile Include="8数据分析\RollDataLoader.cs" />
+    <Compile Include="8数据分析\Form_ProductionAnalysis.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="8数据分析\Form_PendingReview.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="8数据分析\FMain.cs">
       <SubType>Form</SubType>
     </Compile>

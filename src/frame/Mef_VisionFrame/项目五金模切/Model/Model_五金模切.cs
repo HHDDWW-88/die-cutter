@@ -289,6 +289,9 @@ namespace Mef_VisionFrame
         /// <summary>合片完成的产品队列。只用于统计与界面，PLC 结果在判定时已回传，不等这里。</summary>
 
 
+        /// <summary>待检台账：创建/处置记录随膜卷走，供分析工具和清理服务使用。</summary>
+        public readonly PendingReviewLedger PendingReviews = new PendingReviewLedger();
+
         public string Station1_ALineCamPath_Defect = "";
         public string Station1_BLineCamPath_Defect = "";
         public string Station3_Path_Defect = "";
@@ -369,12 +372,12 @@ namespace Mef_VisionFrame
         /// <summary>缺陷明细 CSV 的表头（与激光模切一致）。</summary>
         public List<string> Station1_DefectTitle { get; } = new List<string>
         {
-            "时间", "帧号", "EA", "名称", "面积", "宽度", "高度", "是否超规格", "是否重度", "是否NG", "是否保存", "路径"
+            "时间", "帧号", "EA", "名称", "插件", "面积", "宽度", "高度", "是否超规格", "是否重度", "是否NG", "是否保存", "路径"
         };
 
         public List<string> Station3_DefectTitle { get; } = new List<string>
         {
-            "时间", "相机", "帧号", "名称", "面积", "宽度", "高度", "是否超规格", "是否NG", "是否保存", "路径"
+            "时间", "相机", "帧号", "名称", "插件", "面积", "宽度", "高度", "是否超规格", "是否NG", "是否保存", "路径"
         };
 
         /// <summary>换卷/复位时清空合片与结果队列，避免把上一卷的结论发出去。</summary>
@@ -505,6 +508,9 @@ namespace Mef_VisionFrame
             Station3_SizeShowQueue.Clear();
             Station1_SendShowQueue.Clear();
             Station3_SendShowQueue.Clear();
+
+            // 换卷后重新加载本卷台账；文件不存在时就是空台账
+            PendingReviews.Load(Project.Instance.paramPathSet.ProductMojuanPath);
         }
     }
 

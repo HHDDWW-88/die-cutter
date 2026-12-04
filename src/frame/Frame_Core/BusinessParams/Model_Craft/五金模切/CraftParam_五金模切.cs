@@ -321,7 +321,10 @@ namespace Frame_Core
 
             l_SizeCraftStation_3.AppVariableByOrder("极耳宽度", CalcFormulaEnum.点点, tab, "极耳左侧交点.交点", tab, "极耳右侧组合交点", overwrite);
             l_SizeCraftStation_3.AppVariableByOrder("极耳高度", CalcFormulaEnum.线线Y, tab, "粗定位工具.抓边2", tab, "极耳左侧交点.抓边2", overwrite);
+           
             l_SizeCraftStation_3.AppVariableByOrder("极耳左肩宽", CalcFormulaEnum.线线X, tab, "粗定位工具.抓边1", tab, "极耳左侧交点.抓边1", overwrite);
+            l_SizeCraftStation_3.AppVariableByOrder("极耳右肩宽", CalcFormulaEnum.线线X, tab, "粗定位工具.抓边1", tab, "极耳右侧交点.抓边1", overwrite);
+
             l_SizeCraftStation_3.AppVariableByOrder("带料高", CalcFormulaEnum.线线Y, tab, "极片AT抓边", tab, "极耳左侧交点.抓边2", overwrite);
             l_SizeCraftStation_3.AppVariableByOrder("单片宽度", CalcFormulaEnum.线线X, plain_1, "粗定位工具.抓边1", tab, "极片右侧抓边", overwrite);
 
@@ -402,6 +405,9 @@ namespace Frame_Core
             target.AddVariableByOrder(loaded, "PulseWidth", "脉冲宽度(ms)", DataTypeEnum.Int, "10");
 
             target.AddVariableByOrder(loaded, "SizeStationTimeout", "极片尺寸工位超时时间(ms)", DataTypeEnum.Int, "1500");
+            // 0=关闭。开启后，组成员静默超过该值仍无新成员时按缺路封组，
+            // 防止某路整片丢帧后下一片的帧被回填到旧组、两片拼成一片。
+            target.AddVariableByOrder(loaded, "SizeGroupMaxJoinIdleMs", "尺寸组静默保护(ms，0=关闭)", DataTypeEnum.Int, "0");
             target.AddVariableByOrder(loaded, "FrontSideCount", "正面片数", DataTypeEnum.Int, "0");
             target.AddVariableByOrder(loaded, "BackSideCount", "背面片数", DataTypeEnum.Int, "0");
             target.AddVariableByOrder(loaded, "尺寸相机返回结果片数", "尺寸相机返回结果片数", DataTypeEnum.Int, "0");

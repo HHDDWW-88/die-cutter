@@ -66,6 +66,14 @@ namespace Frame_Core
             get => _Image3DSaveParamer;
             set { _Image3DSaveParamer = value; }
         }
+
+        // 旧 JSON 可能没有该节点，getter 必须兜底，避免空引用
+        private ImageSamplingConfig _SamplingParamer = new ImageSamplingConfig();
+        public ImageSamplingConfig SamplingParamer
+        {
+            get { return _SamplingParamer ?? (_SamplingParamer = new ImageSamplingConfig()); }
+            set { _SamplingParamer = value; }
+        }
     }
 
     public class SourceImage_SaveParamer

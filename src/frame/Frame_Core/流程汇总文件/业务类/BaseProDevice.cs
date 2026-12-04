@@ -86,6 +86,22 @@ namespace Frame_Core
             return false;
         }
 
+        /// <summary>
+        /// 按物理相机下标反查角色。存图按工位分目录时使用，
+        /// 下标越界或画像未就绪时返回 false，调用方回退到“未知工位”。
+        /// </summary>
+        public bool TryGetCamRole(int camIndex, out CamRole role)
+        {
+            role = default(CamRole);
+            if (camIndex < 0) return false;
+
+            IReadOnlyList<CamSlotDef> slots = Profile.CamSlots;
+            if (camIndex >= slots.Count) return false;
+
+            role = slots[camIndex].Role;
+            return true;
+        }
+
         /// <summary>按角色取实机参数；机型没有该角色时抛异常。</summary>
         public BaseProParam GetCamParam(CamRole role)
         {

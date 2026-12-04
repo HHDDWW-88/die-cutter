@@ -117,9 +117,7 @@ namespace Frame_Core
 
             try
             {
-                // 支持的图像文件扩展名
-                string[] imageExtensions = { ".bmp", ".jpg", ".jpeg", ".png", ".gif", ".tiff", ".tif", ".webp", ".ico" };
-
+                // 支持的图像文件扩展名（统一表）
                 // 获取所有下一级子文件夹
                 string[] subFolders = Directory.GetDirectories(folderPath);
 
@@ -129,7 +127,7 @@ namespace Frame_Core
                     {
                         // 在每个子文件夹中搜索图像文件
                         var imagesInSubFolder = Directory.EnumerateFiles(subFolder, "*.*", SearchOption.TopDirectoryOnly)
-                            .Where(file => imageExtensions.Contains(Path.GetExtension(file).ToLowerInvariant()));
+                            .Where(ImageFileExtensions.IsImage);
 
                         imagePaths.AddRange(imagesInSubFolder);
                     }
@@ -173,9 +171,7 @@ namespace Frame_Core
             bool execute = true;
             try
             {
-                // 支持的图像文件扩展名
-                string[] imageExtensions = { ".bmp", ".jpg", ".jpeg", ".png", ".gif", ".tiff", ".tif", ".webp", ".ico" };
-
+                // 支持的图像文件扩展名（统一表）
                 // 获取所有下一级子文件夹
                 string[] subFolders = Directory.GetDirectories(folderPath);
 
@@ -185,7 +181,7 @@ namespace Frame_Core
                     {
                         // 在每个子文件夹中搜索图像文件
                         var imagesInSubFolder = Directory.EnumerateFiles(subFolder, "*.*", SearchOption.TopDirectoryOnly)
-                            .Where(file => imageExtensions.Contains(Path.GetExtension(file).ToLowerInvariant()));
+                            .Where(ImageFileExtensions.IsImage);
 
                         if (imagesInSubFolder.Count() <= 0 && execute)
                         {
@@ -243,8 +239,8 @@ namespace Frame_Core
             }
 
 
-            // 默认图像扩展名
-            string[] imageExtensions = extensions ?? new[] { ".bmp", ".jpg", ".jpeg", ".png", ".gif", ".tiff", ".tif", ".webp", ".ico" };
+            // 默认图像扩展名（统一表）
+            string[] imageExtensions = extensions ?? ImageFileExtensions.All;
 
             try
             {

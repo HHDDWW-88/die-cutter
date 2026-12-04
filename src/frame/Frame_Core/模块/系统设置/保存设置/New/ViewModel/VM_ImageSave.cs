@@ -22,6 +22,8 @@ namespace Frame_Core
             try
             {
                 Paramer.Save();
+                // 抽样配置即时生效：清掉旧的小时计数与帧判定缓存
+                Project.Instance.ImageSampler.ResetAll();
             }
             catch (Exception ex)
             {

@@ -253,6 +253,7 @@
     <Compile Include="StandardData\ProductDataResult.cs" />
     <Compile Include="StandardData\QualityData.cs" />
     <Compile Include="tools\DirectoryHelper.cs" />
+    <Compile Include="tools\ImageFileExtensions.cs" />
     <Compile Include="tools\ExecuteMethodClass.cs" />
     <Compile Include="tools\IntervalExecution.cs" />
     <Compile Include="tools\Log\用户参数修改日志\ParamChangeLog.cs" />
@@ -715,9 +716,13 @@
     <Compile Include="模块\系统设置\仿真设置\Control\SimControl.cs" />
     <Compile Include="模块\系统设置\仿真设置\ImageSimManage.cs" />
     <Compile Include="模块\系统设置\保存设置\New\Model\ImageSaveParamConfig.cs" />
+    <Compile Include="模块\系统设置\保存设置\New\Model\ImageSamplingConfig.cs" />
     <Compile Include="模块\系统设置\保存设置\New\Model\NewImageSaveParamer.cs" />
     <Compile Include="模块\系统设置\保存设置\New\Model\ImageSavePathSet.cs" />
     <Compile Include="模块\系统设置\保存设置\New\Server\Server_ImageProcess.cs" />
+    <Compile Include="模块\系统设置\保存设置\New\Server\ImageSamplingService.cs" />
+    <Compile Include="模块\系统设置\保存设置\New\Server\ImageStorageLayout.cs" />
+    <Compile Include="模块\系统设置\保存设置\New\Server\PendingReviewLedger.cs" />
     <Compile Include="模块\系统设置\保存设置\New\ViewModel\VM_ImageSave.cs" />
     <Compile Include="模块\系统设置\保存设置\New\View\WindowImageSave.xaml.cs">
       <DependentUpon>WindowImageSave.xaml</DependentUpon>
@@ -737,6 +742,9 @@
     <Compile Include="模块\系统设置\磁盘\Drive_Form.Designer.cs">
       <DependentUpon>Drive_Form.cs</DependentUpon>
     </Compile>
+    <Compile Include="模块\系统设置\磁盘\DiskCleanupService.cs" />
+    <Compile Include="模块\系统设置\磁盘\ImageRetentionPolicy.cs" />
+    <Compile Include="模块\系统设置\磁盘\ImageStorageLock.cs" />
     <Compile Include="模块\系统设置\路径\PathConfigService.cs" />
     <Compile Include="模块\系统设置\路径\Form_PathSetting.cs">
       <SubType>Form</SubType>

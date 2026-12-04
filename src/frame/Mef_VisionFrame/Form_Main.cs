@@ -956,7 +956,15 @@ namespace Mef_VisionFrame
 
         private void 数据分析ToolStripMenuItem_Click(object sender, EventArgs e)
         {
+            if (!Project.Instance.purviewManage.GetWhetherPurview(Project.Instance.userManage.userData.CurrentUser, ModelName.数据分析)) { return; }
 
+            // 新工具按生产数据根加载膜卷，不再依赖旧工具的 NG.csv
+            using (Form_ProductionAnalysis form =
+                new Form_ProductionAnalysis(Project.Instance.paramPathSet.initProdDataPath))
+            {
+                form.StartPosition = FormStartPosition.CenterScreen;
+                form.ShowDialog();
+            }
         }
 
         private void menuStrip1_ItemClicked(object sender, ToolStripItemClickedEventArgs e)

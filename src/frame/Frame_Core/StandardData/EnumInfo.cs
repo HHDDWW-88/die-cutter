@@ -415,6 +415,18 @@ namespace Frame_Core
         不保存,
     }
 
+    /// <summary>
+    /// 图片抽样保存模式。
+    /// 按帧间隔：frameId % N == 0 保存；
+    /// 每小时配额：自然小时窗口内均匀抽 N 张。
+    /// </summary>
+    public enum ImageSamplingMode
+    {
+        关闭,
+        按帧间隔,
+        每小时配额
+    }
+
     public enum LanguageEnum
     {
         Chinese,

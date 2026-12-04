@@ -130,11 +130,40 @@ namespace Frame_Core
                                 DiskInterval = StatusLevel.Alarm;
                                 disk_flag = true;
                             }
+
+                            // 达到容量上限：先弹窗提示备份/手动清理，再按设置清理最旧日期的生产图片
+                            double usedPercent = 100.0 - Percent;
+                            // 上限固定不超过 90%，防止旧配置里的更大值绕过清理阈值
+                            int limitPercent = Math.Min(Math.Max(Project.Instance.driveParameter.DriveCapacityLimit, 1), 90);
+                            if (usedPercent >= limitPercent)
+                            {
+                                if (!Project.Instance.driveParameter.IsShowedWarning)
+                                {
+                                    Project.Instance.driveParameter.IsShowedWarning = true;
+                                    Project.Instance.driveParameter.Save();
+                                    ShowCapacityWarning(di.Name, usedPercent, limitPercent);
+                                }
+
+                                if (Project.Instance.driveParameter.IsAutoCleanup)
+                                {
+                                    DiskCleanupService.RequestCleanup(
+                                        Project.Instance.paramPathSet.initProdDataPath,
+                                        Project.Instance.paramPathSet.ProductMojuanPath,
+                                        limitPercent);
+                                }
+                            }
+                            else if (Project.Instance.driveParameter.IsShowedWarning)
+                            {
+                                // 使用率已回落，重置标记，下次超限重新提示
+                                Project.Instance.driveParameter.IsShowedWarning = false;
+                                Project.Instance.driveParameter.Save();
+                            }
+
                             if (Project.Instance.driveParameter.IsAlarm)
                             {
-                                if ((100 - Percent) > Project.Instance.driveParameter.DriveCapacityLimit)
+                                if ((100 - Percent) > limitPercent)
                                 {
-                                    TJBJInfo.AlarmWriteState(AlarmName.磁盘报警, StopAlarmStateEnum.停机, $"磁盘：{di.Name} 已使用率为 {(100 - Percent):F2} %，已达到设定值 {Project.Instance.driveParameter.DriveCapacityLimit} %，请更换磁盘");
+                                    TJBJInfo.AlarmWriteState(AlarmName.磁盘报警, StopAlarmStateEnum.停机, $"磁盘：{di.Name} 已使用率为 {(100 - Percent):F2} %，已达到设定值 {limitPercent} %，请更换磁盘");
                                  }
                             }
 
@@ -151,6 +180,38 @@ namespace Frame_Core
             }
        
             return disk_flag;
+        }
+
+        /// <summary>
+        /// 磁盘容量弹窗提示。
+        /// MessageBox 放到后台线程：状态栏刷新频率高，不能在 UI 线程等待用户点确定。
+        /// DefaultDesktopOnly 让无主窗体的弹窗显示在最前，避免被主界面盖住。
+        /// </summary>
+        private static void ShowCapacityWarning(string driveName, double usedPercent, int limitPercent)
+        {
+            Task.Run(() =>
+            {
+                try
+                {
+                    string cleanupText = Project.Instance.driveParameter.IsAutoCleanup
+                        ? $"系统将在 {DiskCleanupService.GetWarningBufferMinutes()} 分钟后自动删除最旧日期的生产图片，" +
+                          $"清理到 {DiskCleanupService.GetTargetPercent()}% 以下。"
+                        : "自动清理未开启，请人工清理或备份旧数据。";
+
+                    MessageBox.Show(
+                        $"磁盘 {driveName} 已使用 {usedPercent:F1}%，达到设定上限 {limitPercent}%。\r\n" +
+                        "请先备份或手动清理旧数据。\r\n" + cleanupText,
+                        "磁盘容量警告",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning,
+                        MessageBoxDefaultButton.Button1,
+                        MessageBoxOptions.DefaultDesktopOnly);
+                }
+                catch (Exception ex)
+                {
+                    MessageNotify.AddErrorLog("【磁盘清理】弹出容量警告失败", ex);
+                }
+            });
         }
 
 

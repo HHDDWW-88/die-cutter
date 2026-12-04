@@ -292,8 +292,6 @@ namespace Mef_VisionFrame.Simulation
             string upCameras, downCameras, sizeCameras;
             ResolveStationCameras(out upCameras, out downCameras, out sizeCameras);
 
-            int perGroup = Frame_Core.业务参数类.SizeFrameSequencer.CamerasPerGroup;
-
             // 上下线扫各自帧队列的当前排队数（alreadyDealGrabImage）。
             // 尺寸工位没有帧队列，传 -1，界面显示“—”。
             int upQueue = GetFrameQueueDepth(CamRole.模切主相机);
@@ -325,7 +323,7 @@ namespace Mef_VisionFrame.Simulation
                     Server_五金模切.DownResultChannel),
 
                 MakeState("尺寸工位", sizeCameras, size.CurrentFrameId, -1,
-                    "上组 " + (perGroup - size.LastWindowMissing) + "/" + perGroup + " 到齐",
+                    "未封组 " + size.OpenGroupCount + " 个，最近封组缺 " + size.LastWindowMissing + " 路",
                     sizeBudgetMb > 0 ? string.Format("组预算 {0}MB，丢帧 {1}", sizeBudgetMb, sizeDropped) : "预算未配置",
                     sizeDropped, Server_五金模切.SizeResultChannel),
             };

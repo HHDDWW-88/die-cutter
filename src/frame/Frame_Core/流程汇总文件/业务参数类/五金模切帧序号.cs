@@ -22,8 +22,11 @@ namespace Frame_Core.业务参数类
     /// 三路相机各自触发，每路每片只取一个号。迟到的相机并入最早一个还缺它的组，
     /// 于是它归回本应所属的那一片，不会占掉下一片的名额；三路齐了即封组。
     ///
-    /// 为什么不让第一个完成的路决定帧号：那样三路天然相等，
-    /// "帧号不一致"这个故障永远检测不出来。
+    /// 已知边界：本序号器只靠"相机名 + 到达顺序"归组，拿不到片身份。
+    /// 若某一路整片丢帧（漏触发/无效图），该路下一片的帧会被当成迟到帧回填旧组，
+    /// 两片被拼成一组且帧号相同，下游无法发现。根治必须让帧携带片身份
+    /// （采集时间戳/触发序号/下线令牌）；在此之前可用 MaxJoinIdleMilliseconds
+    /// 做静默保护，超过设定时间按缺路封组。
     /// </summary>
     public sealed class SizeFrameSequencer
     {
@@ -34,6 +37,8 @@ namespace Frame_Core.业务参数类
         {
             public int FrameId;
             public long OpenedAt;
+            /// <summary>最近一次有相机入组的时刻。静默保护据此判断"这一帧是不是下一片的"。</summary>
+            public long LastMemberAtMs;
             public readonly HashSet<string> Cameras = new HashSet<string>();
         }
 
@@ -47,8 +52,19 @@ namespace Frame_Core.业务参数类
         /// <summary>组的最大存活时间。超过仍不齐则封组，下一路另开新组。</summary>
         public int WindowMilliseconds { get; set; } = 1500;
 
+        /// <summary>
+        /// 组的最大静默时间(ms)。组内最后一张图过去这么久仍无新成员时，
+        /// 到达的帧更可能是下一片的，不能回填旧组（否则两片会被拼成一组且帧号相同）。
+        /// 0 = 关闭（默认，保持原有"回填最早缺它的组"行为）。
+        /// 开启时按现场"相机间正常最大偏差 &lt; 该值 &lt; 片距"调参。
+        /// </summary>
+        public int MaxJoinIdleMilliseconds { get; set; }
+
         /// <summary>最近分配的帧号（0 表示还没分配过）。界面展示用。</summary>
         public int CurrentFrameId { get { lock (_sync) { return _seq; } } }
+
+        /// <summary>当前未封组数。界面/诊断用。</summary>
+        public int OpenGroupCount { get { lock (_sync) { return _groups.Count; } } }
 
         /// <summary>最近封组时缺了几路（0 表示齐）。用于提示缺帧。</summary>
         public int LastWindowMissing { get; private set; }
@@ -65,6 +81,7 @@ namespace Frame_Core.业务参数类
         /// <summary>
         /// 某一路相机取号。cameraKey 是相机的稳定身份（用相机名）：
         /// 同一路在同一组里只能占一个位置；迟到的一路回填旧组，组满 3 路即封组。
+        /// 开启 MaxJoinIdleMilliseconds 后，静默过久的旧组不再回填，按缺路封组。
         /// </summary>
         public int Acquire(string cameraKey)
         {
@@ -75,12 +92,23 @@ namespace Frame_Core.业务参数类
 
                 // 从旧到新找第一个还缺这一路的组：迟到的路属于更早那一片。
                 // 若按到达时间开窗，下一片的帧会抢走本组第 3 个名额，组永远凑不齐。
-                for (int i = 0; i < _groups.Count; i++)
+                for (int i = 0; i < _groups.Count; )
                 {
                     FrameGroup group = _groups[i];
-                    if (group.Cameras.Contains(cameraKey)) continue;
+                    if (group.Cameras.Contains(cameraKey)) { i++; continue; }
+
+                    // 静默保护：组里最后一张图过去太久，这一帧更可能属于下一片。
+                    // 旧组按缺路封掉（结算由尺寸工位超时路径按 NG），继续往新组找。
+                    if (MaxJoinIdleMilliseconds > 0 &&
+                        now - group.LastMemberAtMs > MaxJoinIdleMilliseconds)
+                    {
+                        LastWindowMissing = Math.Max(0, CamerasPerGroup - group.Cameras.Count);
+                        _groups.RemoveAt(i);
+                        continue;
+                    }
 
                     group.Cameras.Add(cameraKey);
+                    group.LastMemberAtMs = now;
                     if (group.Cameras.Count >= CamerasPerGroup)
                     {
                         _groups.RemoveAt(i);
@@ -105,7 +133,7 @@ namespace Frame_Core.业务参数类
                 if (next <= 0) return 0;
 
                 _seq = next;
-                FrameGroup created = new FrameGroup { FrameId = next, OpenedAt = now };
+                FrameGroup created = new FrameGroup { FrameId = next, OpenedAt = now, LastMemberAtMs = now };
                 created.Cameras.Add(cameraKey);
                 _groups.Add(created);
                 return next;

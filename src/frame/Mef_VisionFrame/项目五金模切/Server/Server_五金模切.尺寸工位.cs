@@ -10,15 +10,15 @@ using System.Threading;
 namespace Mef_VisionFrame
 {
     /// <summary>
-    /// 五金模切的极片尺寸工位：3 路尺寸相机各判自己的尺寸项，再按「同 SN 等齐」合成工位结果。
+    /// 五金模切的极片尺寸工位：3 路尺寸相机各判自己的尺寸项，再按「同帧号等齐」合成工位结果。
     ///
     /// 数据流：
     ///   每路尺寸流程产出一张图 → 先判这一路的单相机尺寸项（CameraId1 == CameraId2，不等齐）
-    ///   → 登记到该 SN 的组里 → 最后到齐的那一路用三路结果算跨相机尺寸项
+    ///   → 登记到该帧号的组里 → 最后到齐的那一路用三路结果算跨相机尺寸项
     ///   → 统计良率 → 三路各自显示。
     ///
     /// 与激光模切同一套语义：单路项在各自相机里判、跨相机项由最后到齐的一路判，
-    /// 一颗 AutoResetEvent 通知"到齐"、超时按 NG 处理、同一个 SN 只算一次。
+    /// 一颗 AutoResetEvent 通知"到齐"、超时按 NG 处理、同一个帧号只算一次。
     /// 差别只在相机下标（2/3/4 而不是 3/4/5）——合并公式按相机下标查数据源，不再写死 3/4/5。
     /// </summary>
     public partial class Server_五金模切
@@ -40,11 +40,11 @@ namespace Mef_VisionFrame
         private readonly AutoResetEvent _sizeAllReadyEvent = new AutoResetEvent(false);
 
         /// <summary>
-        /// 已判超时/异常的 SN。等齐失败后迟到的那几路不能再建组，
-        /// 否则会留下一个永远没人消费的孤儿组（SN 每片唯一，字典只增不减），
+        /// 已判超时/异常的帧号。等齐失败后迟到的那几路不能再建组，
+        /// 否则会留下一个永远没人消费的孤儿组（帧号每片唯一，字典只增不减），
         /// 仿真里还会让 <see cref="IsSizeStationIdle"/> 永远为 false、从此不再喂图。
         ///
-        /// 只保留一小段时间：同一 SN 在 TTL 内再次出现就是迟到的帧，TTL 之后按新片处理。
+        /// 只保留一小段时间：同一帧号在 TTL 内再次出现就是迟到的帧，TTL 之后按新片处理。
         /// </summary>
         private readonly Dictionary<string, DateTime> _abandonedSizeSn = new Dictionary<string, DateTime>();
 
@@ -58,7 +58,7 @@ namespace Mef_VisionFrame
         private readonly HashSet<string> ChartMissReported = new HashSet<string>();
 
         /// <summary>
-        /// 一个 SN 的三路产品。Products 的键是物理相机下标，所以机型换下标不用改这里。
+        /// 一个帧号的三路产品。Products 的键是物理相机下标，所以机型换下标不用改这里。
         /// </summary>
         private sealed class SizeStationGroup
         {
@@ -198,12 +198,41 @@ namespace Mef_VisionFrame
                     window.m_bIsNG = !ok;
                     window.m_bIsReview = isReview;
 
-                    // 三路到齐即本片成立：结论入队，一个 SN 只入一次。
+                    // 三路到齐即本片成立：结论入队，一个帧号只入一次。
                     // 与外观不同，尺寸三路共用 Size 一个点位，所以必须等到齐才入队。
                     // 结算被拒说明这一帧已由别的路径结案，统计与日志也不能再记一次
                     if (EnqueueSizeResult(frameId, verdict))
                     {
                         WriteSizeSendLog(frameId, verdict);
+
+                        // 尺寸待检：三路共用帧号，只由首路记一条
+                        if (isReview)
+                        {
+                            List<string> reviewNames = new List<string>();
+                            foreach (SizeCraftStation_DieCuttingCut reviewItem in reviewItems)
+                            {
+                                if (reviewItem != null && !reviewNames.Contains(reviewItem.Name))
+                                    reviewNames.Add(reviewItem.Name);
+                            }
+
+                            long productId = window == null ? 0 : window.m_nProductID;
+                            string camName = product == null ? "尺寸工位" : product.CamName;
+                            Data.PendingReviews.AppendCreated(new PendingReviewRecord
+                            {
+                                RecordId = PendingReviewLedger.BuildRecordId("尺寸工位", frameId, productId),
+                                CreatedAt = DateTime.Now.ToString("yyyy-MM-dd_HH:mm:ss_fff"),
+                                RollName = GetRollName(),
+                                Station = "尺寸工位",
+                                Camera = camName,
+                                FrameId = frameId,
+                                ProductId = productId,
+                                Plugins = "尺寸判定",
+                                Classes = string.Join(";", reviewNames.ToArray()),
+                                ImagePaths = "",
+                                Rules = string.Join(";", reviewNames.ToArray()),
+                                ImageStream = "原图"
+                            });
+                        }
 
                         // 生产总片数在 SettleAndEnqueue 的尺寸出口统一累计，这里只记片分布
                         CountSizeDistribution(group);
@@ -350,8 +379,8 @@ namespace Mef_VisionFrame
 
         private void AddToSizeGroup(int camIndex, SizeDectectProduct product, bool isDefectNG, int frameId)
         {
-            // 用帧号作键：三路同号才进同一组。原先用 SN，而 SN 从未赋值、恒为空串，
-            // 等于"任意三路各来一帧就凑齐一片"，这正是需求第 5 条要拦住的错配。
+            // 用帧号作键：序列器保证同一片三路同号，这里按号入组即可。
+            // 同一组内同一路重复到图由下面的检查挡住。
             string key = frameId.ToString();
 
             lock (SizeSyncLock)
@@ -362,20 +391,9 @@ namespace Mef_VisionFrame
                 // 这一片已经按超时/异常结案，迟到的图不再入组
                 if (IsAbandonedSize(key)) return;
 
-                // 已有别的帧号在凑组：说明三路处理的不是同一片。
-                // 不收这一帧——收进来会把两片的数据拼成一个"看起来正常"的结论。
-                foreach (KeyValuePair<string, SizeStationGroup> item in _sizePendingGroups)
-                {
-                    if (item.Value.FrameId == frameId) continue;
-
-                    Frame_Core.业务类.五金模切告警.Raise(
-                        Frame_Core.业务类.五金模切告警.尺寸帧号错位,
-                        "尺寸帧号错位",
-                        $"尺寸相机帧号不一致：正在凑组帧 {item.Value.FrameId}，新到帧 {frameId}。" +
-                        "该帧不入组，请检查三路触发时序与帧号计数。");
-                    return;
-                }
-
+                // 允许同时存在多个未凑齐的组：序列器按"每路每片一个号"分配，
+                // 等待路晚到时另外两路下一片的帧先到是正常时序，不能按"同时只能有一组"拒收，
+                // 否则这些帧会被丢掉，下一片缺路超时后还会连锁影响后续片。
                 SizeStationGroup group;
                 if (!_sizePendingGroups.TryGetValue(key, out group))
                 {
@@ -383,7 +401,7 @@ namespace Mef_VisionFrame
                     _sizePendingGroups.Add(key, group);
                 }
 
-                // 同一窗口内同一路再次到图：保留先入组的数据，不覆盖。
+                // 同一组内同一路再次到图：保留先入组的数据，不覆盖。
                 // 覆盖会静默换掉等待方正在用的那一份，判定结果对不上原始触发
                 if (group.Products.ContainsKey(camIndex))
                 {
@@ -499,7 +517,7 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>
-        /// 等同一个 SN 的三路到齐。无论成功、超时还是异常，组都会被移除，保证一个 SN 只合算一次。
+        /// 等同一个帧号的三路到齐。无论成功、超时还是异常，组都会被移除，保证一个帧号只合算一次。
         /// 超时/异常时由调用方再补一个废弃标记（<see cref="AbandonSizeGroup"/>），
         /// 挡住之后迟到的帧，否则它们会重新建出一个没人消费的组。
         ///
@@ -537,7 +555,7 @@ namespace Mef_VisionFrame
 
         /// <summary>
         /// 尺寸工位是否空闲（没有还没合算的片）。
-        /// 仿真是开环喂图，连续跑时必须等上一片合算完，否则新的三路会覆盖组里的旧内容。
+        /// 多组可并行凑齐，空闲只看是否还有未消费的组；换卷/复位前仍需等它归零。
         /// </summary>
         private bool IsSizeStationIdle
         {
@@ -554,6 +572,16 @@ namespace Mef_VisionFrame
 
             int timeout = item.Value.ToInt();
             return timeout > 0 ? timeout : SizeDefaultWaitMs;
+        }
+
+        /// <summary>尺寸组静默保护(ms)；未配置或 0 表示关闭，保持"回填最早缺它的组"。</summary>
+        private int ReadSizeMaxJoinIdleMs()
+        {
+            GlobalVariableItem item = Data.Craft?.Get_GlobalVariableItem("SizeGroupMaxJoinIdleMs");
+            if (item == null) return 0;
+
+            int idle = item.Value.ToInt();
+            return idle > 0 ? idle : 0;
         }
 
         #endregion

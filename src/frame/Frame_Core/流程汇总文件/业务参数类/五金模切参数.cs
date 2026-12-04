@@ -125,7 +125,7 @@ namespace Frame_Core.业务参数类
     /// <summary>
     /// 五金尺寸相机（尺寸 1/2/3）的业务参数。
     ///
-    /// 帧号由尺寸工位的组窗口统一分配：三路在同一窗口内到达就复用同一个号，
+    /// 帧号由尺寸工位按"组的相机集合"分配：每路每片一个号，迟到的一路回填本片所在的组，
     /// 合并槽才能通过比较帧号发现"三路处理的不是同一片"。
     /// </summary>
     public sealed class 五金模切SizeParam : SizeDetectParam
@@ -162,18 +162,6 @@ namespace Frame_Core.业务参数类
 
         protected override bool TryAssignFrameId(ImageInfo image)
         {
-            if (image.image_ID == 0)
-            {
-                image.Dispose();
-                return false;
-            }
-
-            if (!_gate.Accept())
-            {
-                image.Dispose();
-                return false;
-            }
-
             int frameId = 五金模切帧序号.Size.Acquire(strCamreaName);
             if (frameId <= 0)
             {
@@ -192,6 +180,12 @@ namespace Frame_Core.业务参数类
         protected override bool 允许接收新帧(ImageInfo image)
         {
             五金模切帧速率.NoteTrigger(五金模切帧序号.FrameStation.尺寸);
+
+            // 无效图与重复触发必须先于预算撤销：这两种帧本来就不收，
+            // 不能让它撤掉本片/下一片的组。返回 false 由基类负责释放这张图。
+            if (image.image_ID == 0) return false;
+            if (!_gate.Accept()) return false;
+
             long bytes = ResolveFrameBytes(image);
             if (bytes <= 0) return true;
             int mb = 五金模切内存预算读取.GetSizeGroupMegabytes();

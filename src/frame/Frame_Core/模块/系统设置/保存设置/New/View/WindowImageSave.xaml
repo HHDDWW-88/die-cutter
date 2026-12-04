@@ -7,9 +7,9 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:sys="clr-namespace:System;assembly=mscorlib"
     Width="800"
-    Height="600"
+    Height="680"
     MinWidth="800"
-    MinHeight="600"
+    MinHeight="680"
     Background="{DynamicResource Surface.Canvas}"
     Closed="Window_Closed"
     WindowStartupLocation="CenterScreen"
@@ -113,6 +113,15 @@
             ObjectType="{x:Type sys:Enum}">
             <ObjectDataProvider.MethodParameters>
                 <x:Type TypeName="local:ImageSaveSelect" />
+            </ObjectDataProvider.MethodParameters>
+        </ObjectDataProvider>
+
+        <ObjectDataProvider
+            x:Key="ImageSamplingModeItems"
+            MethodName="GetValues"
+            ObjectType="{x:Type sys:Enum}">
+            <ObjectDataProvider.MethodParameters>
+                <x:Type TypeName="local:ImageSamplingMode" />
             </ObjectDataProvider.MethodParameters>
         </ObjectDataProvider>
     </Window.Resources>
@@ -502,6 +511,104 @@
                         IsChecked="{Binding Image3DSaveParamer.IsCompressed, Mode=TwoWay}"
                         Style="{StaticResource CheckBoxStyle}" />
                 </Grid>
+
+                <!--  抽样保存  -->
+                <Grid
+                    x:Name="SamplingRow"
+                    Grid.Row="8"
+                    Style="{StaticResource ImageSaveRowGridStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="105" />
+                        <ColumnDefinition Width="135" />
+                        <ColumnDefinition Width="135" />
+                        <ColumnDefinition Width="130" />
+                        <ColumnDefinition Width="130" />
+                    </Grid.ColumnDefinitions>
+
+                    <Label
+                        Grid.Column="0"
+                        Content="抽样保存"
+                        Style="{StaticResource LabelStyle}" />
+                    <CheckBox
+                        Grid.Column="1"
+                        Content="启用"
+                        IsChecked="{Binding SamplingParamer.Enabled, Mode=TwoWay}"
+                        Style="{StaticResource CheckBoxStyle}" />
+                    <ComboBox
+                        Grid.Column="2"
+                        ItemsSource="{Binding Source={StaticResource ImageSamplingModeItems}}"
+                        SelectedItem="{Binding SamplingParamer.Mode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        Style="{StaticResource ComboBoxStyle}" />
+                    <Label
+                        Grid.Column="3"
+                        Content="每N帧存1张"
+                        Style="{StaticResource LabelStyle}" />
+                    <TextBox
+                        Grid.Column="4"
+                        Width="60"
+                        Height="24"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center"
+                        Text="{Binding SamplingParamer.FrameInterval, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+
+                <Grid
+                    x:Name="SamplingQuotaRow"
+                    Grid.Row="9"
+                    Style="{StaticResource ImageSaveRowGridStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="105" />
+                        <ColumnDefinition Width="135" />
+                        <ColumnDefinition Width="135" />
+                        <ColumnDefinition Width="130" />
+                        <ColumnDefinition Width="130" />
+                    </Grid.ColumnDefinitions>
+
+                    <Label
+                        Grid.Column="0"
+                        Content="每小时N张"
+                        Style="{StaticResource LabelStyle}" />
+                    <TextBox
+                        Grid.Column="1"
+                        Width="60"
+                        Height="24"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center"
+                        Text="{Binding SamplingParamer.HourlyQuota, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <CheckBox
+                        Grid.Column="2"
+                        Content="中间图抽样"
+                        IsChecked="{Binding SamplingParamer.SampleIntermediate, Mode=TwoWay}"
+                        Style="{StaticResource CheckBoxStyle}" />
+                    <CheckBox
+                        Grid.Column="3"
+                        Content="截图跟随"
+                        IsChecked="{Binding SamplingParamer.SampleScreenshot, Mode=TwoWay}"
+                        Style="{StaticResource CheckBoxStyle}" />
+                    <Button
+                        Grid.Column="4"
+                        Width="90"
+                        Height="24"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center"
+                        Click="ApplySamplingToAll_Click"
+                        Content="应用到全部" />
+                </Grid>
+
+                <TextBlock
+                    Grid.Row="10"
+                    Margin="0,2,0,4"
+                    Foreground="{DynamicResource Text.Secondary}"
+                    FontSize="11"
+                    Text="抽样只对保存模式允许保存的 OK 图生效；NG、待检、缺陷小图不抽样。" />
+
+                <TextBlock
+                    x:Name="SamplingStatsText"
+                    Grid.Row="11"
+                    Margin="0,0,0,4"
+                    Foreground="{DynamicResource Text.Secondary}"
+                    FontSize="11"
+                    Text="本小时抽样：-" />
             </StackPanel>
         </Grid>
 

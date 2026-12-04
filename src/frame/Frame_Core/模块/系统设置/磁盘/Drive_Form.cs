@@ -81,6 +81,8 @@ namespace Frame_Core
 
         private void Btn_Save_Click(object sender, EventArgs e)
         {
+            // 手动同步保留策略，避免自动绑定漏掉新增控件
+            ReadRetentionValues();
             driveParameter.Save();
            
             //修改记录设置
@@ -99,10 +101,37 @@ namespace Frame_Core
                 "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
+        /// <summary>把保留策略字段显示到控件；值已由 Normalize 限制在控件范围内。</summary>
+        private void ShowRetentionValues()
+        {
+            CleanupTargetPercent.Value = driveParameter.CleanupTargetPercent;
+            CleanupWarningBufferMinutes.Value = driveParameter.CleanupWarningBufferMinutes;
+            CleanupRetryMinutes.Value = driveParameter.CleanupRetryMinutes;
+            CleanupNoProgressBackoffMinutes.Value = driveParameter.CleanupNoProgressBackoffMinutes;
+            RetainReviewedDays.Value = driveParameter.RetainReviewedDays;
+            RetainReviewNgDays.Value = driveParameter.RetainReviewNgDays;
+            PendingReviewWarnCount.Value = driveParameter.PendingReviewWarnCount;
+        }
+
+        /// <summary>把控件值写回保留策略字段。</summary>
+        private void ReadRetentionValues()
+        {
+            driveParameter.CleanupTargetPercent = (int)CleanupTargetPercent.Value;
+            driveParameter.CleanupWarningBufferMinutes = (int)CleanupWarningBufferMinutes.Value;
+            driveParameter.CleanupRetryMinutes = (int)CleanupRetryMinutes.Value;
+            driveParameter.CleanupNoProgressBackoffMinutes = (int)CleanupNoProgressBackoffMinutes.Value;
+            driveParameter.RetainReviewedDays = (int)RetainReviewedDays.Value;
+            driveParameter.RetainReviewNgDays = (int)RetainReviewNgDays.Value;
+            driveParameter.PendingReviewWarnCount = (int)PendingReviewWarnCount.Value;
+        }
+
         private void Drive_Form_Load(object sender, EventArgs e)
         {
             try
             {
+                // 上限固定为 90%：旧配置若存了更大的值，先裁剪再绑定到控件
+                driveParameter.DriveCapacityLimit = Math.Min(Math.Max(driveParameter.DriveCapacityLimit, 1), 90);
+                ImageRetentionPolicy.Normalize(driveParameter);
                 allDrives = DriveInfo.GetDrives();
 
                 // 数据盘由“路径设置”决定，这里只做容量告警：盘符只读展示
@@ -134,6 +163,7 @@ namespace Frame_Core
                 //修改记录备份
                 driveParameter.backup(driveParameter);
                 YControlAutobind.Loading<DriveParameter, IYCustomAttribute>(this, driveParameter);//测试存修改记录
+                ShowRetentionValues();
                 // 盘符改为只读；更换数据盘请到“系统设置 → 路径设置”
                 comDiverName.Enabled = false;
                 Btn_Divercfg.Enabled = false;

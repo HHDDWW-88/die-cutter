@@ -147,6 +147,10 @@ namespace DefectRuleClassifier.Core.Models
         [XmlIgnore]
         public bool T_IsSave { get; set; } = false;
 
+        /// <summary>产生该缺陷的插件/模块名（涂布检测、V角检测等）。运行期字段，不序列化。</summary>
+        [XmlIgnore]
+        public string T_ModuleName { get; set; } = "";
+
         /// <summary>缺陷等级</summary>
         [XmlIgnore]
         public int T_DefectLevel { get; set; } = 10000;

@@ -137,6 +137,12 @@ namespace Mef_VisionFrame
                     return false;
                 }
 
+                // 新布局只对新卷生效：升级时已存在的卷没有 marker，继续旧目录
+                if (_preparedFilmRollCreated)
+                {
+                    ImageStorageLayout.EnsureLayoutMarker(_preparedFilmRollPath);
+                }
+
                 UIDelegate.LightParamChange();
                 return true;
             }
@@ -788,9 +794,18 @@ namespace Mef_VisionFrame
             if (!created || string.IsNullOrEmpty(path)) return;
             try
             {
-                if (Directory.Exists(path) &&
-                    Directory.GetFileSystemEntries(path).Length == 0)
+                if (!Directory.Exists(path)) return;
+
+                string[] entries = Directory.GetFileSystemEntries(path);
+                // 新布局标记是在 PrepareFilmRoll 里写的；回滚时只有标记也要算空目录，
+                // 否则同名重试会被“目录已存在”拒绝
+                bool onlyMarker = entries.Length == 1 &&
+                                  string.Equals(Path.GetFileName(entries[0]), ImageStorageLayout.MarkerFileName,
+                                      StringComparison.OrdinalIgnoreCase);
+
+                if (entries.Length == 0 || onlyMarker)
                 {
+                    if (onlyMarker) File.Delete(entries[0]);
                     Directory.Delete(path, false);
                 }
             }
@@ -847,7 +862,7 @@ namespace Mef_VisionFrame
                     AppLog.Info("五金单步：已丢弃 " + inFlight + " 片仿真在途令牌。");
                 }
 
-                // 上一步的残留组先清掉，否则新帧号会被“尺寸帧号错位”挡住
+                // 上一步的残留组先清掉：单步换了新帧号，旧组没人消费，留着只会被 TTL 清扫补 NG
                 ClearSizeGroups();
 
                 bool backlog = CountFrameBacklog() > 0;

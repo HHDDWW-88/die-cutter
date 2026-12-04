@@ -154,6 +154,9 @@ namespace Frame_Core
         //图像保存参数
         public NewImageSaveParamer M_NewImageSaveParamer = new NewImageSaveParamer();
 
+        /// <summary>生产图片抽样服务：每相机独立计数，换卷/改配置时 ResetAll。</summary>
+        public ImageSamplingService ImageSampler = new ImageSamplingService();
+
         //光源参数
         public LightControllerParam M_LightControllerParam = new LightControllerParam();
 
@@ -453,6 +456,7 @@ namespace Frame_Core
                 // 状态栏的磁盘检查与"磁盘设置"菜单都会直接解引用 driveParameter。
                 driveParameter = driveParameter.Read() as DriveParameter;
                 if (driveParameter == null) driveParameter = new DriveParameter();
+                ImageRetentionPolicy.Normalize(driveParameter);
 
 
 
@@ -723,6 +727,9 @@ namespace Frame_Core
                         slaveMachineManager.SendHeartPath = Path.Combine(strPath, "主副机发送记录-心跳MarkingSoftwareHeartbeatRecord.ini");
                         slaveMachineManager.SendDBPath = Path.Combine(strPath, "主副机发送记录-打标MarkingSoftwareMarkingRecord.ini");
                     }
+
+                    // 换卷后抽样计数/帧缓存不能跨卷沿用
+                    ImageSampler.ResetAll();
 
                     return true;
                 }

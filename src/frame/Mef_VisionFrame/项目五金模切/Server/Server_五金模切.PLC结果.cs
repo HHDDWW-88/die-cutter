@@ -170,7 +170,7 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>
-        /// 只有"通道暂停"类告警提供重试：尺寸帧号错位这类靠下一帧自动恢复，
+        /// 只有"通道暂停"类告警提供重试：尺寸重复帧这类靠下一帧自动恢复，
         /// 给它们挂重试按钮会让人以为必须手动干预。
         /// </summary>
         private static Action BuildRetryAction(string key)

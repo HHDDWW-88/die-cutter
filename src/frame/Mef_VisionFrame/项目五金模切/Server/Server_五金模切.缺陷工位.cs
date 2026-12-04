@@ -132,11 +132,13 @@ namespace Mef_VisionFrame
             // 本帧出现过的类名：帧结束后只清“没出现的类”，待检类不在当帧被打断
             HashSet<string> seenNames = new HashSet<string>();
 
+            int defectIndex = 0;
             foreach (NgDefectResult item in items)
             {
                 try
                 {
                     if (item == null) continue;
+                    defectIndex++;
 
                     // 与激光模切一致：判定与落盘前统一取两位小数，
                     // 否则浮点尾数会把刚好在阈值上的样本判反
@@ -184,19 +186,38 @@ namespace Mef_VisionFrame
 
                     item.T_IsReview = isReview;
 
-                    if (isReview)
+                    bool newLayout = ImageStorageLayout.IsNewLayout(Project.Instance.paramPathSet.ProductMojuanPath);
+                    ImageVerdict verdict = isReview
+                        ? ImageVerdict.待检
+                        : (isNg && craft == null)
+                            ? ImageVerdict.无工艺
+                            : isNg ? ImageVerdict.NG : ImageVerdict.OK;
+
+                    if (newLayout)
                     {
-                        item.T_Path = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "缺陷小图", "待检", name);
-                        if (result.ReviewHits == null) result.ReviewHits = new List<ReviewHit>();
-                        result.ReviewHits.Add(new ReviewHit { Name = name, Craft = reviewCraft });
-                    }
-                    else if (isNg && craft == null)
-                    {
-                        item.T_Path = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "缺陷小图", "无工艺", name);
+                        item.T_Path = ImageStorageLayout.GetImageDirectory(
+                            Project.Instance.paramPathSet.ProductMojuanPath, camIndex, verdict);
                     }
                     else
                     {
-                        item.T_Path = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "缺陷小图", isNg ? "NG" : "OK", name);
+                        if (isReview)
+                        {
+                            item.T_Path = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "缺陷小图", "待检", name);
+                        }
+                        else if (isNg && craft == null)
+                        {
+                            item.T_Path = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "缺陷小图", "无工艺", name);
+                        }
+                        else
+                        {
+                            item.T_Path = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "缺陷小图", isNg ? "NG" : "OK", name);
+                        }
+                    }
+
+                    if (isReview)
+                    {
+                        if (result.ReviewHits == null) result.ReviewHits = new List<ReviewHit>();
+                        result.ReviewHits.Add(new ReviewHit { Name = name, Craft = reviewCraft });
                     }
 
                     item.T_IsSevere = isSevere;
@@ -204,9 +225,22 @@ namespace Mef_VisionFrame
                     item.T_IsNG = isNg;
                     item.T_nImgIndex = window?.m_nImageFrameID ?? 0;
                     item.T_iProductIndex = window?.m_nProductID ?? 0;
-                    item.T_FileName = item.T_nImgIndex.ToString().PadLeft(5, '0') + "_" + item.T_iProductIndex + "_"
-                                      + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff")
-                                      + $"(A[{item.Area}],W[{item.Width}],H[{item.Height}])";
+
+                    DateTime now = DateTime.Now;
+                    if (newLayout)
+                    {
+                        string newFileName = ImageStorageLayout.BuildDefectFileName(
+                            item.T_nImgIndex, item.T_iProductIndex, verdict,
+                            item.T_ModuleName, name, item.Area, item.Width, item.Height, defectIndex, now);
+                        item.T_FileName = Path.GetFileNameWithoutExtension(
+                            ImageStorageLayout.GuardPathLength(item.T_Path, newFileName + ".jpeg"));
+                    }
+                    else
+                    {
+                        item.T_FileName = item.T_nImgIndex.ToString().PadLeft(5, '0') + "_" + item.T_iProductIndex + "_"
+                                          + now.ToString("yyyy-MM-dd_HH-mm-ss-fff")
+                                          + $"(A[{item.Area}],W[{item.Width}],H[{item.Height}])";
+                    }
                     item.T_FileFormat = SaveImageTool.GetImageFormat(saveParam.NGImageSaveParamer.ImageFormat);
                     // 待检图始终落盘，不受“只存 NG/只存 OK”的保存模式限制
                     item.T_IsSave = isReview || saveParam.NGImageSaveParamer.IsSave;
@@ -314,9 +348,61 @@ namespace Mef_VisionFrame
             // 片级三态：NG > 待检 > OK
             result.IsReview = !result.IsNG && items.Any(p => p != null && p.T_IsReview);
 
+            // 待检台账：以“帧 + 相机”记一条，供人工复检和磁盘清理保护
+            if (result.IsReview && window != null && Data != null)
+            {
+                List<string> plugins = new List<string>();
+                List<string> classes = new List<string>();
+                List<string> paths = new List<string>();
+                foreach (NgDefectResult defect in items)
+                {
+                    if (defect == null || !defect.T_IsReview) continue;
+
+                    if (!string.IsNullOrEmpty(defect.T_ModuleName) && !plugins.Contains(defect.T_ModuleName))
+                        plugins.Add(defect.T_ModuleName);
+                    if (!string.IsNullOrEmpty(defect.ClassName) && !classes.Contains(defect.ClassName))
+                        classes.Add(defect.ClassName);
+                    if (!string.IsNullOrEmpty(defect.T_FileName))
+                        paths.Add(Path.Combine(defect.T_Path, defect.T_FileName + defect.T_FileFormat));
+                }
+
+                long frameId = window.m_nImageFrameID;
+                long productId = window.m_nProductID;
+                Data.PendingReviews.AppendCreated(new PendingReviewRecord
+                {
+                    RecordId = PendingReviewLedger.BuildRecordId(camName, frameId, productId),
+                    CreatedAt = DateTime.Now.ToString("yyyy-MM-dd_HH:mm:ss_fff"),
+                    RollName = GetRollName(),
+                    Station = ImageStorageLayout.GetStationDirectoryName(camIndex),
+                    Camera = camName,
+                    FrameId = frameId,
+                    ProductId = productId,
+                    Plugins = string.Join(";", plugins.ToArray()),
+                    Classes = string.Join(";", classes.ToArray()),
+                    ImagePaths = string.Join("|", paths.ToArray()),
+                    Rules = string.Join(";", DistinctReviewNames(result.ReviewHits).ToArray()),
+                    ImageStream = isAppearanceStation ? "EA图" : "原图"
+                });
+            }
+
             // 本帧没出现的类视为 OK，连续计数归零；出现过的类已按 NG/OK/待检分别处理
             ClearUnseenConsecutiveCounts(camIndex, seenNames);
             return result;
+        }
+
+        /// <summary>当前膜卷号（取生产路径最后一段）。</summary>
+        private static string GetRollName()
+        {
+            try
+            {
+                string path = Project.Instance.paramPathSet.ProductMojuanPath;
+                if (string.IsNullOrWhiteSpace(path)) return "";
+                return Path.GetFileName(path.TrimEnd('\\'));
+            }
+            catch
+            {
+                return "";
+            }
         }
 
         /// <summary>待检命中去重后的类名，供合片累计使用；保序，便于排查。</summary>
@@ -453,6 +539,7 @@ namespace Mef_VisionFrame
             }
 
             row.Add(new RowData() { dataStr = item.ClassName, resultType = resultType });
+            row.Add(new RowData() { dataStr = item.T_ModuleName, resultType = resultType });
             row.Add(new RowData() { dataStr = item.Area.ToString(), resultType = resultType });
             row.Add(new RowData() { dataStr = item.Width.ToString(), resultType = resultType });
             row.Add(new RowData() { dataStr = item.Height.ToString(), resultType = resultType });

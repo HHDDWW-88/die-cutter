@@ -65,6 +65,57 @@ namespace Frame_Core
             ImageSaveParamConfig config = VM.Paramer.ImageSaveConfigItems[index];
 
             RightConfigGrid.DataContext = config;
+            UpdateSamplingStats();
+        }
+
+        /// <summary>显示当前相机本小时的抽样计数，便于现场判断“为什么没图”。</summary>
+        private void UpdateSamplingStats()
+        {
+            try
+            {
+                int index = LeftItemsControl.SelectedIndex;
+                if (index < 0 || Project.Instance == null || Project.Instance.ImageSampler == null)
+                {
+                    SamplingStatsText.Text = "本小时抽样：-";
+                    return;
+                }
+
+                ImageSamplingStats stats = Project.Instance.ImageSampler.GetStats(index);
+                SamplingStatsText.Text = $"本小时抽样：尝试 {stats.Attempted}，保存 {stats.Saved}，抑制 {stats.Suppressed}";
+            }
+            catch
+            {
+                SamplingStatsText.Text = "本小时抽样：-";
+            }
+        }
+
+        /// <summary>把当前相机的抽样配置复制到所有相机，避免逐台重复设置。</summary>
+        private void ApplySamplingToAll_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                int index = LeftItemsControl.SelectedIndex;
+                if (index < 0 || VM.Paramer.ImageSaveConfigItems == null) return;
+                if (index >= VM.Paramer.ImageSaveConfigItems.Count) return;
+
+                ImageSamplingConfig source = VM.Paramer.ImageSaveConfigItems[index].SamplingParamer;
+                if (source == null) return;
+
+                foreach (ImageSaveParamConfig config in VM.Paramer.ImageSaveConfigItems)
+                {
+                    config.SamplingParamer = source.Clone();
+                }
+
+                VM.Paramer.Save();
+                UpdateSamplingStats();
+                MessageBox.Show("抽样配置已应用到全部相机。", "保存设置",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("应用到全部失败：" + ex.Message, "保存设置",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         private void Update_View()

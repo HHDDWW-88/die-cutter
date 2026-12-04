@@ -47,6 +47,7 @@ namespace MetalRunHarness
             TestHeartbeatState();
             TestSizeManualFrameId();
             TestSizeLateCameraKeepsGroup();
+            TestSizeStaleGroupNotBackfilled();
             TestLineScanIndependentCounters();
             TestLiveFramesStationScoped();
             TestFrameTiming();
@@ -654,6 +655,22 @@ namespace MetalRunHarness
             Check(sequencer.Acquire("右下") == 2, "迟到组：右下并入下一片");
             Check(sequencer.Acquire("左下") == 2, "迟到组：左下随下一片封组");
             Check(sequencer.Acquire("左上") == 3, "迟到组：封组后新号自增");
+        }
+
+        /// <summary>静默保护：旧组成员静默过久，本帧不能再回填，否则两片会被拼成一组且帧号相同。</summary>
+        private static void TestSizeStaleGroupNotBackfilled()
+        {
+            SizeFrameSequencer sequencer = new SizeFrameSequencer();
+            sequencer.MaxJoinIdleMilliseconds = 10;
+
+            Check(sequencer.Acquire("左上") == 1, "静默组：左上先到开组");
+            Thread.Sleep(40);
+            Check(sequencer.Acquire("左下") == 2, "静默组：超时后不回填旧组，另开新组");
+            Check(sequencer.LastWindowMissing == 2, "静默组：旧组按缺 2 路封组");
+            Check(sequencer.Acquire("右下") == 2, "静默组：右下并入新组");
+            Check(sequencer.Acquire("左上") == 2, "静默组：左上补齐新组");
+            Check(sequencer.LastWindowMissing == 0, "静默组：新组到齐");
+            Check(sequencer.Acquire("左上") == 3, "静默组：封组后新号自增");
         }
 
         /// <summary>上下线是两个独立工位：各自自增，互不读取、互不校验。</summary>

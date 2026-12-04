@@ -110,6 +110,10 @@ namespace Mef_VisionFrame
         {
             try
             {
+                // 序列器封组窗口与合并槽等待必须同源：两套超时不一致会让迟到帧在两边错号。
+                Frame_Core.业务参数类.五金模切帧序号.Size.WindowMilliseconds = ReadSizeWaitMs();
+                Frame_Core.业务参数类.五金模切帧序号.Size.MaxJoinIdleMilliseconds = ReadSizeMaxJoinIdleMs();
+
                 int frontSide = Data.Craft?.Get_GlobalVariableItem("FrontSideCount")?.Value.ToInt() ?? 0;
                 int backSide = Data.Craft?.Get_GlobalVariableItem("BackSideCount")?.Value.ToInt() ?? 0;
                 if (frontSide == 0 && backSide == 0)
@@ -614,37 +618,104 @@ namespace Mef_VisionFrame
             window.WindowName = camName;
             window.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"帧号：{window.m_nImageFrameID}" });
 
-            string fileName = window.m_nImageFrameID.ToString().PadLeft(5, '0') + "_" + window.m_nProductID + "_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff");
+            DateTime now = DateTime.Now;
+            string fileName;
 
             // 待检图单独目录，且始终保存：复检需要原图，不能受“只存 NG/只存 OK”的模式限制。
             // NG 与待检同时为真时按 NG 处理，避免同一片落两个目录。
             bool isReview = window.m_bIsReview && !window.m_bIsNG;
-            string imageDir = isReview
-                ? Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, subDir, "待检")
-                : Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, subDir);
-            string screenshotDir = isReview
-                ? Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, subDir + "截图", "待检")
-                : Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, subDir + "截图");
+            bool newLayout = ImageStorageLayout.IsNewLayout(Project.Instance.paramPathSet.ProductMojuanPath);
+
+            // 原图/大图在线扫判定产生前就要落盘，无法可靠归 OK/NG，统一进“中间图”；
+            // EA 图和尺寸图在判定之后投递，按待检/N/OK 归档。
+            bool isRollerCam = false;
+            CamRole role;
+            if (Project.Instance.baseProDevice != null &&
+                Project.Instance.baseProDevice.TryGetCamRole(camIndex, out role))
+            {
+                isRollerCam = role == CamRole.模切主相机 || role == CamRole.模切从相机;
+            }
+
+            bool isIntermediate = newLayout && !isReview && !window.m_bIsNG &&
+                                  flow != 图像流.EA图 && isRollerCam;
+
+            // 抽样只控制 OK/中间图；NG、待检始终保存，缺陷小图不抽样。
+            ImageSamplingConfig sampling = saveParam.SamplingParamer;
+            bool samplingActive = sampling.Enabled &&
+                                  sampling.Mode != ImageSamplingMode.关闭 &&
+                                  (!isIntermediate || sampling.SampleIntermediate);
+            bool sampledByRule = false;
+            if (samplingActive && !isReview && !window.m_bIsNG)
+            {
+                sampledByRule = Project.Instance.ImageSampler.ShouldSave(
+                    camIndex, window.m_nImageFrameID, isIntermediate, sampling, now);
+            }
+
+            bool sampledForName = samplingActive && sampledByRule;
+            bool imageSampleAllow = !samplingActive || sampledByRule;
+            bool screenshotSampleAllow = !sampling.SampleScreenshot || !samplingActive
+                ? true
+                : sampledByRule;
+
+            string imageDir;
+            string screenshotDir;
+            string screenshotFileName;
+
+            if (newLayout)
+            {
+                ImageVerdict verdict = isReview
+                    ? ImageVerdict.待检
+                    : window.m_bIsNG
+                        ? ImageVerdict.NG
+                        : isIntermediate ? ImageVerdict.中间图 : ImageVerdict.OK;
+
+                ImageStream stream = flow == 图像流.大图
+                    ? ImageStream.大图
+                    : flow == 图像流.EA图 ? ImageStream.EA图 : ImageStream.原图;
+
+                imageDir = ImageStorageLayout.GetImageDirectory(
+                    Project.Instance.paramPathSet.ProductMojuanPath, camIndex, verdict);
+                screenshotDir = imageDir;
+
+                fileName = ImageStorageLayout.BuildImageFileName(
+                    window.m_nImageFrameID, window.m_nProductID, stream, verdict, sampledForName, now);
+                screenshotFileName = ImageStorageLayout.BuildScreenshotFileName(
+                    window.m_nImageFrameID, window.m_nProductID, stream, verdict, sampledForName, now);
+
+                // GuardPathLength 按带扩展名的完整路径估算；Halcon 落盘时会自动补扩展名
+                fileName = Path.GetFileNameWithoutExtension(
+                    ImageStorageLayout.GuardPathLength(imageDir, fileName + ".jpeg"));
+                screenshotFileName = Path.GetFileNameWithoutExtension(
+                    ImageStorageLayout.GuardPathLength(screenshotDir, screenshotFileName + ".jpeg"));
+            }
+            else
+            {
+                // 旧布局逐字符保持原样，升级时正在生产的卷继续按旧目录写
+                fileName = window.m_nImageFrameID.ToString().PadLeft(5, '0') + "_" + window.m_nProductID + "_" + now.ToString("yyyy-MM-dd_HH-mm-ss-fff");
+                imageDir = isReview
+                    ? Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, subDir, "待检")
+                    : Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, subDir);
+                screenshotDir = isReview
+                    ? Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, subDir + "截图", "待检")
+                    : Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, subDir + "截图");
+                screenshotFileName = fileName;
+            }
 
             window.m_imageSavePathInfo.Path = imageDir;
             window.m_imageSavePathInfo.FileName = fileName;
             window.m_imageSavePathInfo.FileFormat = imageFormat;
             window.m_imageSavePathInfo.IsShow = isShow;
-            window.m_imageSavePathInfo.IsSave = isReview || SaveImageTool.GetIsSave(saveMode, window.m_bIsNG);
+            window.m_imageSavePathInfo.IsSave = isReview ||
+                (SaveImageTool.GetIsSave(saveMode, window.m_bIsNG) &&
+                 (window.m_bIsNG || imageSampleAllow));
 
             window.m_imageSavePathInfo.ScreenshotPath = screenshotDir;
-            window.m_imageSavePathInfo.ScreenshotFileName = fileName;
+            window.m_imageSavePathInfo.ScreenshotFileName = screenshotFileName;
             window.m_imageSavePathInfo.ScreenshotFileFormat = saveParam.ScreenshotSaveParamer.ImageFormat;
             window.m_imageSavePathInfo.IsHighDefinitionCapture = saveParam.ScreenshotSaveParamer.IsHighDefinitionCapture;
-            window.m_imageSavePathInfo.IsScreenshot = isReview
-                || SaveImageTool.GetIsSave(saveParam.ScreenshotSaveParamer.SaveMode, window.m_bIsNG);
-
-            // 临时验证日志：确认 EA 窗口实际收到的图是裁剪图还是拼图前小图。验证完成后删除。
-            if (flow == 图像流.EA图 && window.m_hImage != null && window.m_hImage.IsInitialized())
-            {
-                HOperatorSet.GetImageSize(window.m_hImage, out HTuple traceWidth, out HTuple traceHeight);
-                AppLog.Info($"【EA图验证】EA投递 cam{camIndex} 帧{window.m_nImageFrameID} EA{window.m_nProductID} 尺寸{traceWidth.I}x{traceHeight.I}");
-            }
+            window.m_imageSavePathInfo.IsScreenshot = isReview ||
+                (SaveImageTool.GetIsSave(saveParam.ScreenshotSaveParamer.SaveMode, window.m_bIsNG) &&
+                 (window.m_bIsNG || screenshotSampleAllow));
 
             showQueue.DataQueue.Enqueue(window);
         }
