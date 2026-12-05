@@ -1,5 +1,6 @@
 using Frame_Core.业务参数类;
 using FrameCommunity.Data;
+using HalconDotNet;
 using LogTool;
 
 namespace Frame_Core.业务类
@@ -42,6 +43,7 @@ namespace Frame_Core.业务类
         {
             if (EnqueueEAImage(param, image))
             {
+                TraceEaImageFlow("EA入队", camID, image);
                 param.semaphoreSlim.Release();
                 return true;
             }
@@ -76,6 +78,24 @@ namespace Frame_Core.业务类
                 param.imageEAInfos.RemoveAt(0);
                 return true;
             }
+        }
+
+        /// <summary>
+        /// 临时验证日志：记录 EA 图实际像素尺寸。
+        /// 正常裁剪图高度约等于 PieHeight*CropHeightScale；拼图前小图高度等于单帧（当前配置 5000）。
+        /// 验证完成后删除。
+        /// </summary>
+        private static void TraceEaImageFlow(string 方向, int camID, ImageInfo image)
+        {
+            if (image == null) return;
+            int width = 0, height = 0;
+            if (image.ho_image != null && image.ho_image.IsInitialized())
+            {
+                HOperatorSet.GetImageSize(image.ho_image, out HTuple w, out HTuple h);
+                width = w.I;
+                height = h.I;
+            }
+            AppLog.Info($"【EA图验证】{方向} cam{camID} 帧{image.image_ID} EA{image.EAID} NgType{image.NgType} 尺寸{width}x{height} 编码器{image.nFirstLineEncoderCount}-{image.nLastLineEncoderCount} 描述:{image.ImageDescription}");
         }
     }
 }

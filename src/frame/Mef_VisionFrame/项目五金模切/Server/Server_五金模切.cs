@@ -639,6 +639,13 @@ namespace Mef_VisionFrame
             window.m_imageSavePathInfo.IsScreenshot = isReview
                 || SaveImageTool.GetIsSave(saveParam.ScreenshotSaveParamer.SaveMode, window.m_bIsNG);
 
+            // 临时验证日志：确认 EA 窗口实际收到的图是裁剪图还是拼图前小图。验证完成后删除。
+            if (flow == 图像流.EA图 && window.m_hImage != null && window.m_hImage.IsInitialized())
+            {
+                HOperatorSet.GetImageSize(window.m_hImage, out HTuple traceWidth, out HTuple traceHeight);
+                AppLog.Info($"【EA图验证】EA投递 cam{camIndex} 帧{window.m_nImageFrameID} EA{window.m_nProductID} 尺寸{traceWidth.I}x{traceHeight.I}");
+            }
+
             showQueue.DataQueue.Enqueue(window);
         }
 
