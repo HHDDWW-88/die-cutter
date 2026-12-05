@@ -49,6 +49,12 @@ namespace Frame_Core
         /// <summary>当前是否正在执行 ExecuteProcess。结束膜卷等待它变 false。</summary>
         private volatile bool m_Executing = false;
 
+        /// <summary>连续执行失败次数；成功一次清零。达到阈值后流程停泊，避免最高优先级线程空转刷日志。</summary>
+        private int m_ConsecutiveExecutionFailures;
+
+        /// <summary>累计失败计数：StepOnce 用它判断本次单步是否实际失败。</summary>
+        private int m_LastExecutionFailureCount;
+
         /// <summary>
         /// 停泊信号：线程处于“不执行任何流程”的等待状态时为 true，即将执行前清除。
         /// WaitIdle 用它消除“已判定不挂起、尚未置 m_Executing”之间的竞态窗口。
@@ -126,6 +132,8 @@ namespace Frame_Core
             // 重新启动意味着退出暂停态；否则上一轮暂停会把新一轮启动卡住
             m_Suspended = false;
             m_ThreadStatus = true;
+            // 人工重新开始后允许重新累计失败，避免上一轮停泊阈值把下一轮一上来就压死
+            m_ConsecutiveExecutionFailures = 0;
             m_AutoResetEvent.Set();
         }
 
@@ -160,6 +168,7 @@ namespace Frame_Core
                 m_StepDone.Reset();
             }
 
+            int failuresBefore = System.Threading.Volatile.Read(ref m_LastExecutionFailureCount);
             m_AutoResetEvent.Set();
             bool ok = m_StepDone.WaitOne(timeoutMs <= 0 ? 5000 : timeoutMs);
 
@@ -169,8 +178,11 @@ namespace Frame_Core
                 {
                     if (m_StepPending > 0) m_StepPending--;
                 }
+                return false;
             }
-            return ok;
+
+            // 执行入口已吃掉异常并记录失败；单步不能把“抛过异常”当成成功返回
+            return System.Threading.Volatile.Read(ref m_LastExecutionFailureCount) == failuresBefore;
         }
 
         /// <summary>等待当前 ExecuteProcess 结束。用于结束膜卷/回滚前确认没有在途帧。</summary>
@@ -352,9 +364,56 @@ namespace Frame_Core
         /// </summary>
         public void ExecuteProcess()
         {
-            if (m_eventRUNProcess != null)
+            DelegateRUNProcess handler = m_eventRUNProcess;
+            if (handler == null) return;
+
+            try
             {
-                m_eventRUNProcess(process);
+                handler(process);
+                m_ConsecutiveExecutionFailures = 0;
+            }
+            catch (OutOfMemoryException ex)
+            {
+                // 内存已不可信：记录后交给进程看门狗重启，不在坏状态下继续跑
+                Log4netRecord.ErrorLog.Error("流程执行内存不足，准备由外部看门狗重启：" + ex);
+                throw;
+            }
+            catch (Exception ex)
+            {
+                int failures = ++m_ConsecutiveExecutionFailures;
+                System.Threading.Interlocked.Increment(ref m_LastExecutionFailureCount);
+
+                // 限流：连续异常时最高优先级线程每 5ms 就会回来一次，不能每次都写完整堆栈
+                if (failures <= 3 || failures == 20)
+                {
+                    Log4netRecord.ErrorLog.Error(
+                        string.Format("流程 {0} 执行异常（连续第 {1} 次）：", ProcessNameSafe()), ex);
+                }
+
+                if (failures >= 20)
+                {
+                    // 停泊而不是 Thread.Abort：保留线程对象、可诊断，结束膜卷仍能走正常清场流程
+                    m_ThreadStatus = false;
+                    RunMode = RunMode.None;
+                    Log4netRecord.ErrorLog.Error(
+                        string.Format("流程 {0} 连续异常 {1} 次，已停泊，请结束膜卷或重启软件。",
+                            ProcessNameSafe(), failures));
+                }
+            }
+        }
+
+        /// <summary>日志用流程名；process 未装配完整时也不能让兜底路径再抛。</summary>
+        private string ProcessNameSafe()
+        {
+            try
+            {
+                return process != null && process.processInfo != null
+                    ? process.processInfo.ProcessName
+                    : "(未知流程)";
+            }
+            catch
+            {
+                return "(未知流程)";
             }
         }
 

@@ -49,13 +49,22 @@ namespace Frame_Core.业务参数类
         private sealed class StationBuffer
         {
             /// <summary>本代际已 Begin 过的帧号：尺寸三路重复 Register、迟到路都靠它去重。</summary>
-            public readonly HashSet<int> Begun = new HashSet<int>();
+            public readonly FrameWindow<int, bool> Begun = new FrameWindow<int, bool>();
 
             /// <summary>已开始、尚未认领结论的帧。</summary>
-            public readonly Dictionary<int, long> Open = new Dictionary<int, long>();
+            public readonly FrameWindow<int, long> Open = new FrameWindow<int, long>();
 
             /// <summary>视觉线程已取图、尚未认领结论的帧；尺寸三路同号只记第一路。</summary>
-            public readonly Dictionary<int, long> OpenProcess = new Dictionary<int, long>();
+            public readonly FrameWindow<int, long> OpenProcess = new FrameWindow<int, long>();
+
+            /// <summary>窗口淘汰计数：持续增长说明迟到窗口不够或存在漏 End 的帧。</summary>
+            public int EvictedOpenCount;
+
+            public StationBuffer()
+            {
+                Open.OnEvicted = delegate(int key, long value) { EvictedOpenCount++; };
+                OpenProcess.OnEvicted = delegate(int key, long value) { EvictedOpenCount++; };
+            }
 
             public readonly int[] FrameIds = new int[WindowCapacity];
             public readonly double[] ElapsedMs = new double[WindowCapacity];
@@ -108,6 +117,7 @@ namespace Frame_Core.业务参数类
                 FirstCompletedStartMs = 0;
                 CompletionHead = 0;
                 CompletionCount = 0;
+                EvictedOpenCount = 0;
                 Version++;
             }
         }
@@ -171,9 +181,9 @@ namespace Frame_Core.业务参数类
                 if (_suspended) return;
 
                 StationBuffer buffer = BufferOf(station);
-                if (!buffer.Begun.Add(frameId)) return;
+                if (!buffer.Begun.TryAdd(frameId, true)) return;
 
-                buffer.Open[frameId] = MonotonicClock.NowMs();
+                buffer.Open.TryAdd(frameId, MonotonicClock.NowMs());
             }
         }
 
@@ -194,7 +204,7 @@ namespace Frame_Core.业务参数类
                 // 只对仍在途的帧登记：已结算或换代清掉的旧帧不参与。
                 if (!buffer.Open.ContainsKey(frameId)) return;
                 if (buffer.OpenProcess.ContainsKey(frameId)) return;
-                buffer.OpenProcess[frameId] = MonotonicClock.NowMs();
+                buffer.OpenProcess.TryAdd(frameId, MonotonicClock.NowMs());
             }
         }
 

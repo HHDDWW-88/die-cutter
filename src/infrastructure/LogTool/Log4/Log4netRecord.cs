@@ -39,6 +39,25 @@ namespace LogTool
         public static log4net.ILog RunLog = log4net.LogManager.GetLogger(LogTypeEnum.RunLog.ToString());//记录日志
 
         /// <summary>
+        /// 日志系统自身失败的界面出口。LogTool 不能反向引用 Frame_Core，
+        /// 由宿主启动时接到统一告警；未接线时退回原弹窗。
+        /// </summary>
+        public static Action<string, Exception> ErrorNotifier { get; set; }
+
+        /// <summary>日志初始化/换路径异常的出口：优先告警，未接线才弹窗。</summary>
+        private static void NotifyLogFailure(string context, Exception ex)
+        {
+            Action<string, Exception> handler = ErrorNotifier;
+            if (handler != null)
+            {
+                try { handler(context, ex); return; }
+                catch { }
+            }
+
+            System.Windows.Forms.MessageBox.Show(ex == null ? context : ex.ToString());
+        }
+
+        /// <summary>
         /// 设置日志
         /// </summary>
         public static log4net.ILog SetLog = log4net.LogManager.GetLogger(LogTypeEnum.SetLog.ToString());//记录日志
@@ -70,7 +89,7 @@ namespace LogTool
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                NotifyLogFailure("初始化 Log4net 失败", ex);
             }
         }
 
@@ -94,7 +113,7 @@ namespace LogTool
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                NotifyLogFailure("初始化生产数据日志失败", ex);
             }
 
         }
@@ -114,7 +133,7 @@ namespace LogTool
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                NotifyLogFailure("切换生产数据日志路径失败", ex);
             }
         }
     }

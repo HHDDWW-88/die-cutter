@@ -112,14 +112,20 @@ namespace Frame_Core
                         }
                         else
                         {
-                            MessageBox.Show(strCamreaName + "图像来源为空");
+                            Frame_Core.业务类.AlertCenter.Raise(
+                                "图像来源为空_" + strCamreaName, "图像来源为空",
+                                strCamreaName + "图像来源为空",
+                                Frame_Core.业务类.AlertPriority.Error);
                         }
 
                     }
                     catch (Exception ee)
                     {
 
-                        MessageBox.Show(strCamreaName + "图像来源为空:" + ee.ToString());
+                        Frame_Core.业务类.AlertCenter.Raise(
+                            "图像来源异常_" + strCamreaName, "图像来源异常",
+                            strCamreaName + "图像来源为空:" + ee,
+                            Frame_Core.业务类.AlertPriority.Error);
                     }
 
 
@@ -164,12 +170,18 @@ namespace Frame_Core
                         }
                         else
                         {
-                            MessageBox.Show(strCamreaName + "图像来源为空");
+                            Frame_Core.业务类.AlertCenter.Raise(
+                                "图像来源为空_" + strCamreaName, "图像来源为空",
+                                strCamreaName + "图像来源为空",
+                                Frame_Core.业务类.AlertPriority.Error);
                         }
                     }
                     catch (Exception ee)
                     {
-                        MessageBox.Show(strCamreaName + "图像来源为空:" + ee.ToString());
+                        Frame_Core.业务类.AlertCenter.Raise(
+                            "图像来源异常_" + strCamreaName, "图像来源异常",
+                            strCamreaName + "图像来源为空:" + ee,
+                            Frame_Core.业务类.AlertPriority.Error);
                     }
 
                 }

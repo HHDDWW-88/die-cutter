@@ -48,6 +48,13 @@ namespace Mef_VisionFrame
             Exception error = Project.Instance.InitError ?? unhandled;
             if (error != null)
             {
+                if (Simulation.SimBootstrap.IsSimulation)
+                {
+                    // 仿真无人值守：启动失败不能弹模态框，否则看门狗看到进程仍“响应”而不会重启
+                    try { LogTool.AppLog.Error("项目初始化失败：" + error); } catch { }
+                    return false;
+                }
+
                 // 初始化异常是程序问题，用户改配置救不回来，因此这是全流程仅剩的一个提示框。
                 MessageBox.Show(
                     "项目初始化失败，请把日志文件交给维护人员。" + Environment.NewLine

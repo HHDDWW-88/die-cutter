@@ -28,10 +28,7 @@ namespace Mef_VisionFrame
             // 帧号分配不再写结果点位：3 只表示“人工复检”，与 OK/NG 同一时机发布。
             // 帧分配只负责登记结算守卫，不再向结果队列投递任何值。
 
-            // 告警的界面出口。核心层只发事件，这里决定显示成非模态窗；
-            // 不订阅时告警只落日志，不会丢信息。
-            Frame_Core.业务类.五金模切告警.Raising -= OnAlertRaised;
-            Frame_Core.业务类.五金模切告警.Raising += OnAlertRaised;
+            // 告警由 AlertCenter 统一投递给界面（Form_告警），这里不再订阅/转投。
 
             // 流程异常放弃的帧由这里补 NG：核心层只报"这一帧没了"，补值由业务层决定
             Frame_Core.业务参数类.五金模切帧序号.FrameAbandoned -= OnFrameAbandoned;
@@ -148,25 +145,8 @@ namespace Mef_VisionFrame
             Frame_Core.业务类.五金模切告警.Raise(
                 Frame_Core.业务类.五金模切告警.帧结算异常,
                 "帧结算异常",
-                $"帧 {frameId} 未产生结论（{reason}），已按 NG 回传。");
-        }
-
-        /// <summary>
-        /// 告警的跨线程投递。告警点分布在相机回调线程、视觉线程、发布器线程，
-        /// 而窗体只能在 UI 线程创建——这里统一转一次，不让调用方各自处理。
-        /// </summary>
-        private void OnAlertRaised(string key, string title, string message)
-        {
-            System.Windows.Forms.Form main =
-                System.Windows.Forms.Application.OpenForms.Count > 0
-                    ? System.Windows.Forms.Application.OpenForms[0]
-                    : null;
-            if (main == null) return;
-
-            Action retry = BuildRetryAction(key);
-            Action show = () => Form_五金告警.ShowAlert(key, title, message, retry);
-            if (main.InvokeRequired) main.BeginInvoke(show);
-            else show();
+                $"帧 {frameId} 未产生结论（{reason}），已按 NG 回传。",
+                Frame_Core.业务类.AlertPriority.Error);
         }
 
         /// <summary>

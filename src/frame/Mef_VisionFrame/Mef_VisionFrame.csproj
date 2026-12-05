@@ -467,9 +467,10 @@
     <Compile Include="项目工厂\View\RunStateChip.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="项目五金模切\View\Form_五金告警.cs">
+    <Compile Include="View\Form_告警.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Diagnostics\UnattendedGuard.cs" />
     <Compile Include="项目五金模切\ViewModel\VM_五金模切.cs" />
     <Compile Include="项目五金模切\View\UC_五金模切.cs">
       <SubType>UserControl</SubType>

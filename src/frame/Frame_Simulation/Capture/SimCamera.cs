@@ -148,12 +148,15 @@ namespace Frame_Simulation.Capture
                 thread = _grabThread;
                 stop = _stopEvent;
                 _grabThread = null;
-                _stopEvent = null;
+                // 不在这里清 _stopEvent / Dispose：采集线程可能仍阻塞在 WaitOne。
+                // 由 GrabLoop 退出时自行释放，避免 Join 超时后线程访问已释放句柄。
             }
 
-            if (stop != null) stop.Set();
+            if (stop != null)
+            {
+                try { stop.Set(); } catch (ObjectDisposedException) { }
+            }
             if (thread != null && thread.IsAlive) thread.Join(2000);
-            if (stop != null) stop.Dispose();
             return true;
         }
 
@@ -194,22 +197,42 @@ namespace Frame_Simulation.Capture
             lock (_sync) { stop = _stopEvent; }
             if (stop == null) return;
 
-            while (!stop.WaitOne(0))
+            try
             {
-                if (!WaitForTurn(stop)) break;
-
-                // 未运行时不产图：等价于真机"没有触发信号"，自然不会进队列、不会记录。
-                Func<bool> trigger = TriggerWhen;
-                if (trigger != null && !trigger()) continue;
-
-
-                try
+                while (!stop.WaitOne(0))
                 {
-                    PushOneFrame();
+                    if (!WaitForTurn(stop)) break;
+
+                    // 未运行时不产图：等价于真机"没有触发信号"，自然不会进队列、不会记录。
+                    Func<bool> trigger = TriggerWhen;
+                    if (trigger != null && !trigger()) continue;
+
+                    try
+                    {
+                        PushOneFrame();
+                    }
+                    catch (Exception ex)
+                    {
+                        Record(Log.SimRecordKind.Error, "取图异常：" + ex.Message);
+                    }
                 }
-                catch (Exception ex)
+            }
+            catch (ObjectDisposedException)
+            {
+                // 停止期间的正常竞态：事件已关闭，线程退出即可
+            }
+            catch (Exception ex)
+            {
+                // 后台线程未处理异常会终止进程；采集链路的异常必须兜住
+                Record(Log.SimRecordKind.Error, "采集线程异常：" + ex);
+            }
+            finally
+            {
+                // 事件由采集线程自己释放，避免 StopGrabImage 在 Join 超时后提前 Dispose
+                try { stop.Dispose(); } catch { }
+                lock (_sync)
                 {
-                    Record(Log.SimRecordKind.Error, "取图异常：" + ex.Message);
+                    if (ReferenceEquals(_stopEvent, stop)) _stopEvent = null;
                 }
             }
         }

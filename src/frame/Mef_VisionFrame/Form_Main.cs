@@ -250,6 +250,16 @@ namespace Mef_VisionFrame
                 base.WndProc(ref m);
             }
         }
+        /// <summary>
+        /// 主窗体显示后再挂告警展示器：此时句柄已创建，早于启动阶段产生的 pending 告警
+        /// 也能在这里补显示；非模态窗以主界面为 owner，始终位于主界面之上。
+        /// </summary>
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            Form_告警.Attach(this);
+        }
+
         private void Form_Main_FormClosing(object sender, FormClosingEventArgs e)
         {
             try

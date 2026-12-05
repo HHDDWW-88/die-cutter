@@ -61,7 +61,7 @@ namespace Mef_VisionFrame
 
                 // 换卷也视为新卷：清旧告警并恢复仿真断链位，避免新卷继续按断开状态写失败。
                 ClearOverflowAlertSuppression();
-                Form_五金告警.CloseAll();
+                Frame_Core.业务类.AlertCenter.DismissAll();
                 RestoreSimulationPlcLinkForNewRoll();
 
                 // Is_MojuanStart 仍为 true，统计落旧卷路径

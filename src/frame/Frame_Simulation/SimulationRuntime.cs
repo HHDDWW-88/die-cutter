@@ -197,6 +197,9 @@ namespace Frame_Simulation
             Recorder = new SimRecorder(config.RecorderCapacity);
             Pacer = new FramePacer(config.CapacityPerMinute);
             Orchestrator = new SimTriggerOrchestrator();
+            // 定时器/令牌异常的出口：记录到仿真通道，不在线程池上抛未处理异常
+            Orchestrator.OnFault = message =>
+                Recorder.Cam(SimRecordKind.Warning, "[编排]", message);
             Cameras = new List<SimCamera>();
         }
 

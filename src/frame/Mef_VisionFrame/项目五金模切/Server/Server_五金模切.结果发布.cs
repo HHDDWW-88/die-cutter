@@ -56,7 +56,8 @@ namespace Mef_VisionFrame
                 _resultPublisher = new PlcResultPublisher(
                     AllResultChannels,
                     TryWriteResult,
-                    (key, title, message) => 五金模切告警.Raise(key, title, message),
+                    (key, title, message) => 五金模切告警.Raise(key, title, message,
+                        Frame_Core.业务类.AlertPriority.Error, BuildRetryAction(key)),
                     message => AppLog.Error(message));
                 return _resultPublisher.Start();
             }
@@ -72,7 +73,7 @@ namespace Mef_VisionFrame
             {
                 channel.Resume();
                 五金模切告警.Dismiss("PLC发布暂停_" + channel.Name);
-                Form_五金告警.CloseByKey("PLC发布暂停_" + channel.Name);
+                Frame_Core.业务类.AlertCenter.Dismiss("PLC发布暂停_" + channel.Name);
             }
 
             ClearOverflowAlertSuppression();
@@ -220,7 +221,7 @@ namespace Mef_VisionFrame
             {
                 string key = "PLC结果队列溢出_" + channel.Name;
                 五金模切告警.Dismiss(key);
-                Form_五金告警.CloseByKey(key);
+                Frame_Core.业务类.AlertCenter.Dismiss(key);
             }
 
             _resultPublisher?.Notify();
@@ -236,7 +237,7 @@ namespace Mef_VisionFrame
             {
                 string key = "PLC结果队列溢出_" + channel.Name;
                 五金模切告警.Dismiss(key);
-                Form_五金告警.CloseByKey(key);
+                Frame_Core.业务类.AlertCenter.Dismiss(key);
             }
         }
     }

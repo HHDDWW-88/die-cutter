@@ -21,6 +21,12 @@ namespace Frame_Core
         private static CsvWriter writer2 = new CsvWriter(5000, 30000) {IsAppend=false };
 
         /// <summary>
+        /// 过程数据写盘总开关。仿真长跑默认关闭（由 SimBootstrap 按 SimulationConfig 设置），
+        /// 避免单卷 72h 写满磁盘；生产默认保持开启。所有公共写入方法首行检查，调用点不再各自判断。
+        /// </summary>
+        public static volatile bool WriteEnabled = true;
+
+        /// <summary>
         /// 写CSV操作生产数据
         /// </summary>    
         /// <param name="PATH">路径文件夹</param>
@@ -29,6 +35,8 @@ namespace Frame_Core
         /// <param name="source">来源</param>
         public static void WriteData_CSV(string PATH, string[] dataTitles, List<string[]> data, string source)
         {
+
+            if (!WriteEnabled) return;
 
             string fileFullPath = PATH;//csv文件路径
             if (!fileFullPath.Contains(".csv"))
@@ -94,6 +102,8 @@ namespace Frame_Core
         /// <param name="source">来源</param>
         public static void WriteData_CSV(string PATH, string[] dataTitles, List<RowData[]> data, string source)
         {
+
+            if (!WriteEnabled) return;
 
             string fileFullPath = PATH;//csv文件路径
             if (!fileFullPath.Contains(".csv"))
@@ -161,6 +171,8 @@ namespace Frame_Core
         public static void WriteData_CSV(string PATH, string[] dataTitles, List<List<RowData>> data, string source)
         {
 
+            if (!WriteEnabled) return;
+
             string fileFullPath = PATH;//csv文件路径
             if (!fileFullPath.Contains(".csv"))
             {
@@ -227,6 +239,8 @@ namespace Frame_Core
         public static void WriteData_CSV(string PATH, string[] dataTitles, RowData[] data, string source)
         {
 
+            if (!WriteEnabled) return;
+
             string fileFullPath = PATH;//csv文件路径
             if (!fileFullPath.Contains(".csv"))
             {
@@ -288,6 +302,8 @@ namespace Frame_Core
         /// <param name="source">来源</param>
         public static void WriteData_CSV(string PATH, string[] dataTitles, string[] data, string source)
         {
+
+            if (!WriteEnabled) return;
 
             string fileFullPath = PATH;//csv文件路径
             if (!fileFullPath.Contains(".csv"))
@@ -352,6 +368,8 @@ namespace Frame_Core
         {
             lock (lock_write)
             {
+                if (!WriteEnabled) return;
+
                 string fileFullPath = PATH;//csv文件路径
                 if (!fileFullPath.Contains(".csv"))
                 {
@@ -416,6 +434,8 @@ namespace Frame_Core
         {
             lock (lock_write1)
             {
+                if (!WriteEnabled) return;
+
                 string fileFullPath = PATH;//csv文件路径
                 if (!fileFullPath.Contains(".csv"))
                 {
@@ -477,6 +497,8 @@ namespace Frame_Core
         /// <param name="source">来源</param>
         public static void WriteData_CSV(string PATH, List<string[]> data, string source)
         {
+
+            if (!WriteEnabled) return;
 
             string fileFullPath = PATH;//csv文件路径
             if (!fileFullPath.Contains(".csv"))
@@ -543,6 +565,8 @@ namespace Frame_Core
 
         public static void WriteData_CSV2(string PATH, List<string[]> data, string source)
         {
+
+            if (!WriteEnabled) return;
 
             string fileFullPath = PATH;//csv文件路径
             if (!fileFullPath.Contains(".csv"))
@@ -1009,7 +1033,8 @@ namespace Frame_Core
     //    {
     //        lock (lock_write)
     //        {
-    //            string fileFullPath = PATH;//csv文件路径
+
+    //        string fileFullPath = PATH;//csv文件路径
     //            if (!fileFullPath.Contains(".csv"))
     //            {
     //                fileFullPath = fileFullPath + ".csv";//csv文件路径
@@ -1099,7 +1124,8 @@ namespace Frame_Core
     //    {
     //        lock (lock_write1)
     //        {
-    //            string fileFullPath = PATH;//csv文件路径
+
+    //        string fileFullPath = PATH;//csv文件路径
     //            if (!fileFullPath.Contains(".csv"))
     //            {
     //                fileFullPath = fileFullPath + ".csv";//csv文件路径

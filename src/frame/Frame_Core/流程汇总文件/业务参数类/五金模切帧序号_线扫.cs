@@ -52,7 +52,11 @@ namespace Frame_Core.业务参数类
         private static void NotifyDownAccepted(int frameId)
         {
             Action<int> handler = DownFrameAssigned;
-            if (handler != null) handler(frameId);
+            if (handler == null) return;
+
+            // 回调在相机取图线程上执行：编排器异常不能沿回调链抛到 SimCamera 外层
+            try { handler(frameId); }
+            catch (Exception ex) { LogTool.AppLog.Error("下线产品令牌通知失败：" + ex); }
         }
 
         /// <summary>换卷/复位：两个工位各自归零，重新从 1 开始。</summary>

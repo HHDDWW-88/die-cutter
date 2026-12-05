@@ -67,6 +67,20 @@ namespace Frame_Simulation.Capture
         private readonly ManualResetEvent _stop = new ManualResetEvent(false);
         private readonly object _sync = new object();
 
+        /// <summary>在途产品/令牌上限。上限是护栏，不是背压：尺寸停摆时丢新令牌并告警，避免无界增长。</summary>
+        public const int ProductQueueCapacity = 10000;
+        private int _droppedProducts;
+        private long _lastDropLogAtMs;
+        private volatile bool _disposed;
+
+        /// <summary>异常出口。由 SimulationRuntime 注入记录器；不注入时只静默兜底，仍不终止线程。</summary>
+        public Action<string> OnFault { get; set; }
+
+        public int DroppedProducts
+        {
+            get { return System.Threading.Volatile.Read(ref _droppedProducts); }
+        }
+
         private Thread _tickThread;
         private int _intervalMs = 2000;
 
@@ -211,6 +225,15 @@ namespace Frame_Simulation.Capture
 
             lock (_sync)
             {
+                if (_disposed) return;
+
+                // 上限只防定时器停摆/异常时的无界增长；正常深度 ≈ 尺寸延时 / 节拍
+                if (_pending.Count >= ProductQueueCapacity)
+                {
+                    DropProduct("下线令牌积压已达上限，丢弃新令牌");
+                    return;
+                }
+
                 // 送达时刻从"下线接受"起算，不引用上线触发队列。
                 // 上下线独立后下线每帧都被接受，令牌与下线号一一对应；
                 // 尺寸拿到的是更早下线的那一片，输送延时由 DueAt 表达。
@@ -232,38 +255,76 @@ namespace Frame_Simulation.Capture
         {
             lock (_sync)
             {
-                if (_paused) return;
+                if (_disposed || _paused) return;
                 if (_pending.Count == 0 || _stop.WaitOne(0)) return;
 
                 long due = _pending.Peek().DueAtMs;
                 long wait = due - _clock.ElapsedMilliseconds;
                 if (wait < 0) wait = 0;
 
-                if (_deliveryTimer == null)
-                    _deliveryTimer = new Timer(OnDelivery, null, wait, Timeout.Infinite);
-                else
-                    _deliveryTimer.Change(wait, Timeout.Infinite);
+                try
+                {
+                    if (_deliveryTimer == null)
+                        _deliveryTimer = new Timer(OnDelivery, null, wait, Timeout.Infinite);
+                    else
+                        _deliveryTimer.Change(wait, Timeout.Infinite);
+                }
+                catch (ObjectDisposedException) { }
             }
         }
 
         private void OnDelivery(object state)
         {
-            // 出队、入队、发信号必须在同一临界区，并在锁内复检 _paused：
-            // 否则 Suspend 恰好落在两次加锁之间时，令牌已送出而尺寸不会消费，暂停冻结失效。
-            lock (_sync)
-            {
-                if (_paused || _pending.Count == 0 || _stop.WaitOne(0)) return;
-                _products.Enqueue(_pending.Dequeue().FrameId);
+            if (_disposed) return;
 
-                // 送达即唤醒尺寸三路：AutoResetEvent 一次只放一路，所以要逐个 Set。
-                foreach (Slot slot in _slots)
+            try
+            {
+                // 出队、入队、发信号必须在同一临界区，并在锁内复检 _paused：
+                // 否则 Suspend 恰好落在两次加锁之间时，令牌已送出而尺寸不会消费，暂停冻结失效。
+                lock (_sync)
                 {
-                    if (slot.Role != SlotRole.ConsumeProduct) continue;
-                    try { slot.Signal.Set(); } catch (ObjectDisposedException) { }
+                    if (_disposed || _paused || _pending.Count == 0 || _stop.WaitOne(0)) return;
+
+                    Delivery delivery = _pending.Dequeue();
+                    if (_products.Count >= ProductQueueCapacity)
+                    {
+                        DropProduct("尺寸工位令牌积压已达上限，丢弃新令牌");
+                    }
+                    else
+                    {
+                        _products.Enqueue(delivery.FrameId);
+
+                        // 送达即唤醒尺寸三路：AutoResetEvent 一次只放一路，所以要逐个 Set。
+                        foreach (Slot slot in _slots)
+                        {
+                            if (slot.Role != SlotRole.ConsumeProduct) continue;
+                            try { slot.Signal.Set(); } catch (ObjectDisposedException) { }
+                        }
+                    }
                 }
             }
+            catch (ObjectDisposedException) { }
+            catch (Exception ex) { Fault("在途产品送达异常：" + ex); }
 
             ArmDelivery();
+        }
+
+        /// <summary>丢令牌必须可观测：否则内存问题只是被换成了静默丢数。调用方需持有 _sync。</summary>
+        private void DropProduct(string reason)
+        {
+            System.Threading.Interlocked.Increment(ref _droppedProducts);
+
+            long now = _clock.ElapsedMilliseconds;
+            if (now - _lastDropLogAtMs < 5000) return;
+            _lastDropLogAtMs = now;
+            Fault(reason + "（累计 " + DroppedProducts + " 片）");
+        }
+
+        private void Fault(string message)
+        {
+            Action<string> handler = OnFault;
+            if (handler == null) return;
+            try { handler(message); } catch { }
         }
 
         public int SlotCount
@@ -305,6 +366,7 @@ namespace Frame_Simulation.Capture
                 // 节拍一变，旧的到期时刻就落在旧网格上：全部撤回让 TickLoop 按新网格重排。
                 // 只改 _intervalMs 不撤回的话，各槽会继续按旧相位自续，偏移看着对、间隔却不是新的。
                 _intervalMs = next;
+                _epochMs = _clock.ElapsedMilliseconds;
                 foreach (Slot slot in _slots)
                 {
                     try { slot.Due.Change(Timeout.Infinite, Timeout.Infinite); }
@@ -312,6 +374,9 @@ namespace Frame_Simulation.Capture
                     slot.Armed = false;
                 }
             }
+
+            // 立即唤醒 tick 重排，避免容量变更后等一个旧节拍才生效
+            try { _tickWake.Set(); } catch (ObjectDisposedException) { }
         }
 
         /// <summary>
@@ -322,12 +387,25 @@ namespace Frame_Simulation.Capture
         /// </summary>
         private long AlignToGrid(long nowMs, int offsetMs)
         {
-            long elapsed = nowMs - _epochMs;
+            return ComputeDue(_epochMs, _intervalMs, offsetMs, nowMs);
+        }
+
+        /// <summary>
+        /// 纯相位网格函数（供单测）：返回不早于 nowMs 的最近一拍。
+        /// offset 可以大于 interval，必须先减去 offset 再向上取整，
+        /// 否则 k 会按节拍数多算，跳到更晚的拍（offset=10000/interval=2000 时跳过 12000）。
+        /// </summary>
+        internal static long ComputeDue(long epochMs, int intervalMs, int offsetMs, long nowMs)
+        {
+            if (intervalMs < 10) intervalMs = 10;
+
+            long elapsed = nowMs - epochMs;
             if (elapsed < 0) elapsed = 0;
 
-            long k = elapsed / _intervalMs;
-            long due = _epochMs + k * _intervalMs + offsetMs;
-            if (due < nowMs) due += _intervalMs;
+            long delta = elapsed - offsetMs;
+            long k = delta <= 0 ? 0 : (delta + intervalMs - 1) / intervalMs;
+            long due = epochMs + offsetMs + k * intervalMs;
+            if (due < nowMs) due += intervalMs;
             return due;
         }
 
@@ -354,8 +432,16 @@ namespace Frame_Simulation.Capture
                 slot = _slots[index];
             }
 
-            int which = WaitHandle.WaitAny(new WaitHandle[] { slot.Signal, stop }, Timeout.Infinite);
-            return which == 0;
+            try
+            {
+                int which = WaitHandle.WaitAny(new WaitHandle[] { slot.Signal, stop }, Timeout.Infinite);
+                return which == 0;
+            }
+            catch (ObjectDisposedException)
+            {
+                // 停止/释放期间事件已关闭：按收到停止信号处理
+                return false;
+            }
         }
 
         private void TickLoop()
@@ -396,30 +482,48 @@ namespace Frame_Simulation.Capture
 
         private void OnDue(object state)
         {
-            Slot slot = state as Slot;
-            if (slot == null || _stop.WaitOne(0)) return;
-            if (_paused) return;
+            if (_disposed) return;
 
-            // 令牌由下线帧号分配处发出（LineScan.NextDown → DownFrameAssigned），
-            // 这里只放行图像，不凭空造号。
-
-            try { slot.Signal.Set(); }
-            catch (ObjectDisposedException) { }
-
-            // 自排下一拍：让每个工位拥有独立定时链，
-            // 偏移大于节拍时（尺寸 2500ms）才不会被下一拍取消
-            int interval;
-            lock (_sync) { interval = _intervalMs; }
             try
             {
-                slot.Due.Change(interval, Timeout.Infinite);
-                slot.Armed = true;
+                Slot slot = state as Slot;
+                if (slot == null || _disposed || _stop.WaitOne(0)) return;
+
+                lock (_sync)
+                {
+                    if (_disposed || _paused) return;
+
+                    // 令牌由下线帧号分配处发出（LineScan.NextDown → DownFrameAssigned），
+                    // 这里只放行图像，不凭空造号。
+                    try { slot.Signal.Set(); }
+                    catch (ObjectDisposedException) { }
+
+                    // 自排下一拍：按共同网格取“严格下一拍”，不用相对 interval 累加，
+                    // 否则回调延迟会逐拍累积，72h 可漂几分钟。
+                    long now = _clock.ElapsedMilliseconds;
+                    long due = AlignToGrid(now, slot.OffsetMs);
+                    if (due <= now) due += _intervalMs;
+
+                    try
+                    {
+                        slot.Due.Change(due - now, Timeout.Infinite);
+                        slot.Armed = true;
+                    }
+                    catch (ObjectDisposedException) { slot.Armed = false; }
+                }
             }
-            catch (ObjectDisposedException) { slot.Armed = false; }
+            catch (ObjectDisposedException) { }
+            catch (Exception ex)
+            {
+                // 定时器回调在线程池上执行，未处理异常会终止进程
+                Fault("触发定时器异常：" + ex);
+            }
         }
 
         public void Dispose()
         {
+            // 先置标志：已排队/在途的 Timer 回调看到它就直接返回，不再访问即将关闭的事件
+            _disposed = true;
             Stop();
 
             lock (_sync)
@@ -430,9 +534,15 @@ namespace Frame_Simulation.Capture
                     try { slot.Signal.Close(); } catch { }
                 }
                 _slots.Clear();
+
+                if (_deliveryTimer != null)
+                {
+                    try { _deliveryTimer.Dispose(); } catch { }
+                    _deliveryTimer = null;
+                }
             }
 
-            _stop.Close();
+            try { _stop.Close(); } catch { }
             try { _tickWake.Close(); } catch { }
         }
     }

@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Threading;
 
 namespace Frame_MetalRun
@@ -22,6 +23,11 @@ namespace Frame_MetalRun
         private readonly Action<string, string, string> _raiseAlert;
         private readonly Action<string> _log;
         private readonly long[] _retryAfter;
+
+        // 重试时刻必须用单调时钟：Environment.TickCount 49.7 天回绕会让 now < retryAfter 判断失效。
+        // 抽成 Func 便于 harness 注入假时钟，Frame_MetalRun 仍不依赖 Frame_Core。
+        private readonly Stopwatch _clock = Stopwatch.StartNew();
+        private readonly Func<long> _nowMs;
         private readonly AutoResetEvent _wake = new AutoResetEvent(false);
         private readonly ManualResetEvent _exit = new ManualResetEvent(false);
         private readonly object _startStopSync = new object();
@@ -35,7 +41,8 @@ namespace Frame_MetalRun
             PlcResultChannel[] channels,
             Func<PlcResultChannel, PlcResultItem, bool> write,
             Action<string, string, string> raiseAlert = null,
-            Action<string> log = null)
+            Action<string> log = null,
+            Func<long> nowMs = null)
         {
             if (channels == null) throw new ArgumentNullException("channels");
             if (write == null) throw new ArgumentNullException("write");
@@ -45,6 +52,7 @@ namespace Frame_MetalRun
             _raiseAlert = raiseAlert;
             _log = log;
             _retryAfter = new long[_channels.Length];
+            _nowMs = nowMs ?? delegate { return _clock.ElapsedMilliseconds; };
         }
 
         /// <summary>发布线程是否仍存活。停止超时后用于阻止下一次启动再开第二条线程。</summary>
@@ -136,7 +144,7 @@ namespace Frame_MetalRun
 
         private void Pump()
         {
-            long now = Environment.TickCount;
+            long now = _nowMs();
 
             for (int i = 0; i < _channels.Length; i++)
             {

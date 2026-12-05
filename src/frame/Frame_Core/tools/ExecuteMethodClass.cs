@@ -52,7 +52,9 @@ namespace Frame_Core
                 // 构造完整的异常信息，包含类名、方法名和异常详情
                 //string fullErrorMessage = $"[{className}.{methodName}] 发生异常: {ee.ToString()}";
                 MessageNotify.AddErrorLog(ex.Message + "\r\n" + ex.StackTrace);
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                Frame_Core.业务类.AlertCenter.Raise(
+                    "执行异常_" + methodName, "执行异常", ex.ToString(),
+                    Frame_Core.业务类.AlertPriority.Error);
             }
         }
 
@@ -80,7 +82,9 @@ namespace Frame_Core
             catch (Exception ex)
             {
                 MessageNotify.AddErrorLog(ex.Message + "\r\n" + ex.StackTrace);
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                Frame_Core.业务类.AlertCenter.Raise(
+                    "执行异常_" + methodName, "执行异常", ex.ToString(),
+                    Frame_Core.业务类.AlertPriority.Error);
                 return default(T); // 返回类型的默认值
             }
         }

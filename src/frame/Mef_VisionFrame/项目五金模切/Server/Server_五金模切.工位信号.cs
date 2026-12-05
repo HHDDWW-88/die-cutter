@@ -145,7 +145,7 @@ namespace Mef_VisionFrame
         private sealed class PulseChannel
         {
             private readonly CommunicationData<short> point;
-            private DateTime? expireAt;
+            private long expireAtMs;
 
             public PulseChannel(CommunicationData<short> point)
             {
@@ -156,21 +156,22 @@ namespace Mef_VisionFrame
             {
                 if (point == null) return;
                 WriteRaw(point, PulseHigh);
-                expireAt = DateTime.Now.AddMilliseconds(NgPulseMs);
+                // 脉宽用单调时钟：NTP 跳变不能让 2 秒脉冲变成几分钟或瞬间归零
+                expireAtMs = Frame_Core.业务参数类.MonotonicClock.NowMs() + NgPulseMs;
             }
 
-            public void Tick()
+            public void Tick(long nowMs)
             {
-                if (point == null || !expireAt.HasValue) return;
-                if (DateTime.Now < expireAt.Value) return;
+                if (point == null || expireAtMs <= 0) return;
+                if (nowMs < expireAtMs) return;
 
                 WriteRaw(point, PulseLow);
-                expireAt = null;
+                expireAtMs = 0;
             }
 
             public void Clear()
             {
-                expireAt = null;
+                expireAtMs = 0;
                 if (point != null) WriteRaw(point, PulseLow);
             }
         }
@@ -231,22 +232,23 @@ namespace Mef_VisionFrame
 
         #region 心跳
 
-        private DateTime _nextHeartbeat;
+        private long _nextHeartbeatMs;
         private short _heartbeatValue;
         private bool _rateSuppressed;
         private bool _triggerHintActive;
 
-        private void HeartbeatTick()
+        private void HeartbeatTick(long nowMs)
         {
             // 心跳只表达"PLC 通讯是活的"，与运行/停机无关：连上就一直翻转，断线就停。
             // 翻转放在通讯检查之后，断线期间相位不空转，重连后不会补发一串值。
             Server_五金模切PLC plc = Plc;
-            if (DateTime.Now < _nextHeartbeat) return;
+            if (nowMs < _nextHeartbeatMs) return;
 
             _heartbeatValue = (short)(_heartbeatValue == 0 ? 1 : 0);
             bool ok = plc != null && plc.InitState && WriteRaw(Addr?.Heartbeat, _heartbeatValue);
             Frame_Core.业务参数类.PLC心跳状态.Report(ok);
-            _nextHeartbeat = DateTime.Now.AddMilliseconds(HeartbeatPeriodMs);
+            // 单调时钟：NTP 回拨不会让心跳停摆到追上旧时间，避免误判断链
+            _nextHeartbeatMs = nowMs + HeartbeatPeriodMs;
 
             TickFrameBufferAlerts();
         }
@@ -281,7 +283,7 @@ namespace Mef_VisionFrame
                     else
                     {
                         Frame_Core.业务类.五金模切告警.Dismiss(key);
-                        Form_五金告警.CloseByKey(key);
+                        Frame_Core.业务类.AlertCenter.Dismiss(key);
                     }
                 }
             }
@@ -297,7 +299,7 @@ namespace Mef_VisionFrame
             {
                 _triggerHintActive = false;
                 Frame_Core.业务类.五金模切告警.Dismiss("触发未停");
-                Form_五金告警.CloseByKey("触发未停");
+                Frame_Core.业务类.AlertCenter.Dismiss("触发未停");
             }
         }
 
@@ -313,7 +315,7 @@ namespace Mef_VisionFrame
             {
                 string key = "视觉处理速度不足_" + RateStationName(station);
                 Frame_Core.业务类.五金模切告警.Dismiss(key);
-                Form_五金告警.CloseByKey(key);
+                Frame_Core.业务类.AlertCenter.Dismiss(key);
             }
         }
 
@@ -360,11 +362,12 @@ namespace Mef_VisionFrame
         {
             ExecuteMethodClass.ExecuteMethod(() =>
             {
+                long nowMs = Frame_Core.业务参数类.MonotonicClock.NowMs();
                 ResetOnConnectEdge();
-                HeartbeatTick();
-                _upNgChannel?.Tick();
-                _downNgChannel?.Tick();
-                _sizeNgChannel?.Tick();
+                HeartbeatTick(nowMs);
+                _upNgChannel?.Tick(nowMs);
+                _downNgChannel?.Tick(nowMs);
+                _sizeNgChannel?.Tick(nowMs);
             });
         }
 

@@ -158,12 +158,22 @@ namespace Mef_VisionFrame.Simulation
             PLCCommunicationBase.SimulationLinkDown = false;
             Frame_Core.业务参数类.五金模切帧计时.Enabled = false;
 
-            if (!IsSimulation) return true;
+            if (!IsSimulation)
+            {
+                // 同一进程重新初始化时，把仿真关闭的过程 CSV 开关恢复，避免带进生产模式
+                FileOperationCSV.WriteEnabled = true;
+                return true;
+            }
 
             try
             {
                 SimulationConfig cfg = SimulationConfig.Load();
                 string legacyWarning = NormalizeLegacyLineScanOffset(cfg);
+
+                // 过程数据写盘总开关：仿真默认关闭，避免单卷 72h 写满磁盘。
+                // 必须在任何 Server/流程写出第一行 CSV 之前设置。
+                FileOperationCSV.WriteEnabled = cfg.WriteProcessCsv;
+
                 SimCheckInput input = BuildCheckInput(cfg);
 
                 SimCheckResult check;
@@ -323,7 +333,8 @@ namespace Mef_VisionFrame.Simulation
                     Server_五金模切.DownResultChannel),
 
                 MakeState("尺寸工位", sizeCameras, size.CurrentFrameId, -1,
-                    "未封组 " + size.OpenGroupCount + " 个，最近封组缺 " + size.LastWindowMissing + " 路",
+                    "未封组 " + size.OpenGroupCount + " 个，最近封组缺 " + size.LastWindowMissing + " 路"
+                        + "，丢令牌 " + (Runtime == null || Runtime.Orchestrator == null ? 0 : Runtime.Orchestrator.DroppedProducts),
                     sizeBudgetMb > 0 ? string.Format("组预算 {0}MB，丢帧 {1}", sizeBudgetMb, sizeDropped) : "预算未配置",
                     sizeDropped, Server_五金模切.SizeResultChannel),
             };

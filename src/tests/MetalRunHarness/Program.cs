@@ -1,5 +1,7 @@
 using Frame_Core.业务参数类;
+using Frame_Core.业务类;
 using Frame_MetalRun;
+using Frame_Simulation.Capture;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -53,6 +55,12 @@ namespace MetalRunHarness
             TestFrameTiming();
             TestFrameSettlement();
             TestSettlementPipeline();
+            TestFrameWindow();
+            TestSettlementWindowBounded();
+            TestFrameTimingBounded();
+            TestPublisherMonotonicClock();
+            TestOrchestratorGrid();
+            TestAlertCenterPriority();
 
             Console.WriteLine(_failed == 0 ? "ALL PASS" : ("FAILED: " + _failed));
             return _failed == 0 ? 0 : 1;
@@ -68,6 +76,148 @@ namespace MetalRunHarness
             {
                 _failed++;
                 Console.WriteLine("[FAIL] " + name);
+            }
+        }
+
+        private static void TestFrameWindow()
+        {
+            FrameWindow<int, string> window = new FrameWindow<int, string>(3);
+            List<int> evicted = new List<int>();
+            window.OnEvicted = delegate(int key, string value) { lock (evicted) evicted.Add(key); };
+
+            Check(window.TryAdd(1, "a") && window.TryAdd(2, "b") && window.TryAdd(3, "c"),
+                "FrameWindow 容量内添加");
+            Check(!window.TryAdd(2, "x"), "FrameWindow 重复键不覆盖");
+            Check(window.TryAdd(4, "d"), "FrameWindow 超过容量添加成功");
+
+            string windowValue;
+            Check(!window.TryGetValue(1, out windowValue) && window.Count == 3,
+                "FrameWindow 最旧条目被淘汰");
+            Check(evicted.Count == 1 && evicted[0] == 1, "FrameWindow 淘汰回调只触发一次");
+            Check(window.Remove(2) && !window.ContainsKey(2), "FrameWindow Remove 生效");
+            Check(window.TryAdd(2, "b2") && window.Count == 3, "FrameWindow 移除后可重新添加");
+            Check(window.TryAdd(5, "e") && !window.ContainsKey(3),
+                "FrameWindow 重新添加的键按新顺序淘汰");
+
+            window.Clear();
+            Check(window.Count == 0, "FrameWindow Clear 清空");
+        }
+
+        private static void TestSettlementWindowBounded()
+        {
+            const 五金模切帧序号.FrameStation Up = 五金模切帧序号.FrameStation.上线扫;
+            int capacity = FrameWindow<int, int>.DefaultCapacity;
+
+            FrameSettlement.NewGeneration();
+            for (int i = 1; i <= capacity + 1; i++) FrameSettlement.Begin(i, Up);
+
+            Check(!FrameSettlement.TryClaim(1, Up, false, SettlementSource.Appearance, "窗口外"),
+                "FrameSettlement 超出窗口的迟到结论被拒");
+            Check(FrameSettlement.TryClaim(capacity + 1, Up, false, SettlementSource.Appearance, "窗口内"),
+                "FrameSettlement 窗口内最新帧可结算");
+            Check(FrameSettlement.OpenCount <= capacity, "FrameSettlement OpenCount 有界");
+            Check(FrameSettlement.EvictedOpenCount >= 1, "FrameSettlement 淘汰 Open 有计数");
+        }
+
+        private static void TestFrameTimingBounded()
+        {
+            const 五金模切帧序号.FrameStation Up = 五金模切帧序号.FrameStation.上线扫;
+            int capacity = FrameWindow<int, int>.DefaultCapacity;
+
+            五金模切帧计时.Enabled = true;
+            五金模切帧计时.NewGeneration(1);
+            for (int i = 1; i <= capacity + 1; i++)
+                五金模切帧计时.Begin(i, Up, 1);
+
+            // 第 1 帧已被窗口淘汰：End 不应产生样本；最新帧应产生一条
+            五金模切帧计时.End(1, Up, FrameSettlementState.Ok);
+            五金模切帧计时.End(capacity + 1, Up, FrameSettlementState.Ok);
+
+            FrameTimingSnapshot snapshot = 五金模切帧计时.GetSnapshot()[0];
+            Check(snapshot.Count == 1 && snapshot.FrameIds[0] == capacity + 1,
+                "FrameTiming 窗口淘汰后不产生旧帧样本");
+            五金模切帧计时.Enabled = false;
+        }
+
+        private static void TestPublisherMonotonicClock()
+        {
+            PlcResultChannel channel = new PlcResultChannel("clock", 4);
+            long now = 1000;
+            PlcResultPublisher publisher = new PlcResultPublisher(
+                new[] { channel },
+                (ch, item) => false,
+                null, null,
+                () => now);
+
+            channel.Enqueue(1, PlcResult.Ok);
+            publisher.Start();
+            Thread.Sleep(120);
+
+            PlcResultItem head;
+            Check(channel.TryPeek(out head) && head.Attempts == 1, "发布器首次失败计一次");
+
+            now += 299;
+            Thread.Sleep(100);
+            Check(channel.TryPeek(out head) && head.Attempts == 1, "未到 300ms 不重试");
+
+            now += 1;
+            Thread.Sleep(100);
+            Check(channel.TryPeek(out head) && head.Attempts == 2, "到 300ms 重试一次");
+
+            // 单调时钟超过 int.MaxValue：不能像 TickCount 那样回绕后永久跳过
+            now = (long)int.MaxValue + 5000;
+            Thread.Sleep(120);
+            Check(channel.TryPeek(out head) && head.Attempts >= 3, "时钟跨过 int.MaxValue 后仍能重试");
+
+            publisher.Dispose();
+        }
+
+        private static void TestOrchestratorGrid()
+        {
+            Check(SimTriggerOrchestrator.ComputeDue(0, 2000, 500, 0) == 500,
+                "网格：epoch 后首拍");
+            Check(SimTriggerOrchestrator.ComputeDue(0, 2000, 500, 600) == 2500,
+                "网格：节拍内已过首拍取下一拍");
+            Check(SimTriggerOrchestrator.ComputeDue(0, 2000, 10000, 10001) == 12000,
+                "网格：offset 大于 interval 不跳拍");
+            Check(SimTriggerOrchestrator.ComputeDue(0, 2000, 10000, 10000) == 10000,
+                "网格：正好到期返回当前拍");
+            Check(SimTriggerOrchestrator.ComputeDue(0, 2000, 0, 2000) == 2000,
+                "网格：整数拍对齐");
+        }
+
+        private static void TestAlertCenterPriority()
+        {
+            AlertCenter.DismissAll();
+            int raised = 0;
+            Action<AlertRequest, bool> handler = delegate { raised++; };
+
+            AlertCenter.Raised += handler;
+            try
+            {
+                AlertCenter.Raise("k1", "标题1", "正文1", AlertPriority.Warning);
+                AlertCenter.Raise("k1", "标题1", "正文1", AlertPriority.Error);
+
+                List<AlertRequest> snapshot = AlertCenter.Snapshot();
+                Check(snapshot.Count == 1 && snapshot[0].Priority == AlertPriority.Error,
+                    "AlertCenter 同 key 只保留一条并升级优先级");
+                Check(raised == 2, "AlertCenter 优先级升级会重新投递");
+
+                AlertCenter.Raise("k2", "标题2", "正文2", AlertPriority.Critical);
+                snapshot = AlertCenter.Snapshot();
+                Check(snapshot.Count == 2 && snapshot[0].Key == "k2",
+                    "AlertCenter 高优先级排在最前");
+
+                AlertCenter.Dismiss("k1");
+                Check(AlertCenter.Snapshot().Count == 1, "AlertCenter Dismiss 只移除指定 key");
+
+                AlertCenter.DismissAll();
+                Check(AlertCenter.Snapshot().Count == 0, "AlertCenter DismissAll 清空");
+            }
+            finally
+            {
+                AlertCenter.Raised -= handler;
+                AlertCenter.DismissAll();
             }
         }
 

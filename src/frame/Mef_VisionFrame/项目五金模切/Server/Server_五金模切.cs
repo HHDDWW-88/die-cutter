@@ -57,19 +57,11 @@ namespace Mef_VisionFrame
             if (string.IsNullOrEmpty(error)) return;
 
             MessageNotify.AddErrorLog("结束膜卷：" + error);
-            Form main = Application.OpenForms.Count > 0 ? Application.OpenForms[0] : null;
-            if (main == null) return;
 
-            Action show = () => MessageBox.Show(error, "结束膜卷",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            try
-            {
-                if (main.InvokeRequired) main.BeginInvoke(show);
-                else show();
-            }
-            catch (ObjectDisposedException)
-            {
-            }
+            // 后台排空线程不能弹模态框：统一走非模态告警，由 Form_告警 在 UI 线程呈现
+            Frame_Core.业务类.AlertCenter.Raise(
+                "结束膜卷失败", "结束膜卷", error,
+                Frame_Core.业务类.AlertPriority.Error);
         }
 
         /// <summary>

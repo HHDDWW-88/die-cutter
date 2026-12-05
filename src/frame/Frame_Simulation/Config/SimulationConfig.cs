@@ -34,6 +34,13 @@ namespace Frame_Simulation.Config
         public int RecorderCapacity { get; set; } = 5000;
 
         /// <summary>
+        /// 是否写过程 CSV（缺陷明细、发送日志、尺寸数据、检测耗时、统计快照）。
+        /// 仿真默认关闭：单卷 72h 的每帧明细会把当前卷目录写到数 GB，而磁盘清理又跳过当前卷。
+        /// 需要导出仿真过程数据时置 true 并重启。
+        /// </summary>
+        public bool WriteProcessCsv { get; set; } = false;
+
+        /// <summary>
         /// 相机名 → 触发偏移（毫秒）。语义是<b>相位差</b>：0 表示与共同节拍同拍触发，
         /// 大于 0 表示该相机比共同节拍晚多少毫秒。上下线扫是两个完全独立的工位，
         /// 默认同拍（0），不再用偏移制造先后顺序；尺寸三路的 10000ms 表示输送延时。

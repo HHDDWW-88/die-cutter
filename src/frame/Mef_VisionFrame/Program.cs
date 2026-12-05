@@ -14,7 +14,10 @@ namespace Mef_VisionFrame
         /// </summary>
         [STAThread]
         static void Main()
-        {          
+        {
+            // 必须在任何 MessageBox/窗体创建之前安装：后台线程与 UI 线程都要留下崩溃日志
+            Mef_VisionFrame.Diagnostics.UnattendedGuard.Install();
+
             if (System.Diagnostics.Process.GetProcessesByName(System.Diagnostics.Process.GetCurrentProcess().ProcessName).Length > 1)
             {
                 System.Windows.Forms.MessageBox.Show("已有另一個程序在运行！", "提示信息");
@@ -81,9 +84,20 @@ namespace Mef_VisionFrame
                 // 仿真：必须在项目初始化之前挂上钩子（INIProject 内部按运行模式起仿真服务端）
                 Mef_VisionFrame.Simulation.SimBootstrap.Attach();
 
+                // 日志初始化/换路径失败改走统一告警；未接线时 LogTool 仍保留原弹窗。
+                // 必须早于 INIProject：日志初始化异常发生在启动早期，不能退回模态框。
+                LogTool.Log4netRecord.ErrorNotifier = (message, ex) =>
+                    Frame_Core.业务类.AlertCenter.Raise(
+                        "日志异常", "日志异常",
+                        message + (ex == null ? "" : Environment.NewLine + ex),
+                        Frame_Core.业务类.AlertPriority.Error);
+
                 // 初始化阶段与 UI 阶段分开：能不能进主界面在这里决定。
                 // 失败时这里直接退出，不构造 Form_Main，也就不会装配 Server。
                 if (!StartupBootstrap.Run()) return;
+
+                // 运行模式已在 INIProject 中读取；告知异常兜底，之后 UI 异常才能区分仿真/生产
+                Mef_VisionFrame.Diagnostics.UnattendedGuard.SetRunMode(Project.Instance.systemInfo.RunMode);
 
                 Application.Run(new Form_Main());
             }

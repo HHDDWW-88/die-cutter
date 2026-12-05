@@ -1127,7 +1127,9 @@ namespace Frame_Core.业务类
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog("ProProcessCropBaseCam():" + ee.ToString());
-                System.Windows.Forms.MessageBox.Show("ProProcessCropBaseCam():" + ee.ToString(), "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Frame_Core.业务类.AlertCenter.Raise(
+                    "流程异常_ProProcessCropBaseCam", "流程异常",
+                    "ProProcessCropBaseCam():" + ee, Frame_Core.业务类.AlertPriority.Error);
                 //throw;
             }
         }
@@ -1510,7 +1512,9 @@ namespace Frame_Core.业务类
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog("ProProcessCropBaseCam():" + ee.ToString());
-                System.Windows.Forms.MessageBox.Show("ProProcessCropBaseCam():" + ee.ToString(), "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Frame_Core.业务类.AlertCenter.Raise(
+                    "流程异常_ProProcessCropBaseCam", "流程异常",
+                    "ProProcessCropBaseCam():" + ee, Frame_Core.业务类.AlertPriority.Error);
                 //throw;
             }
         }
@@ -1763,7 +1767,9 @@ namespace Frame_Core.业务类
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog("ProProcessCropFromCam():" + ee.ToString());
-                System.Windows.Forms.MessageBox.Show("ProProcessCropFromCam():" + ee.ToString(), "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Frame_Core.业务类.AlertCenter.Raise(
+                    "流程异常_ProProcessCropFromCam", "流程异常",
+                    "ProProcessCropFromCam():" + ee, Frame_Core.业务类.AlertPriority.Error);
                 //throw;
             }
 
@@ -2188,7 +2194,9 @@ namespace Frame_Core.业务类
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog($"流程{ProcessID}ProProcessEACam():" + ee.ToString());
-                System.Windows.Forms.MessageBox.Show("ProProcessEACam():" + ee.ToString(), "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Frame_Core.业务类.AlertCenter.Raise(
+                    "流程异常_ProProcessEACam", "流程异常",
+                    "ProProcessEACam():" + ee, Frame_Core.业务类.AlertPriority.Error);
                 // throw;
             }
         }
@@ -3179,7 +3187,9 @@ namespace Frame_Core.业务类
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog($"流程{ProcessID}ProProcess极片尺寸带极耳检测流程():" + ee.ToString());
-                System.Windows.Forms.MessageBox.Show("ProProcess极片尺寸带极耳检测流程():" + ee.ToString(), "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Frame_Core.业务类.AlertCenter.Raise(
+                    "流程异常_极片尺寸带极耳检测", "流程异常",
+                    "ProProcess极片尺寸带极耳检测流程():" + ee, Frame_Core.业务类.AlertPriority.Error);
                 //throw;
             }
         }
@@ -3555,7 +3565,9 @@ namespace Frame_Core.业务类
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog($"流程{ProcessID}ProProcess极片尺寸检测流程():" + ee.ToString());
-                System.Windows.Forms.MessageBox.Show("ProProcess极片尺寸检测流程():" + ee.ToString(), "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Frame_Core.业务类.AlertCenter.Raise(
+                    "流程异常_极片尺寸检测", "流程异常",
+                    "ProProcess极片尺寸检测流程():" + ee, Frame_Core.业务类.AlertPriority.Error);
 
                 // throw;
             }
@@ -3838,7 +3850,9 @@ namespace Frame_Core.业务类
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog($"流程{ProcessID}ProProcess纠偏检测流程():" + ee.ToString());
-                System.Windows.Forms.MessageBox.Show("ProProcess纠偏检测流程():" + ee.ToString(), "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Frame_Core.业务类.AlertCenter.Raise(
+                    "流程异常_纠偏检测", "流程异常",
+                    "ProProcess纠偏检测流程():" + ee, Frame_Core.业务类.AlertPriority.Error);
                 //throw;
             }
         }

@@ -6,7 +6,7 @@ using System.Diagnostics;
 namespace Frame_Core.业务参数类
 {
     /// <summary>单调毫秒时钟。用 Stopwatch 而不是 DateTime：50ms 阈值下 DateTime 的 15.6ms 取整会把 60ms 判成 46ms。</summary>
-    internal static class MonotonicClock
+    public static class MonotonicClock
     {
         private static readonly long Frequency = Stopwatch.Frequency;
 
@@ -238,21 +238,13 @@ namespace Frame_Core.业务参数类
         public static readonly SizeFrameSequencer Size = new SizeFrameSequencer();
 
         private static readonly object _genSync = new object();
-        // 键必须带工位：上下线独立计数后同号是常态，只按帧号会把两路混成一个存活集合。
-        private static readonly System.Collections.Generic.HashSet<long> _liveFrames =
-            new System.Collections.Generic.HashSet<long>();
         private static int _generation;
-
-        /// <summary>存活帧键：工位 + 帧号。上下线同号时互不影响。</summary>
-        private static long LiveKey(int frameId, FrameStation station)
-        {
-            return ((long)station << 32) | (uint)frameId;
-        }
 
         // 在途产品：上线取号 +1，尺寸首次取到该帧号 -1。只用于结束确认提示。
         private static readonly object _inFlightSync = new object();
-        private static readonly System.Collections.Generic.HashSet<int> _sizeProductsCounted =
-            new System.Collections.Generic.HashSet<int>();
+        // 按帧增长必须有界：正常三路同帧去重发生在毫秒级，8192 帧窗口不可达淘汰。
+        private static readonly FrameWindow<int, bool> _sizeProductsCounted =
+            new FrameWindow<int, bool>();
         private static int _inFlightProducts;
 
         /// <summary>
@@ -280,7 +272,7 @@ namespace Frame_Core.业务参数类
 
             lock (_inFlightSync)
             {
-                if (!_sizeProductsCounted.Add(frameId)) return;
+                if (!_sizeProductsCounted.TryAdd(frameId, true)) return;
             }
 
             while (true)
@@ -324,7 +316,7 @@ namespace Frame_Core.业务参数类
             lock (_genSync)
             {
                 generation = _generation;
-                _liveFrames.Add(LiveKey(frameId, station));
+                // 存活状态由 FrameSettlement 统一承载，不再维护第二份 _liveFrames
                 FrameSettlement.Begin(frameId, station);
             }
 
@@ -344,7 +336,8 @@ namespace Frame_Core.业务参数类
         /// </summary>
         public static bool IsLive(int frameId, FrameStation station)
         {
-            lock (_genSync) { return _liveFrames.Contains(LiveKey(frameId, station)); }
+            // 与结算守卫共用“当前代际 + 窗口内”判定，避免两份存活集淘汰顺序不一致
+            return FrameSettlement.Contains(frameId, station);
         }
 
         /// <summary>
@@ -420,7 +413,6 @@ namespace Frame_Core.业务参数类
             lock (_genSync)
             {
                 _generation++;
-                _liveFrames.Clear();
                 FrameSettlement.NewGeneration();
                 五金模切帧计时.NewGeneration(_generation);
             }

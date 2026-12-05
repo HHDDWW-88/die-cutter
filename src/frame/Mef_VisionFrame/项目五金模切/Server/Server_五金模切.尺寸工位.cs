@@ -46,7 +46,7 @@ namespace Mef_VisionFrame
         ///
         /// 只保留一小段时间：同一帧号在 TTL 内再次出现就是迟到的帧，TTL 之后按新片处理。
         /// </summary>
-        private readonly Dictionary<string, DateTime> _abandonedSizeSn = new Dictionary<string, DateTime>();
+        private readonly Dictionary<string, long> _abandonedSizeSn = new Dictionary<string, long>();
 
         /// <summary>废弃标记的存活时间，覆盖最慢一路的迟到窗口。</summary>
         private const int SizeAbandonTtlMs = 5000;
@@ -62,8 +62,8 @@ namespace Mef_VisionFrame
         /// </summary>
         private sealed class SizeStationGroup
         {
-            /// <summary>建组时刻，用来清理"有一路根本没出图"的残留组。</summary>
-            public readonly DateTime CreatedAt = DateTime.Now;
+            /// <summary>建组时刻（单调毫秒），用来清理"有一路根本没出图"的残留组。</summary>
+            public readonly long CreatedAt = Frame_Core.业务参数类.MonotonicClock.NowMs();
 
             /// <summary>本组帧号。三路必须同号，否则这三份数据不是同一片的。</summary>
             public int FrameId;
@@ -354,13 +354,13 @@ namespace Mef_VisionFrame
         private void SweepStaleSizes()
         {
             List<int> stale = null;
-            DateTime now = DateTime.Now;
+            long now = Frame_Core.业务参数类.MonotonicClock.NowMs();
 
             lock (SizeSyncLock)
             {
                 foreach (KeyValuePair<string, SizeStationGroup> item in _sizePendingGroups)
                 {
-                    if ((now - item.Value.CreatedAt).TotalMilliseconds < SizeGroupTtlMs) continue;
+                    if (now - item.Value.CreatedAt < SizeGroupTtlMs) continue;
                     if (stale == null) stale = new List<int>();
                     stale.Add(item.Value.FrameId);
                 }
@@ -386,7 +386,7 @@ namespace Mef_VisionFrame
             lock (SizeSyncLock)
             {
                 // 有一路长期没出图的组先清掉：没有等待者就没人会超时，不清会一直留在字典里
-                RemoveStaleSizeGroups(DateTime.Now);
+                RemoveStaleSizeGroups(Frame_Core.业务参数类.MonotonicClock.NowMs());
 
                 // 这一片已经按超时/异常结案，迟到的图不再入组
                 if (IsAbandonedSize(key)) return;
@@ -431,7 +431,7 @@ namespace Mef_VisionFrame
             lock (SizeSyncLock)
             {
                 _sizePendingGroups.Remove(key);
-                _abandonedSizeSn[key] = DateTime.Now;
+                _abandonedSizeSn[key] = Frame_Core.业务参数类.MonotonicClock.NowMs();
             }
         }
 
@@ -472,14 +472,14 @@ namespace Mef_VisionFrame
         /// 清掉长时间没凑齐的组（有一路根本没出图时，没有等待者也就没人会超时）。
         /// 调用方必须持有 <see cref="SizeSyncLock"/>。
         /// </summary>
-        private void RemoveStaleSizeGroups(DateTime now)
+        private void RemoveStaleSizeGroups(long now)
         {
             if (_sizePendingGroups.Count == 0) return;
 
             List<string> stale = null;
             foreach (KeyValuePair<string, SizeStationGroup> item in _sizePendingGroups)
             {
-                if ((now - item.Value.CreatedAt).TotalMilliseconds < SizeGroupTtlMs) continue;
+                if (now - item.Value.CreatedAt < SizeGroupTtlMs) continue;
                 if (stale == null) stale = new List<string>();
                 stale.Add(item.Key);
             }
@@ -499,11 +499,11 @@ namespace Mef_VisionFrame
         {
             if (_abandonedSizeSn.Count == 0) return false;
 
-            DateTime now = DateTime.Now;
+            long now = Frame_Core.业务参数类.MonotonicClock.NowMs();
             List<string> expired = null;
-            foreach (KeyValuePair<string, DateTime> item in _abandonedSizeSn)
+            foreach (KeyValuePair<string, long> item in _abandonedSizeSn)
             {
-                if ((now - item.Value).TotalMilliseconds < SizeAbandonTtlMs) continue;
+                if (now - item.Value < SizeAbandonTtlMs) continue;
                 if (expired == null) expired = new List<string>();
                 expired.Add(item.Key);
             }

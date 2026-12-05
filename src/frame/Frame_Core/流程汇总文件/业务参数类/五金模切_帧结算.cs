@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace Frame_Core.业务参数类
 {
@@ -117,15 +118,54 @@ namespace Frame_Core.业务参数类
         }
 
         private static readonly object _sync = new object();
-        private static readonly Dictionary<FrameKey, Entry> _entries = new Dictionary<FrameKey, Entry>();
+
+        // 按帧增长的结构必须有界：只保留最近 FrameWindow.DefaultCapacity 帧的登记状态。
+        // 超出窗口的迟到结论按“未登记”拒绝，等同于旧代际行为，不会无限驻留内存。
+        private static readonly FrameWindow<FrameKey, Entry> _entries =
+            new FrameWindow<FrameKey, Entry> { OnEvicted = OnEntryEvicted };
+
         private static int _generation;
+
+        // 诊断计数：判断 8192 窗口是否够用，不做业务判定
+        private static int _evictedOpenCount;
+        private static int _lastEvictedFrameId;
+        private static int _claimNotRegistered;
+        private static int _claimAlreadySettled;
+        private static int _claimGenerationMismatch;
+        private static int _claimInvalid;
 
         public static int Generation
         {
             get { lock (_sync) { return _generation; } }
         }
 
-        /// <summary>还没结算的帧数。结束膜卷确认、巡检用。</summary>
+        /// <summary>窗口内被淘汰且仍为 Open 的帧数。持续增长说明迟到窗口不够或流程卡死。</summary>
+        public static int EvictedOpenCount
+        {
+            get { return Volatile.Read(ref _evictedOpenCount); }
+        }
+
+        public static int LastEvictedFrameId
+        {
+            get { return Volatile.Read(ref _lastEvictedFrameId); }
+        }
+
+        public static int ClaimNotRegisteredCount
+        {
+            get { return Volatile.Read(ref _claimNotRegistered); }
+        }
+
+        public static int ClaimAlreadySettledCount
+        {
+            get { return Volatile.Read(ref _claimAlreadySettled); }
+        }
+
+        public static int ClaimGenerationMismatchCount
+        {
+            get { return Volatile.Read(ref _claimGenerationMismatch); }
+        }
+
+        /// <summary>还没结算的帧数（只统计窗口内）。结束膜卷确认、巡检用。</summary>
         public static int OpenCount
         {
             get
@@ -133,7 +173,7 @@ namespace Frame_Core.业务参数类
                 lock (_sync)
                 {
                     int count = 0;
-                    foreach (Entry entry in _entries.Values)
+                    foreach (Entry entry in _entries.ValuesSnapshot())
                     {
                         if (entry.State == FrameSettlementState.Open) count++;
                     }
@@ -149,6 +189,21 @@ namespace Frame_Core.业务参数类
             {
                 _generation++;
                 _entries.Clear();
+                Interlocked.Exchange(ref _evictedOpenCount, 0);
+                Interlocked.Exchange(ref _lastEvictedFrameId, 0);
+                Interlocked.Exchange(ref _claimNotRegistered, 0);
+                Interlocked.Exchange(ref _claimAlreadySettled, 0);
+                Interlocked.Exchange(ref _claimGenerationMismatch, 0);
+                Interlocked.Exchange(ref _claimInvalid, 0);
+            }
+        }
+
+        private static void OnEntryEvicted(FrameKey key, Entry entry)
+        {
+            if (entry != null && entry.State == FrameSettlementState.Open)
+            {
+                Interlocked.Increment(ref _evictedOpenCount);
+                Volatile.Write(ref _lastEvictedFrameId, key.FrameId);
             }
         }
 
@@ -170,12 +225,25 @@ namespace Frame_Core.业务参数类
                     return entry.Generation == _generation;
                 }
 
-                _entries[key] = new Entry
+                _entries.TryAdd(key, new Entry
                 {
                     Generation = _generation,
                     State = FrameSettlementState.Open,
-                };
+                });
                 return true;
+            }
+        }
+
+        /// <summary>帧是否属于当前代际且仍在登记窗口内。供 IsLive 使用，避免再维护第二份存活集。</summary>
+        public static bool Contains(int frameId, 五金模切帧序号.FrameStation station)
+        {
+            if (frameId <= 0) return false;
+
+            lock (_sync)
+            {
+                Entry entry;
+                return _entries.TryGetValue(new FrameKey(station, frameId), out entry)
+                    && entry.Generation == _generation;
             }
         }
 
@@ -200,15 +268,31 @@ namespace Frame_Core.业务参数类
                                     FrameSettlementState verdict,
                                     SettlementSource source, string reason)
         {
-            if (frameId <= 0) return false;
-            if (!FrameSettlementRules.IsTerminal(verdict)) return false;
+            if (frameId <= 0 || !FrameSettlementRules.IsTerminal(verdict))
+            {
+                Interlocked.Increment(ref _claimInvalid);
+                return false;
+            }
 
             lock (_sync)
             {
                 Entry entry;
-                if (!_entries.TryGetValue(new FrameKey(station, frameId), out entry)) return false;
-                if (entry.Generation != _generation) return false;
-                if (entry.State != FrameSettlementState.Open) return false;
+                if (!_entries.TryGetValue(new FrameKey(station, frameId), out entry))
+                {
+                    // 未登记与“窗口已淘汰”共用这一计数；窗口外的迟到结论只应出现在异常诊断里
+                    Interlocked.Increment(ref _claimNotRegistered);
+                    return false;
+                }
+                if (entry.Generation != _generation)
+                {
+                    Interlocked.Increment(ref _claimGenerationMismatch);
+                    return false;
+                }
+                if (entry.State != FrameSettlementState.Open)
+                {
+                    Interlocked.Increment(ref _claimAlreadySettled);
+                    return false;
+                }
 
                 entry.State = verdict;
                 entry.Source = source;

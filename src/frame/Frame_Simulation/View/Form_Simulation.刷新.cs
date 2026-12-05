@@ -21,6 +21,9 @@ namespace Frame_Simulation.View
         private bool _beatOn;
         private DateTime _lastBeatAt = DateTime.MinValue;
 
+        // 相机记录只保留最后一条：高频产能下不能每条都 BeginInvoke，否则 UI 消息队列会堆积
+        private SimRecordItem _lastRecord;
+
         private void BindEvents()
         {
             if (_runtime == null) return;
@@ -28,7 +31,7 @@ namespace Frame_Simulation.View
             if (_runtime.Recorder != null) _runtime.Recorder.Recorded += OnRecorded;
 
             _flushTimer = new Timer { Interval = 200 };
-            _flushTimer.Tick += (s, e) => { RefreshStations(); RefreshHeartbeat(); RefreshTimings(); };
+            _flushTimer.Tick += (s, e) => { RefreshStations(); RefreshHeartbeat(); RefreshLastRecord(); RefreshTimings(); };
             _flushTimer.Start();
         }
 
@@ -39,12 +42,22 @@ namespace Frame_Simulation.View
         private void OnRecorded(SimRecordItem item)
         {
             if (item == null || item.Channel == SimRecordChannel.Plc) return;
-            if (!IsHandleCreated || _labCommon == null) return;
+
+            // 采集线程只写最后一条，由 200ms 定时器在 UI 线程取走并显示
+            System.Threading.Volatile.Write(ref _lastRecord, item);
+        }
+
+        /// <summary>在 UI 线程更新状态行；文本没变就不赋值，避免无谓重绘。</summary>
+        private void RefreshLastRecord()
+        {
+            if (_labCommon == null) return;
+
+            SimRecordItem item = System.Threading.Volatile.Read(ref _lastRecord);
+            if (item == null) return;
 
             string text = item.ToString();
-            try { BeginInvoke(new Action(() => { if (_labCommon != null) _labCommon.Text = text; })); }
-            catch (ObjectDisposedException) { }
-            catch (InvalidOperationException) { }
+            if (_labCommon.Text == text) return;
+            _labCommon.Text = text;
         }
 
         private void RefreshStations()

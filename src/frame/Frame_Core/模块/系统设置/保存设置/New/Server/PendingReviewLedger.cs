@@ -71,6 +71,45 @@ namespace Frame_Core
 
                 LoadCreated(Path.Combine(RollPath, CreatedFileName));
                 LoadDispositions(Path.Combine(RollPath, DispositionFileName));
+                TrimResolved();
+            }
+        }
+
+        /// <summary>
+        /// 已成功处置的记录不再驻留内存：72h 长跑时台账不能让每条历史待检都占一个字典项。
+        /// 未处置/失败的记录必须保留，GetUnresolved 语义不变。
+        /// </summary>
+        private void TrimResolved()
+        {
+            List<string> resolved = null;
+            foreach (KeyValuePair<string, string> pair in _lastResult)
+            {
+                if (!string.Equals(pair.Value, "成功", StringComparison.Ordinal)) continue;
+                if (resolved == null) resolved = new List<string>();
+                resolved.Add(pair.Key);
+            }
+
+            // 没有创建记录的处置 ID 对 GetUnresolved 无意义，一并清掉
+            List<string> orphan = null;
+            foreach (string id in _lastResult.Keys)
+            {
+                if (_created.ContainsKey(id)) continue;
+                if (orphan == null) orphan = new List<string>();
+                orphan.Add(id);
+            }
+
+            if (resolved != null)
+            {
+                foreach (string id in resolved)
+                {
+                    _created.Remove(id);
+                    _lastResult.Remove(id);
+                }
+            }
+
+            if (orphan != null)
+            {
+                foreach (string id in orphan) _lastResult.Remove(id);
             }
         }
 
@@ -130,7 +169,16 @@ namespace Frame_Core
                         Escape(record.Result),
                         Escape(record.Remark)));
 
-                    _lastResult[record.RecordId] = record.Result ?? "";
+                    string result = record.Result ?? "";
+                    _lastResult[record.RecordId] = result;
+
+                    // 成功后不再驻留内存；重复 AppendCreated 的旧 ID 去重随之失效，
+                    // 但 RecordId 来自只结算一次的帧，正常流程不会再次创建同一条待检。
+                    if (string.Equals(result, "成功", StringComparison.Ordinal))
+                    {
+                        _created.Remove(record.RecordId);
+                        _lastResult.Remove(record.RecordId);
+                    }
                     return true;
                 }
                 catch (Exception ex)

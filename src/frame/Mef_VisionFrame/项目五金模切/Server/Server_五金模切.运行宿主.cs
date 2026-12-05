@@ -259,7 +259,7 @@ namespace Mef_VisionFrame
 
                 // 新卷开始：清掉上一卷遗留的告警窗/溢出抑制，再恢复仿真链路。
                 ClearOverflowAlertSuppression();
-                Form_五金告警.CloseAll();
+                Frame_Core.业务类.AlertCenter.DismissAll();
                 RestoreSimulationPlcLinkForNewRoll();
 
                 if (!StartRun())
@@ -647,7 +647,7 @@ namespace Mef_VisionFrame
 
             // 结束膜卷时先关掉所有告警窗，避免旧卷告警挡住下一次操作。
             ClearOverflowAlertSuppression();
-            Form_五金告警.CloseAll();
+            Frame_Core.业务类.AlertCenter.DismissAll();
 
             // 入口由调用方关闭；这里只关不开，防止清场失败后意外恢复进帧。
             五金模切帧门控.CloseIntake();
