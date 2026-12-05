@@ -55,6 +55,7 @@ namespace DefectRuleClassifier.Core.Classifiers
 
         public static FeatureRuleClassifierConfig LoadOrDefault(string filePath)
         {
+            filePath = PathPortability.Resolve(filePath);
             if (string.IsNullOrWhiteSpace(filePath))
                 return new FeatureRuleClassifierConfig { ConfigPath = filePath };
 
@@ -68,13 +69,35 @@ namespace DefectRuleClassifier.Core.Classifiers
             config.ConfigPath = filePath;
             config.filePath = reader.filePath;
             config.fileFullPath = fullPath;
+            // 分类器/AI 配置通常与规则文件一起复制，旧机器绝对路径失效时回退到当前软件根下的默认文件
+            config.ModelClassifierConfigPath = PathPortability.EnsureExistingOr(
+                config.ModelClassifierConfigPath,
+                Path.ChangeExtension(filePath, ".ModelClassifier.json"));
+            config.AiClassifierConfigPath = PathPortability.EnsureExistingOr(
+                config.AiClassifierConfigPath,
+                Path.ChangeExtension(filePath, ".AiClassifier.json"));
             return config;
         }
 
         public void Save(string filePath)
         {
-            SetConfigPath(filePath);
-            Save();
+            string modelConfigPath = ModelClassifierConfigPath;
+            string aiConfigPath = AiClassifierConfigPath;
+            try
+            {
+                SetConfigPath(filePath);
+                // 软件根内的路径写相对路径，整包配置复制到其它机器后仍然有效
+                ConfigPath = PathPortability.ToPortable(filePath);
+                ModelClassifierConfigPath = PathPortability.ToPortable(modelConfigPath);
+                AiClassifierConfigPath = PathPortability.ToPortable(aiConfigPath);
+                Save();
+            }
+            finally
+            {
+                ConfigPath = filePath;
+                ModelClassifierConfigPath = modelConfigPath;
+                AiClassifierConfigPath = aiConfigPath;
+            }
         }
 
         public void SetConfigPath(string filePath)

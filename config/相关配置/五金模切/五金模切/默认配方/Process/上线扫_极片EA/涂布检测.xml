@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ParamsDefectCoat xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <FilePath>D:\项目\模切项目\茜恩\die-cutter\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+  <filePath>D:\项目\模切项目\茜恩\die-cutter\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方-复制\Process\上线扫_极片EA\涂布检测</filePath>
+  <EnableFeatureRuleClassify>true</EnableFeatureRuleClassify>
+  <EnableModelClassify>false</EnableModelClassify>
+  <EnableAiClassify>false</EnableAiClassify>
+  <RuleConfigPath>D:\项目\模切项目\茜恩\die-cutter\src\frame\Mef_VisionFrame\bin\Debug\Config\Plugin.DefectCoat\FeatureRuleClassifierConfig.json</RuleConfigPath>
+  <RoiType>矩形ROI</RoiType>
+  <SelectedDefectName>默认缺陷</SelectedDefectName>
+  <LabelDescription>AI / 分类器接口已预留，当前 Demo 使用图像处理与规则分类主流程。</LabelDescription>
+  <PreprocessInfo>预处理：--</PreprocessInfo>
+  <RoiCenterRow>300</RoiCenterRow>
+  <RoiCenterColumn>300</RoiCenterColumn>
+  <RoiAngle>0</RoiAngle>
+  <RoiHeight>320</RoiHeight>
+  <RoiWidth>420</RoiWidth>
+  <PartitionCount>1</PartitionCount>
+  <PartitionDirection>LongSide</PartitionDirection>
+  <PartitionLengthUnit>Pixel</PartitionLengthUnit>
+  <DetectMode>LocalRoi</DetectMode>
+  <EditRole>Local</EditRole>
+  <EnableLocalRoi>true</EnableLocalRoi>
+  <EnableMaskRoi>true</EnableMaskRoi>
+  <ShowViewRoi>true</ShowViewRoi>
+  <EnablePositionFollow>false</EnablePositionFollow>
+  <LocalRoi>
+    <Enabled>true</Enabled>
+    <Index>1</Index>
+    <Name>检测区域ROI</Name>
+    <Shape>Rectangle1</Shape>
+    <Row1>140</Row1>
+    <Col1>90</Col1>
+    <Row2>460</Row2>
+    <Col2>510</Col2>
+    <TopOffsetRow>0</TopOffsetRow>
+    <BottomOffsetRow>0</BottomOffsetRow>
+    <LeftOffsetCol>0</LeftOffsetCol>
+    <RightOffsetCol>0</RightOffsetCol>
+    <CenterRow>300</CenterRow>
+    <CenterCol>300</CenterCol>
+    <Angle>0</Angle>
+    <Length1>160</Length1>
+    <Length2>210</Length2>
+    <Radius>30</Radius>
+  </LocalRoi>
+  <MaskRois />
+  <Partitions />
+  <BaseRow>0</BaseRow>
+  <BaseCol>0</BaseCol>
+  <BaseAngle>0</BaseAngle>
+  <CurrentRow>0</CurrentRow>
+  <CurrentCol>0</CurrentCol>
+  <CurrentAngle>0</CurrentAngle>
+  <ReferenceGray>128</ReferenceGray>
+  <UpGrayOffset>35</UpGrayOffset>
+  <DownGrayOffset>35</DownGrayOffset>
+  <OpenRadius>1</OpenRadius>
+  <CloseRadius>2</CloseRadius>
+  <MinCandidateArea>10</MinCandidateArea>
+  <EnableBackgroundGrayScale>false</EnableBackgroundGrayScale>
+  <EnableSmallRegionMerge>true</EnableSmallRegionMerge>
+  <SmallRegionMergeMaxArea>1000</SmallRegionMergeMaxArea>
+  <SmallRegionMergeWidth>3</SmallRegionMergeWidth>
+  <SmallRegionMergeHeight>3</SmallRegionMergeHeight>
+  <MaxGrayScaleAbs>1024</MaxGrayScaleAbs>
+  <PixelToMmH>1</PixelToMmH>
+  <PixelToMmV>1</PixelToMmV>
+</ParamsDefectCoat>

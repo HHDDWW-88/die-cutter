@@ -1,4 +1,5 @@
-﻿using System;
+﻿using DefectRuleClassifier.Core.Serialization;
+using System;
 using System.IO;
 
 namespace Plugin.DefectCoat.Services
@@ -67,7 +68,7 @@ namespace Plugin.DefectCoat.Services
             string withJson = resolved.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
                 ? resolved
                 : resolved + ".json";
-            return File.Exists(withJson) ? path : GetDefaultFeatureRulePath();
+            return File.Exists(withJson) ? ResolvePath(path) : GetDefaultFeatureRulePath();
         }
 
         /// <summary>
@@ -77,8 +78,25 @@ namespace Plugin.DefectCoat.Services
         /// </summary>
         public static string ResolvePath(string path)
         {
-            if (string.IsNullOrWhiteSpace(path)) return path;
-            return Path.IsPathRooted(path) ? path : Path.Combine(GetSoftwareRoot(), path);
+            return PathPortability.Resolve(path);
+        }
+
+        /// <summary>旧机器绝对路径失效时按当前软件根重定位；找不到返回原值。</summary>
+        public static string RebaseIfMissing(string path)
+        {
+            return PathPortability.RebaseIfMissing(path);
+        }
+
+        /// <summary>路径存在（必要时重定位）则返回它，否则返回默认路径。</summary>
+        public static string EnsureExistingOr(string path, string fallback)
+        {
+            return PathPortability.EnsureExistingOr(path, fallback);
+        }
+
+        /// <summary>软件根内的路径转相对路径保存，根外的保持绝对。</summary>
+        public static string ToPortable(string path)
+        {
+            return PathPortability.ToPortable(path);
         }
     }
 }

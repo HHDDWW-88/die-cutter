@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ParamsReusableMeasureDetect xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <FilePath>D:\项目\模切项目\茜恩\die-cutter\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+  <filePath>D:\项目\模切项目\茜恩\die-cutter\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方-复制\Process\右上\V角凸点2</filePath>
+  <ImageSourceIndex>0</ImageSourceIndex>
+  <ImageSourceModule>default</ImageSourceModule>
+  <ImageSourceName>default</ImageSourceName>
+  <m_bIsEnable>true</m_bIsEnable>
+  <EnableMeasureGrab>true</EnableMeasureGrab>
+  <EnableRoi>true</EnableRoi>
+  <RoiCenterRow>929.0538277511962</RoiCenterRow>
+  <RoiCenterCol>1336.744479495268</RoiCenterCol>
+  <RoiAngleDeg>179.901174193906</RoiAngleDeg>
+  <RoiHalfLength1>198.91945508800856</RoiHalfLength1>
+  <RoiHalfLength2>8.4615368472988575</RoiHalfLength2>
+  <RoiPointNum>20</RoiPointNum>
+  <m_bUsePositionFollow>true</m_bUsePositionFollow>
+  <m_fBaseRow>0</m_fBaseRow>
+  <m_fBaseCol>0</m_fBaseCol>
+  <m_fBaseAngle>0</m_fBaseAngle>
+  <m_fCurrentRow>0</m_fCurrentRow>
+  <m_fCurrentCol>0</m_fCurrentCol>
+  <m_fCurrentAngle>0</m_fCurrentAngle>
+  <m_bCurrentPoseValid>true</m_bCurrentPoseValid>
+  <m_fFollowOffsetY>0</m_fFollowOffsetY>
+  <m_fFollowOffsetX>0</m_fFollowOffsetX>
+  <m_fFollowOffsetR>0</m_fFollowOffsetR>
+  <MeasureSigma>2</MeasureSigma>
+  <MeasureThreshold>10</MeasureThreshold>
+  <MeasureNumInstances>1</MeasureNumInstances>
+  <MeasureDistThreshold>3.5</MeasureDistThreshold>
+  <MeasureTransition>all</MeasureTransition>
+  <MeasureSelect>all</MeasureSelect>
+  <MeasureMinScore>0.7</MeasureMinScore>
+  <MaxNumIterations>-1</MaxNumIterations>
+  <MeasureInterpolation>bilinear</MeasureInterpolation>
+  <MeasureIORegions>false</MeasureIORegions>
+  <ScaleMean>0</ScaleMean>
+  <EnablePointMedianReject>true</EnablePointMedianReject>
+  <PointMedianRangeFactor>2</PointMedianRangeFactor>
+  <EnableJumpDetection>true</EnableJumpDetection>
+  <EnableJumpDebugDisplay>true</EnableJumpDebugDisplay>
+  <JumpMode>Row</JumpMode>
+  <RowJumpThreshold>5</RowJumpThreshold>
+  <ColJumpThreshold>5</ColJumpThreshold>
+  <MainMaxFitPoints>8</MainMaxFitPoints>
+  <SecondaryMaxFitPoints>8</SecondaryMaxFitPoints>
+  <MinFitPoints>3</MinFitPoints>
+  <MaxFitError>25</MaxFitError>
+  <MinTurnAngleDeg>18</MinTurnAngleDeg>
+  <RowMainAngleMinDeg>0</RowMainAngleMinDeg>
+  <RowMainAngleMaxDeg>10</RowMainAngleMaxDeg>
+  <ColMainAngleMinDeg>70</ColMainAngleMinDeg>
+  <ColMainAngleMaxDeg>90</ColMainAngleMaxDeg>
+  <EnableConvexPeakDetection>true</EnableConvexPeakDetection>
+  <EnableCornerPeakDetection>true</EnableCornerPeakDetection>
+  <ConvexSmoothWindow>3</ConvexSmoothWindow>
+  <ConvexSupportWindow>4</ConvexSupportWindow>
+  <ConvexMinPeakScore>0.35</ConvexMinPeakScore>
+  <ConvexMinProminence>0.25</ConvexMinProminence>
+  <ConvexMinTurnAngleDeg>18</ConvexMinTurnAngleDeg>
+  <ConvexMinSlopeDelta>0.35</ConvexMinSlopeDelta>
+  <ConvexOutlierRadius>12</ConvexOutlierRadius>
+  <ConvexOutlierMinNeighbors>2</ConvexOutlierMinNeighbors>
+  <ConvexMinPeakDistance>12</ConvexMinPeakDistance>
+  <ConvexMaxGapRatio>2.4</ConvexMaxGapRatio>
+  <ConvexMaxGapExtra>6</ConvexMaxGapExtra>
+  <ConvexMinChainPoints>6</ConvexMinChainPoints>
+  <FilterOptions>
+    <Enable>false</Enable>
+    <PreSortMode>None</PreSortMode>
+    <FilterOrderCsv />
+    <SelectedStepIndex>-1</SelectedStepIndex>
+    <DisplayCrossSize>8</DisplayCrossSize>
+    <ShowSelectedPointSet>true</ShowSelectedPointSet>
+    <Mean>false</Mean>
+    <Gaussian>false</Gaussian>
+    <Median>false</Median>
+    <Bilateral>false</Bilateral>
+    <Guided>false</Guided>
+    <CurvatureFlow>false</CurvatureFlow>
+    <Sobel>false</Sobel>
+    <Laplacian>false</Laplacian>
+    <Gabor>false</Gabor>
+    <MeanRadius>3</MeanRadius>
+    <GaussianRadius>3</GaussianRadius>
+    <GaussianSigma>5</GaussianSigma>
+    <MedianRadius>3</MedianRadius>
+    <BilateralRadius>3</BilateralRadius>
+    <BilateralSpatialSigma>5</BilateralSpatialSigma>
+    <BilateralRangeSigma>6</BilateralRangeSigma>
+    <GuidedRadius>3</GuidedRadius>
+    <GuidedEpsilon>0.01</GuidedEpsilon>
+    <CurvatureFlowIterations>6</CurvatureFlowIterations>
+    <CurvatureFlowStep>0.22</CurvatureFlowStep>
+    <SobelRadius>3</SobelRadius>
+    <SobelAmount>0.35</SobelAmount>
+    <LaplacianRadius>3</LaplacianRadius>
+    <LaplacianAmount>0.25</LaplacianAmount>
+    <GaborRadius>3</GaborRadius>
+    <GaborSigma>5</GaborSigma>
+  </FilterOptions>
+  <InputPoints />
+  <GrabOutput>
+    <Success>false</Success>
+    <Message>无有效输入图像</Message>
+    <RawPointCount>0</RawPointCount>
+    <RemovedPointCount>0</RemovedPointCount>
+    <RawPoints />
+  </GrabOutput>
+  <FilterOutput>
+    <RawPoints />
+    <Steps />
+    <SelectedPoints />
+    <FilterEnabled>false</FilterEnabled>
+    <SelectedStepIndex>-1</SelectedStepIndex>
+    <SelectedStepName />
+    <SelectedToolId />
+    <AppliedFilterCount>0</AppliedFilterCount>
+    <PointCount>0</PointCount>
+  </FilterOutput>
+  <JumpOutput>
+    <Success>false</Success>
+    <RejectReason />
+    <Mode>Row</Mode>
+    <MainEdge>
+      <Points />
+      <StartRow>0</StartRow>
+      <StartCol>0</StartCol>
+      <EndRow>0</EndRow>
+      <EndCol>0</EndCol>
+      <FitError>0</FitError>
+      <AngleDeg>0</AngleDeg>
+    </MainEdge>
+    <SecondaryEdge>
+      <Points />
+      <StartRow>0</StartRow>
+      <StartCol>0</StartCol>
+      <EndRow>0</EndRow>
+      <EndCol>0</EndCol>
+      <FitError>0</FitError>
+      <AngleDeg>0</AngleDeg>
+    </SecondaryEdge>
+    <IntersectionRow>0</IntersectionRow>
+    <IntersectionCol>0</IntersectionCol>
+    <TurnAngleDeg>0</TurnAngleDeg>
+    <MainAngleDeg>0</MainAngleDeg>
+    <MainMean>0</MainMean>
+    <SecondaryMean>0</SecondaryMean>
+  </JumpOutput>
+  <ConvexOutput>
+    <Success>false</Success>
+    <RejectReason />
+    <MainEdge>
+      <Points />
+      <StartRow>0</StartRow>
+      <StartCol>0</StartCol>
+      <EndRow>0</EndRow>
+      <EndCol>0</EndCol>
+      <FitError>0</FitError>
+      <AngleDeg>0</AngleDeg>
+    </MainEdge>
+    <SecondaryEdge>
+      <Points />
+      <StartRow>0</StartRow>
+      <StartCol>0</StartCol>
+      <EndRow>0</EndRow>
+      <EndCol>0</EndCol>
+      <FitError>0</FitError>
+      <AngleDeg>0</AngleDeg>
+    </SecondaryEdge>
+    <PeakPoints />
+    <PeakRow>0</PeakRow>
+    <PeakCol>0</PeakCol>
+    <Score>0</Score>
+    <TurnAngleDeg>0</TurnAngleDeg>
+    <Prominence>0</Prominence>
+    <SlopeDelta>0</SlopeDelta>
+    <FitError>0</FitError>
+    <Method />
+  </ConvexOutput>
+</ParamsReusableMeasureDetect>

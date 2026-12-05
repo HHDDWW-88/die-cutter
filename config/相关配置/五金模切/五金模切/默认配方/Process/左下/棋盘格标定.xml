@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ParamsCACRunCalibration xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <FilePath>D:\项目\模切项目\茜恩\die-cutter\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+  <filePath>D:\项目\模切项目\茜恩\die-cutter\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方-复制\Process\左下\棋盘格标定</filePath>
+  <m_bIsEnable>true</m_bIsEnable>
+  <m_bEnableRoi>true</m_bEnableRoi>
+  <m_bShowViewRoi>true</m_bShowViewRoi>
+  <m_fRoiRow1>-137.20911528150128</m_fRoiRow1>
+  <m_fRoiCol1>-169.57041251778105</m_fRoiCol1>
+  <m_fRoiRow2>896.867292225201</m_fRoiRow2>
+  <m_fRoiCol2>1466.0135135135135</m_fRoiCol2>
+  <m_nBoardRows>10</m_nBoardRows>
+  <m_nBoardColumns>10</m_nBoardColumns>
+  <m_fSpacingX>10</m_fSpacingX>
+  <m_fSpacingY>10</m_fSpacingY>
+  <m_fOriginX>0</m_fOriginX>
+  <m_fOriginY>0</m_fOriginY>
+  <m_fQrPhysicalWidth>10</m_fQrPhysicalWidth>
+  <m_fQrPhysicalHeight>10</m_fQrPhysicalHeight>
+  <m_nSerialBaseIndex>1</m_nSerialBaseIndex>
+  <m_nQrPerRow>5</m_nQrPerRow>
+  <m_nQrColumnStep>2</m_nQrColumnStep>
+  <m_nQrRowStep>1</m_nQrRowStep>
+  <m_nQrOddRowColumnOffset>1</m_nQrOddRowColumnOffset>
+  <m_bInvertRowAxis>false</m_bInvertRowAxis>
+  <m_bInvertColumnAxis>false</m_bInvertColumnAxis>
+  <m_strQrPolarity>dark_on_light</m_strQrPolarity>
+  <m_strQrDefaultParameters>maximum_recognition</m_strQrDefaultParameters>
+  <m_strCenterSource>SmallestRectangleCenter</m_strCenterSource>
+  <m_strMappingModel>Affine</m_strMappingModel>
+  <m_nStopAfterResultNum>97</m_nStopAfterResultNum>
+  <m_fMaxAllowedErrorMm>0.2</m_fMaxAllowedErrorMm>
+  <m_fInputPixelRow>927.669309526056</m_fInputPixelRow>
+  <m_fInputPixelCol>1120.7695442944243</m_fInputPixelCol>
+  <m_strMatrixSavePath />
+  <m_lPixelToBoardMatrix>
+    <double>0.0217391443586012</double>
+    <double>-0.064591630362608177</double>
+    <double>28.3632409140057</double>
+    <double>0.0086948906129354075</double>
+    <double>0.59606316680263471</double>
+    <double>-27.2942091313049</double>
+  </m_lPixelToBoardMatrix>
+  <m_lBoardToPixelMatrix>
+    <double>6.4572994215335866</double>
+    <double>4.3167860470082147</double>
+    <double>321.883439829032</double>
+    <double>0.066864771467353271</double>
+    <double>1.6166771958886763</double>
+    <double>34.923909390372096</double>
+  </m_lBoardToPixelMatrix>
+  <m_bHasValidMatrix>true</m_bHasValidMatrix>
+  <m_strMatrixStateText>矩阵有效</m_strMatrixStateText>
+  <m_strMatrixCheckMessage>矩阵有效</m_strMatrixCheckMessage>
+  <m_strLastSaveTime>2026-12-05 10:59:40</m_strLastSaveTime>
+  <m_nDetectedCount>62</m_nDetectedCount>
+  <m_nUsedCount>10</m_nUsedCount>
+  <m_fAvgErrorMm>21.560512459484631</m_fAvgErrorMm>
+  <m_fRmsErrorMm>24.025578480087816</m_fRmsErrorMm>
+  <m_fMaxErrorMm>41.621221155222962</m_fMaxErrorMm>
+</ParamsCACRunCalibration>

@@ -58,6 +58,7 @@ namespace DefectRuleClassifier.Core.Classifiers
 
         public static ModelClassifierConfig LoadOrDefault(string filePath)
         {
+            filePath = PathPortability.Resolve(filePath);
             if (string.IsNullOrWhiteSpace(filePath))
                 return new ModelClassifierConfig { ConfigPath = filePath };
 
@@ -71,13 +72,31 @@ namespace DefectRuleClassifier.Core.Classifiers
             config.ConfigPath = filePath;
             config.filePath = reader.filePath;
             config.fileFullPath = fullPath;
+            // 旧机器绝对路径失效时按当前软件根重定位
+            config.ModelPath = PathPortability.RebaseIfMissing(config.ModelPath);
+            config.LabelsPath = PathPortability.RebaseIfMissing(config.LabelsPath);
             return config;
         }
 
         public void Save(string filePath)
         {
-            SetConfigPath(filePath);
-            Save();
+            string modelPath = ModelPath;
+            string labelsPath = LabelsPath;
+            try
+            {
+                SetConfigPath(filePath);
+                // 软件根内的路径写相对路径，整包配置复制到其它机器后仍然有效
+                ConfigPath = PathPortability.ToPortable(filePath);
+                ModelPath = PathPortability.ToPortable(modelPath);
+                LabelsPath = PathPortability.ToPortable(labelsPath);
+                Save();
+            }
+            finally
+            {
+                ConfigPath = filePath;
+                ModelPath = modelPath;
+                LabelsPath = labelsPath;
+            }
         }
 
         public void SetConfigPath(string filePath)

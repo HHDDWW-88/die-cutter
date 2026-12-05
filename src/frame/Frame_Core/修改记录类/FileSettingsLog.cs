@@ -31,6 +31,7 @@ namespace Extensions
         /// 日志路径
         /// </summary>
         [NonSerialized]
+        [XmlIgnore]
         public string FilePath = System.Windows.Forms.Application.StartupPath + "\\record\\参数修改记录\\默认\\";
         /// <summary>
         /// 拷贝一份,然后设置日志路径 再保存修改记录就可以了

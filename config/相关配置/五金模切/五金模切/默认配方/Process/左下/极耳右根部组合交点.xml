@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ParamsCombPoint xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <FilePath>D:\项目\模切项目\茜恩\die-cutter\src\frame\Mef_VisionFrame\bin\Debug\record\参数修改记录\默认\</FilePath>
+  <filePath>D:\项目\模切项目\茜恩\die-cutter\src\frame\Mef_VisionFrame\bin\Debug\ZFormulaFile\五金模切\默认配方\Process\左下\极耳右根部组合交点</filePath>
+  <m_bIsEnable>true</m_bIsEnable>
+  <LineInfo1>
+    <m_camera>Cam1</m_camera>
+    <NgType>0</NgType>
+    <nProcessID>5</nProcessID>
+    <EAID>0</EAID>
+    <strMoudleName>粗定位工具</strMoudleName>
+    <StrLineName>粗定位工具_抓边2</StrLineName>
+    <IsStandLine>false</IsStandLine>
+    <IsHorizonLine>false</IsHorizonLine>
+    <IsLineSuccessfull>true</IsLineSuccessfull>
+    <IsAdd>false</IsAdd>
+    <RowBeginID>0</RowBeginID>
+    <RowBegin>1362.9403422090393</RowBegin>
+    <ColBegin>54.02508270315478</ColBegin>
+    <RowEndID>0</RowEndID>
+    <RowEnd>1362.4945313876215</RowEnd>
+    <ColEnd>444.27760423800959</ColEnd>
+    <Color>green</Color>
+    <m_nLineWidth>2</m_nLineWidth>
+  </LineInfo1>
+  <LineInfo2>
+    <m_camera>Cam1</m_camera>
+    <NgType>0</NgType>
+    <nProcessID>5</nProcessID>
+    <EAID>0</EAID>
+    <strMoudleName>极耳右侧抓边</strMoudleName>
+    <StrLineName>极耳右侧抓边</StrLineName>
+    <IsStandLine>false</IsStandLine>
+    <IsHorizonLine>false</IsHorizonLine>
+    <IsLineSuccessfull>true</IsLineSuccessfull>
+    <IsAdd>false</IsAdd>
+    <RowBeginID>0</RowBeginID>
+    <RowBegin>1708.9999216331721</RowBegin>
+    <ColBegin>1269.378849995747</ColBegin>
+    <RowEndID>0</RowEndID>
+    <RowEnd>1518.9997978809226</RowEnd>
+    <ColEnd>1268.6497341657871</ColEnd>
+    <Color>yellow</Color>
+    <m_nLineWidth>10</m_nLineWidth>
+  </LineInfo2>
+</ParamsCombPoint>

@@ -915,6 +915,7 @@ namespace Frame_Core
 
                         string processPath = Path.Combine(ProcessPath, info.ProcessName);
                         string modulePath = Path.Combine(processPath, info.ModuleName);
+                        info.filePath = modulePath; // 模块路径以本次加载位置为准，避免沿用配方里旧机器的路径
 
                         plugin.PluginParams.filePath = modulePath;
                         PluginParamsBase readParams = (PluginParamsBase)plugin.PluginParams.Read();

@@ -1,6 +1,7 @@
 ﻿using NPOI.SS.Formula.Functions;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -50,7 +51,9 @@ namespace Frame_Core
             }
         }
         /// <summary>
-        /// 保存前备份配方 JSON。tag 区分清理备份与自动保存备份；自动备份只保留最近 10 份。
+        /// 保存前备份配方 JSON。tag 区分清理备份与自动保存备份。
+        /// 备份统一放在配方同级的 _backup/配方名 目录，避免混在配方目录里被一起复制；
+        /// 自动备份内容与最新备份一致时跳过，并保留最近 10 份 + 最近 30 天每天最新的一份。
         /// 返回备份文件路径；源文件不存在时返回 null。
         /// </summary>
         public static string BackupRecipeFile(string recipeJsonPath, string tag = "bak")
@@ -58,8 +61,19 @@ namespace Frame_Core
             if (string.IsNullOrWhiteSpace(recipeJsonPath) || !File.Exists(recipeJsonPath)) return null;
 
             string suffix = string.IsNullOrWhiteSpace(tag) ? "bak" : tag.Trim();
-            string directory = Path.GetDirectoryName(recipeJsonPath);
+            string directory = Path.Combine(Path.GetDirectoryName(recipeJsonPath),
+                "_backup", Path.GetFileNameWithoutExtension(recipeJsonPath));
             string fileName = Path.GetFileName(recipeJsonPath);
+            Directory.CreateDirectory(directory);
+
+            bool isAuto = string.Equals(suffix, "bak-auto", StringComparison.OrdinalIgnoreCase);
+            if (isAuto)
+            {
+                string latest = GetLatestAutoBackup(directory, fileName);
+                if (latest != null && FilesEqual(recipeJsonPath, latest))
+                    return latest; // 内容没变，不重复备份
+            }
+
             string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
             string backup = Path.Combine(directory, $"{fileName}.{suffix}-{stamp}");
 
@@ -69,27 +83,79 @@ namespace Frame_Core
 
             File.Copy(recipeJsonPath, backup, false);
 
-            if (string.Equals(suffix, "bak-auto", StringComparison.OrdinalIgnoreCase))
-                TrimAutoBackups(directory, fileName, 10);
+            if (isAuto)
+                TrimAutoBackups(directory, fileName);
 
             return backup;
         }
 
-        private static void TrimAutoBackups(string directory, string fileName, int keep)
+        private static string GetLatestAutoBackup(string directory, string fileName)
         {
+            string[] files = Directory.GetFiles(directory, fileName + ".bak-auto-*");
+            if (files.Length == 0) return null;
+            Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+            return files[files.Length - 1];
+        }
+
+        private static bool FilesEqual(string left, string right)
+        {
+            try
+            {
+                return File.ReadAllBytes(left).SequenceEqual(File.ReadAllBytes(right));
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void TrimAutoBackups(string directory, string fileName)
+        {
+            const int keepCount = 10;
+            const int keepDays = 30;
             try
             {
                 string[] files = Directory.GetFiles(directory, fileName + ".bak-auto-*");
                 Array.Sort(files, StringComparer.OrdinalIgnoreCase);
-                for (int i = 0; i < files.Length - keep; i++)
+
+                // 最近 10 份
+                HashSet<string> keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = files.Length - 1; i >= 0 && keep.Count < keepCount; i--)
+                    keep.Add(files[i]);
+
+                // 最近 30 天每天最新的一份
+                DateTime cutoff = DateTime.Now.Date.AddDays(-keepDays);
+                HashSet<DateTime> days = new HashSet<DateTime>();
+                for (int i = files.Length - 1; i >= 0; i--)
                 {
-                    try { File.Delete(files[i]); } catch { }
+                    DateTime time = ParseAutoBackupTime(files[i]);
+                    if (time == DateTime.MinValue || time.Date < cutoff) continue;
+                    if (days.Add(time.Date)) keep.Add(files[i]);
+                }
+
+                foreach (string file in files)
+                {
+                    if (keep.Contains(file)) continue;
+                    try { File.Delete(file); } catch { }
                 }
             }
             catch
             {
                 // 清理旧备份失败不影响本次保存
             }
+        }
+
+        private static DateTime ParseAutoBackupTime(string path)
+        {
+            string name = Path.GetFileName(path);
+            int index = name.LastIndexOf(".bak-auto-", StringComparison.OrdinalIgnoreCase);
+            if (index < 0) return DateTime.MinValue;
+            string stamp = name.Substring(index + ".bak-auto-".Length);
+            if (stamp.Length > 15) stamp = stamp.Substring(0, 15); // 同秒重复时带 -1/-2 后缀
+            DateTime result;
+            return DateTime.TryParseExact(stamp, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out result)
+                ? result
+                : DateTime.MinValue;
         }
 
         public static void SaveCraft(this CraftBase craftBase, string CraftBasePath, MaterialCrafEnum craftType, string recipeName)

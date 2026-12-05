@@ -64,6 +64,13 @@ namespace FrameCommunity.DataOperation
                 try
                 {
                     result = JsonSerialization.JsonFileToObject<T>(fileFullPath);
+                    // 运行时路径以本次读取位置为准，忽略文件里记录的旧机器路径
+                    JsonSerializationOperation operation = result as JsonSerializationOperation;
+                    if (operation != null)
+                    {
+                        operation.filePath = filePath;
+                        operation.fileFullPath = fileFullPath;
+                    }
                 }
                 catch
                 {

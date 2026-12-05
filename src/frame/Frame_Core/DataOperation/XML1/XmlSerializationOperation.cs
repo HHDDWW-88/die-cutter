@@ -56,6 +56,14 @@ namespace Frame_Core
                 if (File.Exists(fileFullPath))
                 {
                     result = XmlSerialization.XmlToObject(fileFullPath, this.GetType());
+                    // 运行时路径以本次读取位置为准，忽略文件里记录的旧机器路径
+                    XmlSerializationOperation operation = result as XmlSerializationOperation;
+                    if (operation != null)
+                    {
+                        operation.filePath = filePath;
+                        operation.fileFullPath = fileFullPath;
+                        operation.FilePath = FilePath;
+                    }
                 }
                 else
                 {
