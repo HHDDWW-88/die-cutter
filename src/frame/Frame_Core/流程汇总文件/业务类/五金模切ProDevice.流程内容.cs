@@ -2542,6 +2542,11 @@ namespace Frame_Core.业务类
                             lineInfo.ColEnd = boardX;
                             lineInfo.RowEnd = boardY;
                         }
+                        //端点已换算到棋盘物理坐标；点集若留在像素域，ParallelLineFit 会把几何质心拉回像素域，
+                        //与无点集的交点线（只用端点）混算，线线距离就会差一个标定量级。这里统一丢弃点集，两类线同口径。
+                        //Halcon 的端点本就是这组点拟合出的线两端，丢点集的精度损失可忽略。
+                        lineInfo.PtsRow = null;
+                        lineInfo.PtsCol = null;
                         Product尺寸.LineInfosResult[i] = lineInfo;
                     }
 
@@ -3020,6 +3025,11 @@ namespace Frame_Core.业务类
                             lineInfo.ColEnd = boardX;
                             lineInfo.RowEnd = boardY;
                         }
+                        //端点已换算到棋盘物理坐标；点集若留在像素域，ParallelLineFit 会把几何质心拉回像素域，
+                        //与无点集的交点线（只用端点）混算，线线距离就会差一个标定量级。这里统一丢弃点集，两类线同口径。
+                        //Halcon 的端点本就是这组点拟合出的线两端，丢点集的精度损失可忽略。
+                        lineInfo.PtsRow = null;
+                        lineInfo.PtsCol = null;
                         Product尺寸.LineInfosResult[i] = lineInfo;
                     }
 

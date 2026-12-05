@@ -32,6 +32,8 @@ namespace Mef_VisionFrame
 
                 HOperatorSet.DistancePl(line1midrow, line1midcol, lineInfo2.RowBegin, lineInfo2.ColBegin, lineInfo2.RowEnd, lineInfo2.ColEnd, out HTuple dist);
                 Val = dist.D;
+                //先取绝对值（几何量本身带符号），再乘系数、加补偿
+                Val = Math.Abs(Val);
                 Val = Val * coefficient + RealFixOffset;
 
                 Val = Math.Round(Val, 3);
@@ -63,6 +65,8 @@ namespace Mef_VisionFrame
 
                 HOperatorSet.DistancePl(pointInfo.Row, pointInfo.Col, lineInfo2.RowBegin, lineInfo2.ColBegin, lineInfo2.RowEnd, lineInfo2.ColEnd, out HTuple dist);
                 Val = dist.D;
+                //先取绝对值（几何量本身带符号），再乘系数、加补偿
+                Val = Math.Abs(Val);
                 Val = Val * coefficient + RealFixOffset;
 
                 Val = Math.Round(Val, 3);
@@ -90,6 +94,8 @@ namespace Mef_VisionFrame
             {
                 HOperatorSet.DistancePp(pointInfo1.Row, pointInfo1.Col, pointInfo2.Row, pointInfo2.Col, out HTuple dist);
                 Val = dist.D;
+                //先取绝对值（几何量本身带符号），再乘系数、加补偿
+                Val = Math.Abs(Val);
                 Val = Val * coefficient + RealFixOffset;
 
                 Val = Math.Round(Val, 3);
@@ -127,6 +133,7 @@ namespace Mef_VisionFrame
                     Val = Val * coefficient + RealFixOffset;
                 }
 
+                //差值分支已在上面取过绝对值，这里不再重复
                 Val = Math.Round(Val, 3);
                 return true;
             }
@@ -159,7 +166,9 @@ namespace Mef_VisionFrame
                 ParallelLineFit.FitResult fit = ParallelLineFit.Solve(lineInfo1, lineInfo2);
                 if (!fit.TryAxisDistance(alongCol, out double axisDistance)) return false;
 
-                Val = Math.Round(axisDistance * coefficient + RealFixOffset, 3);
+                //先取绝对值（法向取向相反时轴距会带负号），再乘系数、加补偿
+                Val = Math.Abs(axisDistance) * coefficient + RealFixOffset;
+                Val = Math.Round(Val, 3);
                 return true;
             }
             catch (Exception)
