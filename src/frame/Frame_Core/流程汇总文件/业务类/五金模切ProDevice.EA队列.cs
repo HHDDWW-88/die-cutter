@@ -40,6 +40,14 @@ namespace Frame_Core.业务类
         /// </summary>
         private static bool EnqueueEaOrAbandon(DieCutParam param, ImageInfo image, int camID)
         {
+            // 裁图视觉阶段到此结束：EA 图已产出，后面是排队与 EA 流程
+            int visionFrameId = image == null ? 0 : (int)image.image_ID;
+            if (visionFrameId > 0)
+            {
+                五金模切帧计时.VisionEnd(visionFrameId,
+                    camID == 0 ? 五金模切帧序号.FrameStation.上线扫 : 五金模切帧序号.FrameStation.下线扫);
+            }
+
             if (EnqueueEAImage(param, image))
             {
                 param.semaphoreSlim.Release();

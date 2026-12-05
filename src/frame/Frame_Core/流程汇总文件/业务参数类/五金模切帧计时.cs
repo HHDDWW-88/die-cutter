@@ -19,6 +19,14 @@ namespace Frame_Core.业务参数类
         public double ProcessAvgMs;
         public double ProcessMinMs;
         public double ProcessMaxMs;
+
+        /// <summary>纯视觉流程耗时：线扫=裁图+EA 工作，尺寸=Halcon 流程；0 表示该帧没有视觉样本。</summary>
+        public double[] VisionElapsedMs;
+        public double VisionLastMs;
+        public double VisionAvgMs;
+        public double VisionMinMs;
+        public double VisionMaxMs;
+
         /// <summary>实际吞吐（片/秒）：最近 ThroughputWindowMs 的滚动窗口完成率。</summary>
         public double ThroughputPerSecond;
         public double LastMs;
@@ -57,6 +65,15 @@ namespace Frame_Core.业务参数类
             /// <summary>视觉线程已取图、尚未认领结论的帧；尺寸三路同号只记第一路。</summary>
             public readonly FrameWindow<int, long> OpenProcess = new FrameWindow<int, long>();
 
+            /// <summary>纯视觉阶段起点：线扫=裁图开始，尺寸=Halcon 流程开始。</summary>
+            public readonly FrameWindow<int, long> VisionOpen = new FrameWindow<int, long>();
+
+            /// <summary>该帧纯视觉耗时累加：线扫=裁图+EA，尺寸=Halcon 流程。</summary>
+            public readonly FrameWindow<int, long> VisionTotal = new FrameWindow<int, long>();
+
+            /// <summary>EA 流程起点：线扫 EA 线程取到图后开始，到进入 Server 判定前结束。</summary>
+            public readonly FrameWindow<int, long> EaOpen = new FrameWindow<int, long>();
+
             /// <summary>窗口淘汰计数：持续增长说明迟到窗口不够或存在漏 End 的帧。</summary>
             public int EvictedOpenCount;
 
@@ -69,6 +86,7 @@ namespace Frame_Core.业务参数类
             public readonly int[] FrameIds = new int[WindowCapacity];
             public readonly double[] ElapsedMs = new double[WindowCapacity];
             public readonly double[] ProcessElapsedMs = new double[WindowCapacity];
+            public readonly double[] VisionElapsedMs = new double[WindowCapacity];
             public readonly FrameSettlementState[] Verdicts = new FrameSettlementState[WindowCapacity];
             public int Head;
             public int RingCount;
@@ -89,11 +107,13 @@ namespace Frame_Core.业务参数类
                 if (CompletionCount < ThroughputRingCapacity) CompletionCount++;
             }
 
-            public void Push(int frameId, double elapsedMs, double processElapsedMs, FrameSettlementState verdict)
+            public void Push(int frameId, double elapsedMs, double processElapsedMs,
+                double visionElapsedMs, FrameSettlementState verdict)
             {
                 FrameIds[Head] = frameId;
                 ElapsedMs[Head] = elapsedMs;
                 ProcessElapsedMs[Head] = processElapsedMs;
+                VisionElapsedMs[Head] = visionElapsedMs;
                 Verdicts[Head] = verdict;
                 Head = (Head + 1) % WindowCapacity;
                 if (RingCount < WindowCapacity) RingCount++;
@@ -106,9 +126,13 @@ namespace Frame_Core.业务参数类
                 Begun.Clear();
                 Open.Clear();
                 OpenProcess.Clear();
+                VisionOpen.Clear();
+                VisionTotal.Clear();
+                EaOpen.Clear();
                 Array.Clear(FrameIds, 0, FrameIds.Length);
                 Array.Clear(ElapsedMs, 0, ElapsedMs.Length);
                 Array.Clear(ProcessElapsedMs, 0, ProcessElapsedMs.Length);
+                Array.Clear(VisionElapsedMs, 0, VisionElapsedMs.Length);
                 Array.Clear(Verdicts, 0, Verdicts.Length);
                 Array.Clear(CompletedAtMs, 0, CompletedAtMs.Length);
                 Head = 0;
@@ -208,6 +232,80 @@ namespace Frame_Core.业务参数类
             }
         }
 
+        /// <summary>纯视觉阶段起点：线扫=裁图流程开始，尺寸=Halcon 流程开始。</summary>
+        public static void VisionBegin(int frameId, 五金模切帧序号.FrameStation station)
+        {
+            if (!_enabled || frameId <= 0) return;
+
+            lock (_sync)
+            {
+                if (!_enabled || _suspended) return;
+                StationBuffer buffer = BufferOf(station);
+                if (!buffer.Open.ContainsKey(frameId)) return;
+                buffer.VisionOpen.TryAdd(frameId, MonotonicClock.NowMs());
+            }
+        }
+
+        /// <summary>纯视觉阶段结束：结束本次起点并累加耗时（线扫裁图、尺寸 Halcon 各一次）。</summary>
+        public static void VisionEnd(int frameId, 五金模切帧序号.FrameStation station)
+        {
+            if (!_enabled || frameId <= 0) return;
+
+            lock (_sync)
+            {
+                if (!_enabled || _suspended) return;
+                StationBuffer buffer = BufferOf(station);
+                long startMs;
+                if (!buffer.VisionOpen.TryGetValue(frameId, out startMs)) return;
+                buffer.VisionOpen.Remove(frameId);
+                AddVision(buffer, frameId, Math.Max(0, MonotonicClock.NowMs() - startMs));
+            }
+        }
+
+        /// <summary>EA 视觉阶段开始：EA 线程取到图后调用。</summary>
+        public static void EaBegin(int frameId, 五金模切帧序号.FrameStation station)
+        {
+            if (!_enabled || frameId <= 0) return;
+
+            lock (_sync)
+            {
+                if (!_enabled || _suspended) return;
+                StationBuffer buffer = BufferOf(station);
+                if (!buffer.Open.ContainsKey(frameId)) return;
+                buffer.EaOpen.TryAdd(frameId, MonotonicClock.NowMs());
+            }
+        }
+
+        /// <summary>EA 视觉阶段结束：进入 Server 判定前调用，累加 EA 工作耗时。</summary>
+        public static void EaEnd(int frameId, 五金模切帧序号.FrameStation station)
+        {
+            if (!_enabled || frameId <= 0) return;
+
+            lock (_sync)
+            {
+                if (!_enabled || _suspended) return;
+                StationBuffer buffer = BufferOf(station);
+                long startMs;
+                if (!buffer.EaOpen.TryGetValue(frameId, out startMs)) return;
+                buffer.EaOpen.Remove(frameId);
+                AddVision(buffer, frameId, Math.Max(0, MonotonicClock.NowMs() - startMs));
+            }
+        }
+
+        private static void AddVision(StationBuffer buffer, int frameId, long elapsedMs)
+        {
+            long total;
+            if (buffer.VisionTotal.TryGetValue(frameId, out total))
+            {
+                buffer.VisionTotal.Remove(frameId);
+                buffer.VisionTotal.TryAdd(frameId, total + elapsedMs);
+            }
+            else
+            {
+                buffer.VisionTotal.TryAdd(frameId, elapsedMs);
+            }
+        }
+
         /// <summary>
         /// 结论认领成功后调用。verdict 用于折线图逐点着色（OK/NG/待检）；
         /// 取不到起点（未 Begin、跨暂停、旧代际）直接忽略；同帧重复 End 不会产生第二条样本。
@@ -232,7 +330,8 @@ namespace Frame_Core.业务参数类
 
                 long processStartMs;
                 double processElapsed = elapsed;
-                if (buffer.OpenProcess.TryGetValue(frameId, out processStartMs))
+                bool hasProcessStart = buffer.OpenProcess.TryGetValue(frameId, out processStartMs);
+                if (hasProcessStart)
                 {
                     long value = endMs - processStartMs;
                     if (value < 0) value = 0;
@@ -240,10 +339,31 @@ namespace Frame_Core.业务参数类
                     buffer.OpenProcess.Remove(frameId);
                 }
 
+                // 纯视觉耗时：正常路径由裁图/EA/尺寸各段累加；异常路径用起点兜底。
+                long visionElapsed = 0;
+                long visionTotal;
+                if (buffer.VisionTotal.TryGetValue(frameId, out visionTotal))
+                {
+                    buffer.VisionTotal.Remove(frameId);
+                    visionElapsed += Math.Max(0, visionTotal);
+                }
+                long visionStart;
+                if (buffer.VisionOpen.TryGetValue(frameId, out visionStart))
+                {
+                    buffer.VisionOpen.Remove(frameId);
+                    visionElapsed += Math.Max(0, endMs - visionStart);
+                }
+                long eaStart;
+                if (buffer.EaOpen.TryGetValue(frameId, out eaStart))
+                {
+                    buffer.EaOpen.Remove(frameId);
+                    visionElapsed += Math.Max(0, endMs - eaStart);
+                }
+
                 // 吞吐窗口的起点基准：首个完成帧的起点。
                 if (buffer.FirstCompletedStartMs == 0) buffer.FirstCompletedStartMs = startMs;
                 buffer.PushCompletion(endMs);
-                buffer.Push(frameId, elapsed, processElapsed, verdict);
+                buffer.Push(frameId, elapsed, processElapsed, visionElapsed, verdict);
             }
         }
 
@@ -259,6 +379,9 @@ namespace Frame_Core.业务参数类
                 {
                     buffer.Open.Clear();
                     buffer.OpenProcess.Clear();
+                    buffer.VisionOpen.Clear();
+                    buffer.VisionTotal.Clear();
+                    buffer.EaOpen.Clear();
                 }
             }
         }
@@ -316,6 +439,7 @@ namespace Frame_Core.业务参数类
             int[] frameIds = new int[count];
             double[] elapsed = new double[count];
             double[] processElapsed = new double[count];
+            double[] visionElapsed = new double[count];
             FrameSettlementState[] verdicts = new FrameSettlementState[count];
 
             int start = (buffer.Head - count + WindowCapacity) % WindowCapacity;
@@ -325,12 +449,18 @@ namespace Frame_Core.业务参数类
             double processSum = 0;
             double processMin = double.MaxValue;
             double processMax = 0;
+            double visionSum = 0;
+            double visionMin = double.MaxValue;
+            double visionMax = 0;
+            double visionLast = 0;
+            int visionCount = 0;
             for (int i = 0; i < count; i++)
             {
                 int index = (start + i) % WindowCapacity;
                 frameIds[i] = buffer.FrameIds[index];
                 elapsed[i] = buffer.ElapsedMs[index];
                 processElapsed[i] = buffer.ProcessElapsedMs[index];
+                visionElapsed[i] = buffer.VisionElapsedMs[index];
                 verdicts[i] = buffer.Verdicts[index];
                 sum += elapsed[i];
                 if (elapsed[i] < min) min = elapsed[i];
@@ -338,6 +468,14 @@ namespace Frame_Core.业务参数类
                 processSum += processElapsed[i];
                 if (processElapsed[i] < processMin) processMin = processElapsed[i];
                 if (processElapsed[i] > processMax) processMax = processElapsed[i];
+                if (visionElapsed[i] > 0)
+                {
+                    visionSum += visionElapsed[i];
+                    visionCount++;
+                    if (visionElapsed[i] < visionMin) visionMin = visionElapsed[i];
+                    if (visionElapsed[i] > visionMax) visionMax = visionElapsed[i];
+                    visionLast = visionElapsed[i];
+                }
             }
 
             return new FrameTimingSnapshot
@@ -358,6 +496,11 @@ namespace Frame_Core.业务参数类
                 ProcessAvgMs = count == 0 ? 0 : processSum / count,
                 ProcessMinMs = count == 0 ? 0 : processMin,
                 ProcessMaxMs = count == 0 ? 0 : processMax,
+                VisionElapsedMs = visionElapsed,
+                VisionLastMs = visionLast,
+                VisionAvgMs = visionCount == 0 ? 0 : visionSum / visionCount,
+                VisionMinMs = visionCount == 0 ? 0 : visionMin,
+                VisionMaxMs = visionCount == 0 ? 0 : visionMax,
             };
         }
 

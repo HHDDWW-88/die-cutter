@@ -294,6 +294,9 @@ namespace Mef_VisionFrame
             int frameId = ResolveEaFrameId(ea);
             bool isUp = role == CamRole.模切主相机;
 
+            // EA 视觉阶段到此结束：插件已跑完，进入 Server 判定/结算
+            Frame_Core.业务参数类.五金模切帧计时.EaEnd(frameId, StationOf(isUp));
+
             try
             {
                 ProcessEaImage(role, occurrence, productBase);

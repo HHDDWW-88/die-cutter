@@ -119,6 +119,9 @@ namespace Mef_VisionFrame
                 frameId = (int)product.showHalconGroup[0].m_nImageFrameID;
             }
 
+            // 尺寸视觉阶段到此结束：Halcon 模块已跑完，后面是入组/等齐
+            五金模切帧计时.VisionEnd(frameId, 五金模切帧序号.FrameStation.尺寸);
+
             if (product.showHalconGroup == null || product.showHalconGroup.Count == 0)
             {
                 SettleAndEnqueue(frameId, Frame_Core.业务参数类.五金模切帧序号.FrameStation.尺寸, true,

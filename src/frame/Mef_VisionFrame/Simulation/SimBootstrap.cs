@@ -420,8 +420,8 @@ namespace Mef_VisionFrame.Simulation
             Frame_Core.业务参数类.FrameTimingSnapshot[] snapshots =
                 Frame_Core.业务参数类.五金模切帧计时.GetSnapshot();
 
-            // 三工位都展示“单站能力”：口径是 1000/处理平均耗时（视觉取图→结算），
-            // 不含帧队列排队；线扫的端到端耗时含排队，不能拿来折算能力。
+            // 三工位都展示“单站能力”：口径是 1000/纯视觉流程平均耗时，
+            // 线扫=裁图+EA 工作，尺寸=Halcon 流程；不含排队、等齐、线程交接。
             return new[]
             {
                 ToSimTiming("上线扫", snapshots[0]),
@@ -451,6 +451,11 @@ namespace Mef_VisionFrame.Simulation
                 ProcessAvgMs = snapshot.ProcessAvgMs,
                 ProcessMinMs = snapshot.ProcessMinMs,
                 ProcessMaxMs = snapshot.ProcessMaxMs,
+                VisionElapsedMs = snapshot.VisionElapsedMs,
+                VisionLastMs = snapshot.VisionLastMs,
+                VisionAvgMs = snapshot.VisionAvgMs,
+                VisionMinMs = snapshot.VisionMinMs,
+                VisionMaxMs = snapshot.VisionMaxMs,
             };
         }
 

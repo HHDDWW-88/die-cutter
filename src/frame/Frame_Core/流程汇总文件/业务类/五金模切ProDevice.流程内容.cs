@@ -1,4 +1,4 @@
-using Frame_Core;
+﻿using Frame_Core;
 using Frame_Core.pluginParams;
 using Frame_Core.业务参数类;
 using Frame_Core.流程汇总文件.产品类;
@@ -501,7 +501,10 @@ namespace Frame_Core.业务类
                     InfoImgInfo = imageQueue.Dequeue();
                     var lineParam = ProParam相机模切业务 as 五金模切LineScanParam;
                     if (lineParam != null)
+                    {
                         五金模切帧计时.ProcessBegin((int)InfoImgInfo.image_ID, lineParam.Station);
+                        五金模切帧计时.VisionBegin((int)InfoImgInfo.image_ID, lineParam.Station);
+                    }
                     InfoImgInfo.nFirstLineEncoderCount = (long)((InfoImgInfo.image_ID - 1) * InfoImgInfo.imageHeight);
                     InfoImgInfo.nLastLineEncoderCount = (long)(InfoImgInfo.image_ID * InfoImgInfo.imageHeight);
 
@@ -557,8 +560,13 @@ namespace Frame_Core.业务类
                         IPlugin CropPlugin = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"拼大图模块");
                         ParamsCropPart CropPartParams = CropPlugin.PluginParams as ParamsCropPart; //里氏转换
                         CropPartParams.list_ImageInfo = ProParam相机模切业务.imageInfos;
-                        ImageInfo image1 = ProParam相机模切业务.imageInfos[0];
-                        ImageInfo image2 = ProParam相机模切业务.imageInfos[1];
+                         // 拼图顺序：imageInfos[0] 是上一帧、imageInfos[1] 是最新帧。
+                         // 改前 image1=[0]（上一帧）被 TileImagesOffset 放在 y=0（上方），界面显示"旧帧在上"；
+                         // 这里只交换取图下标，让最新帧固定在上方，OffsetRow 与下游几何计算不动（两帧等高，数值不变）。
+                         // 下方 4 个 NG 出口（EnqueueNgEA / 裁剪越界 / 拼小图失败 / 拼大图失败）取 image2（=上一帧），
+                         // 保持改前"补上一帧完整图"的语义。
+                        ImageInfo image1 = ProParam相机模切业务.imageInfos[1];
+                        ImageInfo image2 = ProParam相机模切业务.imageInfos[0];
 
                         //裁图前置环节失败时的统一 NG 出口。
                         //收尾动作必须与越界分支一致：EnqueueEAImage / semaphoreSlim.Release / nEAId++ 缺一步，
@@ -567,11 +575,11 @@ namespace Frame_Core.业务类
                         {
                             ImageInfo ngImage = new ImageInfo();
                             ngImage.NgType = 1;
-                            ngImage.ho_image = 安全复制(image1, InfoImgInfo);
+                            ngImage.ho_image = 安全复制(image2, InfoImgInfo);
                             ngImage.EAID = ProParam相机模切业务.nEAId;
                             ngImage.image_ID = InfoImgInfo.image_ID;
-                            ngImage.nFirstLineEncoderCount = image1.nFirstLineEncoderCount;
-                            ngImage.nLastLineEncoderCount = image1.nLastLineEncoderCount;
+                            ngImage.nFirstLineEncoderCount = image2.nFirstLineEncoderCount;
+                            ngImage.nLastLineEncoderCount = image2.nLastLineEncoderCount;
                             ngImage.imageWidth = InfoImgInfo.imageWidth;
                             ngImage.imageHeight = ngImage.nLastLineEncoderCount - ngImage.nFirstLineEncoderCount;
                             ngImage.ImageDescription = $"第{ngImage.EAID}片EA";
@@ -727,11 +735,11 @@ namespace Frame_Core.业务类
                             {
                                 ImageInfo EAImageInfo = new ImageInfo();
                                 EAImageInfo.NgType = 1;
-                                EAImageInfo.ho_image = 安全复制(image1, InfoImgInfo);
+                                EAImageInfo.ho_image = 安全复制(image2, InfoImgInfo);
                                 EAImageInfo.EAID = ProParam相机模切业务.nEAId;
                                 EAImageInfo.image_ID = InfoImgInfo.image_ID;
-                                EAImageInfo.nFirstLineEncoderCount = image1.nFirstLineEncoderCount;
-                                EAImageInfo.nLastLineEncoderCount = image1.nLastLineEncoderCount;
+                                EAImageInfo.nFirstLineEncoderCount = image2.nFirstLineEncoderCount;
+                                EAImageInfo.nLastLineEncoderCount = image2.nLastLineEncoderCount;
                                 EAImageInfo.imageWidth = InfoImgInfo.imageWidth;
                                 EAImageInfo.imageHeight = EAImageInfo.nLastLineEncoderCount - EAImageInfo.nFirstLineEncoderCount;
                                 EAImageInfo.ImageDescription = $"第{EAImageInfo.EAID}片EA";
@@ -797,11 +805,11 @@ namespace Frame_Core.业务类
 
                                 ImageInfo EAImageInfo = new ImageInfo();
                                 EAImageInfo.NgType = 1;
-                                EAImageInfo.ho_image = 安全复制(image1, InfoImgInfo);
+                                EAImageInfo.ho_image = 安全复制(image2, InfoImgInfo);
                                 EAImageInfo.EAID = ProParam相机模切业务.nEAId;
                                 EAImageInfo.image_ID = InfoImgInfo.image_ID;
-                                EAImageInfo.nFirstLineEncoderCount = image1.nFirstLineEncoderCount;
-                                EAImageInfo.nLastLineEncoderCount = image1.nLastLineEncoderCount;
+                                EAImageInfo.nFirstLineEncoderCount = image2.nFirstLineEncoderCount;
+                                EAImageInfo.nLastLineEncoderCount = image2.nLastLineEncoderCount;
                                 EAImageInfo.imageWidth = InfoImgInfo.imageWidth;
                                 EAImageInfo.imageHeight = EAImageInfo.nLastLineEncoderCount - EAImageInfo.nFirstLineEncoderCount;
                                 EAImageInfo.ImageDescription = $"第{EAImageInfo.EAID}片EA";
@@ -851,11 +859,11 @@ namespace Frame_Core.业务类
                         {
                             ImageInfo EAImageInfo = new ImageInfo();
                             EAImageInfo.NgType = 1;
-                            EAImageInfo.ho_image = image1.ho_image.CopyObj(1, -1);
+                            EAImageInfo.ho_image = image2.ho_image.CopyObj(1, -1);
                             EAImageInfo.EAID = ProParam相机模切业务.nEAId;
                             EAImageInfo.image_ID = InfoImgInfo.image_ID;
-                            EAImageInfo.nFirstLineEncoderCount = image1.nFirstLineEncoderCount;
-                            EAImageInfo.nLastLineEncoderCount = image1.nLastLineEncoderCount;
+                            EAImageInfo.nFirstLineEncoderCount = image2.nFirstLineEncoderCount;
+                            EAImageInfo.nLastLineEncoderCount = image2.nLastLineEncoderCount;
                             EAImageInfo.imageWidth = InfoImgInfo.imageWidth;
                             EAImageInfo.imageHeight = EAImageInfo.nLastLineEncoderCount - EAImageInfo.nFirstLineEncoderCount;
                             EAImageInfo.ImageDescription = $"第{EAImageInfo.EAID}片EA";
@@ -1081,6 +1089,8 @@ namespace Frame_Core.业务类
                 if (TryTakeEAImage(ProParm模切业务, out EAimageInfo))
                 {
                     currentFrameId = (int)EAimageInfo.image_ID;
+                    五金模切帧计时.EaBegin(currentFrameId,
+                        CID == 0 ? 五金模切帧序号.FrameStation.上线扫 : 五金模切帧序号.FrameStation.下线扫);
                     DieCutEAProduct Product极片EA = new DieCutEAProduct();
                     // 帧号写进产品：Server 侧异常补结算不依赖显示窗口是否构造完整
                     Product极片EA.FrameId = (int)EAimageInfo.image_ID;
@@ -1596,6 +1606,7 @@ namespace Frame_Core.业务类
 
                     ImageInfo InfoImgInfo = imageQueue.Dequeue();
                     五金模切帧计时.ProcessBegin((int)InfoImgInfo.image_ID, 五金模切帧序号.FrameStation.尺寸);
+                    五金模切帧计时.VisionBegin((int)InfoImgInfo.image_ID, 五金模切帧序号.FrameStation.尺寸);
                     currentFrameId = (int)InfoImgInfo.image_ID;
 
                     SizeDectectProduct Product尺寸 = new SizeDectectProduct();
@@ -2677,6 +2688,7 @@ namespace Frame_Core.业务类
                 {
                     ImageInfo InfoImgInfo = imageQueue.Dequeue();
                     五金模切帧计时.ProcessBegin((int)InfoImgInfo.image_ID, 五金模切帧序号.FrameStation.尺寸);
+                    五金模切帧计时.VisionBegin((int)InfoImgInfo.image_ID, 五金模切帧序号.FrameStation.尺寸);
                     currentFrameId = (int)InfoImgInfo.image_ID;
 
                     SizeDectectProduct Product尺寸 = new SizeDectectProduct();

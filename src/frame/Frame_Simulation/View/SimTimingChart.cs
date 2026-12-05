@@ -13,7 +13,7 @@ namespace Frame_Simulation.View
     ///
     /// 样式对齐主界面右侧曲线图（ScotPotUIUser）：Style[8] + Palette[6]、
     /// 线宽 1.5、红色十字光标。两条折线：端到端（入队→结算）用中性色，
-    /// 处理（视觉线程取图→结算）用蓝色虚线；端到端数据点仍按判定着色：
+    /// 纯视觉（裁图+EA / 尺寸 Halcon）用蓝色虚线；端到端数据点仍按判定着色：
     /// OK 绿、NG 红、待检黄。X 轴为帧号，Y 轴为耗时(ms)。
     /// 用 Scatter 而不是 Signal：窗口长度随样本数变化，避免固定缓冲前导 0 被画成平线。
     /// </summary>
@@ -122,14 +122,14 @@ namespace Frame_Simulation.View
             _line.IsVisible = false;
             _line.Label = "端到端";
 
-            // 处理线：从视觉线程取图到结算，不含 alreadyDealGrabImage 排队。
+            // 视觉线：只算视觉流程本身（线扫=裁图+EA，尺寸=Halcon），不含排队/等齐/交接。
             _processLine = plt.AddScatter(_xsBuffer, _processYsBuffer);
             _processLine.LineWidth = 1.2f;
             _processLine.LineStyle = LineStyle.Dash;
             _processLine.MarkerShape = MarkerShape.none;
             _processLine.MarkerSize = 0;
             _processLine.Color = Color.DeepSkyBlue;
-            _processLine.Label = "处理";
+            _processLine.Label = "视觉";
             _processLine.IsVisible = false;
             plt.Legend(true, Alignment.UpperRight);
 
@@ -182,7 +182,7 @@ namespace Frame_Simulation.View
             _version = state.Version;
 
             double[] values = state.ElapsedMs ?? new double[0];
-            double[] processValues = state.ProcessElapsedMs ?? new double[0];
+            double[] processValues = state.VisionElapsedMs ?? new double[0];
             int[] frameIds = state.FrameIds ?? new int[0];
             SimTimingVerdict[] verdicts = state.Verdicts ?? new SimTimingVerdict[0];
             int count = Math.Min(values.Length, MaxPoints);
@@ -228,7 +228,7 @@ namespace Frame_Simulation.View
             _ngPoints.Commit();
             _reviewPoints.Commit();
 
-            double maxMs = Math.Max(state.MaxMs, state.ProcessMaxMs);
+            double maxMs = Math.Max(state.MaxMs, state.VisionMaxMs);
             if (maxMs <= 0) maxMs = 1;
             double yMax = Math.Max(20, Math.Ceiling(maxMs * 1.2));
             double xMargin = maxX > minX ? Math.Max(2, (maxX - minX) * 0.03) : 10;
@@ -243,23 +243,22 @@ namespace Frame_Simulation.View
         }
 
         /// <summary>
-        /// 指标行：实际吞吐是最近 10 秒的滚动窗口完成率，单站能力 = 1000/处理平均耗时。
-        /// 两者口径不同——实际吞吐受上游供料节拍限制，单站能力是工位自身上限。
+        /// 指标行：实际吞吐是最近 10 秒的滚动窗口完成率，单站能力 = 1000/纯视觉平均耗时。
+        /// 两者口径不同——实际吞吐受上游供料节拍限制，单站能力只算视觉流程本身。
         /// </summary>
         private void UpdateStats(SimStationTimingState state)
         {
-            double processAvgMs = state.ProcessAvgMs > 0 ? state.ProcessAvgMs : state.AvgMs;
-            double processingCapacity = processAvgMs > 0 ? 1000.0 / processAvgMs : 0;
+            double visionAvgMs = state.VisionAvgMs;
+            double processingCapacity = visionAvgMs > 0 ? 1000.0 / visionAvgMs : 0;
             // 指标放最前：窗口变窄时先保证关键指标可见，末尾统计交给 AutoEllipsis。
-            // 单站能力三工位都展示：处理耗时从视觉取图算起、不含帧队列排队，
-            // 端到端耗时含排队，不能拿来折算能力。
+            // 单站能力只算视觉流程，不含排队、等齐、线程交接；端到端含排队。
             string head = string.Format("实际吞吐 {0:0.00} 片/秒 | 单站能力 {1:0.0} 片/秒",
                 state.ThroughputPerSecond, processingCapacity);
             head += string.Format(" | 样本 {0} | 最近帧 {1}", state.Count, LastFrameIdOf(state));
             string text = head + Environment.NewLine + string.Format(
-                "端到端 当前/均/最大 {0:0}/{1:0}/{2:0} ms | 处理 {3:0}/{4:0}/{5:0} ms",
+                "端到端 当前/均/最大 {0:0}/{1:0}/{2:0} ms | 视觉 {3:0}/{4:0}/{5:0} ms",
                 state.LastMs, state.AvgMs, state.MaxMs,
-                state.ProcessLastMs, state.ProcessAvgMs, state.ProcessMaxMs);
+                state.VisionLastMs, state.VisionAvgMs, state.VisionMaxMs);
 
             // 滚动窗口让文本每拍都可能变化；文本相同不重复赋值，避免无谓重绘。
             if (_stats.Text != text) _stats.Text = text;

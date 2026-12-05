@@ -32,6 +32,9 @@ namespace Frame_Simulation
         /// <summary>与 FrameIds 一一对应的视觉处理耗时（毫秒，从视觉线程取图到结算）。</summary>
         public double[] ProcessElapsedMs = new double[0];
 
+        /// <summary>与 FrameIds 一一对应的纯视觉流程耗时（毫秒）：线扫=裁图+EA 工作，尺寸=Halcon 流程。</summary>
+        public double[] VisionElapsedMs = new double[0];
+
         /// <summary>与 FrameIds 一一对应的判定状态。</summary>
         public SimTimingVerdict[] Verdicts = new SimTimingVerdict[0];
 
@@ -47,5 +50,10 @@ namespace Frame_Simulation
         public double ProcessAvgMs;
         public double ProcessMinMs;
         public double ProcessMaxMs;
+
+        public double VisionLastMs;
+        public double VisionAvgMs;
+        public double VisionMinMs;
+        public double VisionMaxMs;
     }
 }
