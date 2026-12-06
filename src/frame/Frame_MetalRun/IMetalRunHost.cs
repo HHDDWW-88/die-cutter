@@ -27,6 +27,18 @@ namespace Frame_MetalRun
         /// <summary>暂停视觉流程：仿真冻结触发，流程线程挂起；不清队列、不写 PLC、不停发布器。</summary>
         bool PauseProduction(out string reason);
 
+        /// <summary>
+        /// 故障暂停：关闭帧入口 + 冻结仿真 + Suspend 全部流程 + 帧计时 Suspend。
+        /// 必须快速、非阻塞；禁止 WaitAllIdle/Control.Invoke。控制器持 _sync 调用。
+        /// </summary>
+        bool PauseProductionForFault(string reason, out string error);
+
+        /// <summary>
+        /// 【继续】调用：清除熔断计数/latch 并撤销故障暂停告警。
+        /// 模块失败去重集合保留到本卷结束，同一故障继续后不重复弹窗。
+        /// </summary>
+        void ResetFailureState();
+
         /// <summary>恢复视觉流程：流程恢复、仿真解除冻结。</summary>
         bool ResumeProduction(out string reason);
 

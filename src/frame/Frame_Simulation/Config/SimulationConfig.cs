@@ -5,6 +5,14 @@ using Newtonsoft.Json;
 
 namespace Frame_Simulation.Config
 {
+    /// <summary>仿真图片的允许宽高声明。</summary>
+    [Serializable]
+    public class SimImageSize
+    {
+        public int Width { get; set; }
+        public int Height { get; set; }
+    }
+
     /// <summary>
     /// 仿真参数。与 SystemParam.json 分离：这些是"仿真机"本地的运行参数，
     /// 换机台不该带走，也不该被配方覆盖。
@@ -23,6 +31,19 @@ namespace Frame_Simulation.Config
 
         /// <summary>仿真数据根目录名。空则用 SimTest。</summary>
         public string DataRootName { get; set; } = "SimTest";
+
+        /// <summary>
+        /// 相机名 → 允许的仿真图片尺寸。用于显式声明“仿真图分辨率与真机配置不同是预期的”。
+        /// 未声明的相机仍按配置宽高严格校验。
+        /// </summary>
+        public Dictionary<string, SimImageSize> ImageSizeOverrides { get; set; } =
+            new Dictionary<string, SimImageSize>();
+
+        /// <summary>
+        /// 声明尺寸不符时是否降为警告。默认 false（仿真开始前阻断），
+        /// 避免带着明显不匹配的图片进入运行期才发现。
+        /// </summary>
+        public bool AllowCameraResolutionMismatch { get; set; } = false;
 
         /// <summary>PLC 服务端监听端口。客户端按同一端口连接 127.0.0.1。</summary>
         public int PlcServerPort { get; set; } = 9600;

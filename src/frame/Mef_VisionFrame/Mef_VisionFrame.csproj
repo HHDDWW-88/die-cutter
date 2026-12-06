@@ -417,6 +417,7 @@
     <Compile Include="Simulation\SimBootstrap.cs" />
     <Compile Include="Simulation\SimControlCard.cs" />
     <Compile Include="Simulation\SimDeviceProfile.cs" />
+    <Compile Include="Simulation\SimStartPreflight.cs" />
     <Compile Include="Startup\StartupBootstrap.cs" />
     <Compile Include="Form_Main.cs">
       <SubType>Form</SubType>

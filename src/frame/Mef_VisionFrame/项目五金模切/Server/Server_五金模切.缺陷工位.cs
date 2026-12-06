@@ -1,6 +1,7 @@
 using DefectRuleClassifier.Core.Models;
 using Frame_Core;
 using Frame_Core.流程汇总文件.产品类;
+using Frame_Core.业务参数类;
 using LogTool;
 using System;
 using System.Collections.Concurrent;
@@ -24,6 +25,13 @@ namespace Mef_VisionFrame
     /// </summary>
     public partial class Server_五金模切
     {
+        /// <summary>
+        /// “未找到工艺类型”的日志限流。裁图异常/首片NG 是流程系统类名，
+        /// 每次都会走无工艺兜底，不写文件日志；其它未知类名 10 秒一条。
+        /// </summary>
+        private static readonly KeyedRateLimiter 无工艺日志限流 =
+            new KeyedRateLimiter(MonotonicClock.NowMs, 256);
+
         /// <summary>一帧图的缺陷结论。</summary>
         private struct DefectFrameResult
         {
@@ -181,7 +189,17 @@ namespace Mef_VisionFrame
                         isNg = true;
                         isSevere = true;
                         noCraftMessage = "未找到工艺类型";
-                        AppLog.Error($"{noCraftMessage}：{name}，相机：{camName}");
+
+                        // 裁图异常/首片NG 是上游流程的系统类名，不是配方漏配；不写文件日志。
+                        // 其它未知类名保留可排查性，但按 10 秒一条限流，避免每帧刷屏。
+                        if (name != DieCutDefectCatalog.裁图异常 && name != DieCutDefectCatalog.首片NG)
+                        {
+                            long total;
+                            if (无工艺日志限流.ShouldLog(name, 10000, out total))
+                            {
+                                AppLog.Error($"{noCraftMessage}：{name}，相机：{camName}（累计 {total} 次）");
+                            }
+                        }
                     }
 
                     item.T_IsReview = isReview;

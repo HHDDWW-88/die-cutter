@@ -61,6 +61,24 @@ namespace Mef_VisionFrame.Simulation
             if (!IsSimulation || Runtime == null) return;
 
             Runtime.ReloadImageSets(ResolveSpec, EnumerateDevices());
+            RefreshImageProbes();
+        }
+
+        /// <summary>最近一次仿真体检输入（含图片尺寸探测）。开始前校验只读这份缓存。</summary>
+        public static SimCheckInput LastCheckInput { get; private set; }
+
+        /// <summary>重新扫描图片目录头信息，不启动服务端、不重建相机。</summary>
+        public static void RefreshImageProbes()
+        {
+            try
+            {
+                SimulationConfig cfg = Runtime != null ? Runtime.Config : SimulationConfig.Load();
+                LastCheckInput = BuildCheckInput(cfg);
+            }
+            catch
+            {
+                // 提示条/开始校验不能因为探测异常影响主流程
+            }
         }
 
         /// <summary>
@@ -564,17 +582,54 @@ namespace Mef_VisionFrame.Simulation
                 MotionCardConfigured = true  // 由 SimDeviceProfile + SimControlCard 兑现，不是假定
             };
 
+            // 线扫两路常指向同一目录：同一目录只探测一次，避免重复读大图头。
+            Dictionary<string, SimImageProbeResult> probeCache =
+                new Dictionary<string, SimImageProbeResult>(StringComparer.OrdinalIgnoreCase);
+
             foreach (CameraDev dev in EnumerateDevices())
             {
                 string dir = ResolveImageDir(dev.CameraParameter);
+                string name = dev.CameraParameter == null ? null : dev.CameraParameter.CameraName;
+
+                SimImageProbeResult probe;
+                if (!probeCache.TryGetValue(dir, out probe))
+                {
+                    probe = SimImageSizeProbe.ProbeDirectory(dir);
+                    probeCache[dir] = probe;
+                }
+
+                int expectedW = dev.CameraParameter == null ? 0 : dev.CameraParameter.ImageWidth;
+                int expectedH = dev.CameraParameter == null ? 0 : dev.CameraParameter.ImageHeight;
+                bool mismatchAllowed = cfg != null && cfg.AllowCameraResolutionMismatch;
+
+                SimImageSize overrideSize;
+                if (cfg != null && cfg.ImageSizeOverrides != null &&
+                    !string.IsNullOrEmpty(name) && cfg.ImageSizeOverrides.TryGetValue(name, out overrideSize) &&
+                    overrideSize != null && overrideSize.Width > 0 && overrideSize.Height > 0)
+                {
+                    // 显式声明仿真图的实际尺寸：按声明值比较，不再对真机分辨率报错。
+                    expectedW = overrideSize.Width;
+                    expectedH = overrideSize.Height;
+                    mismatchAllowed = true;
+                }
+
                 input.Cameras.Add(new SimCameraCheckItem
                 {
-                    Name = dev.CameraParameter == null ? null : dev.CameraParameter.CameraName,
+                    Name = name,
                     ImageDir = dir,
-                    ImageCount = CountImages(dir)
+                    ImageCount = CountImages(dir),
+                    ExpectedWidth = expectedW,
+                    ExpectedHeight = expectedH,
+                    ActualWidth = probe == null ? 0 : probe.SampleWidth,
+                    ActualHeight = probe == null ? 0 : probe.SampleHeight,
+                    ProbeAvailable = probe == null || probe.Available,
+                    ProbeError = probe == null ? null : probe.Error,
+                    DistinctSizeCount = probe == null ? 0 : probe.DistinctSizeCount,
+                    ResolutionMismatchAllowed = mismatchAllowed
                 });
             }
 
+            LastCheckInput = input;
             return input;
         }
 

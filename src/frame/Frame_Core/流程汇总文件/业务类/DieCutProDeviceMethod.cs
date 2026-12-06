@@ -1,5 +1,6 @@
 ﻿using Frame_Core;
 using Frame_Core.pluginParams;
+using Frame_Core.业务参数类;
 using FrameCommunity.Data;
 using HalconDotNet;
 using LogTool;
@@ -21,6 +22,10 @@ namespace Frame_Core.业务类
     {
         /// <summary>位置跟随的基准点来源模块名；改绑定时只改这里，界面显示与取数同源。</summary>
         protected const string 基准点来源模块 = "粗定位工具";
+
+        /// <summary>标定转换失败的日志限流：激光与五金共用，同一流程/模块/原因 10 秒一条。</summary>
+        private static readonly KeyedRateLimiter 标定转换失败日志限流 =
+            new KeyedRateLimiter(MonotonicClock.NowMs, 256);
 
         /// <summary>给流程内指定模块写入位置跟随的基准点来源模块名。</summary>
         protected static void MarkReferenceSource(Process process, params string[] moduleNames)
@@ -569,7 +574,13 @@ namespace Frame_Core.业务类
             {
                 outputBoardX = outputBoardY = 0;
                 errorMessage = param.m_strRunMessage;
-                Log4netRecord.ErrorLog.Debug($"流程{processId}&&{moduleName}---{errorMessage}");
+                long total;
+                string key = $"{processId}|{moduleName}|{errorMessage}";
+                if (标定转换失败日志限流.ShouldLog(key, 10000, out total))
+                {
+                    Log4netRecord.ErrorLog.Debug(
+                        $"流程{processId}&&{moduleName}---{errorMessage}（累计 {total} 次）");
+                }
                 return false;
             }
         }

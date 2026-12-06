@@ -499,6 +499,7 @@ namespace Frame_Core.业务类
                     HOperatorSet.CountSeconds(out Product模切帧图.detectionTime.Image_StartTime);
 
                     InfoImgInfo = imageQueue.Dequeue();
+                    FrameOutcomeScope.MarkWork();
                     var lineParam = ProParam相机模切业务 as 五金模切LineScanParam;
                     if (lineParam != null)
                     {
@@ -588,7 +589,7 @@ namespace Frame_Core.业务类
                             ProParam相机模切业务.nEAId++;
 
                             ShowHalconWindow2.m_messageShowInfos.Add(new MessageShowInfo { m_strMessage = 原因, m_stuGetColor = HalconColor.red });
-                            MessageNotify.AddErrorLog(原因);
+                            LogCropNgReason(camID, 原因);
                             HOperatorSet.CountSeconds(out Product模切帧图.detectionTime.Image_EndTime);
                             infoDelivered = true;
                             ProParam相机模切业务.ProductCallBack(Product模切帧图);
@@ -690,7 +691,7 @@ namespace Frame_Core.业务类
                             bool success = ProcessCoarseLocation(imageInfo, Plugin精定位交点模块, ProcessID, ShowHalconWindow2, out OutCrossGroup Cross精定位交点模块, pointMatch, point跟随, "精定位模块", true, true);
                             if (!success)
                             {
-                                AppLog.Debug($"流程{Plugin精定位交点模块.moduleInfo.ProcessID}的{Plugin精定位交点模块.moduleInfo.ModuleName}执行失败");
+                                LogAlgorithmFailure($"流程{Plugin精定位交点模块.moduleInfo.ProcessID}的{Plugin精定位交点模块.moduleInfo.ModuleName}执行失败");
                                 //裁断行只能来自精定位交点：退回上一片或 DefCutPos 会静默裁错小图，
                                 //所以这里直接判 NG，让问题在结果上暴露出来。
                                 EnqueueNgEA("精定位交点模块执行失败，裁断行不可信");
@@ -761,7 +762,12 @@ namespace Frame_Core.业务类
                                 ShowHalconWindow2.m_lineShowInfos.Add(new LineInfo() { RowBegin = 1, RowEnd = 1, ColBegin = 0, ColEnd = image1.imageWidth });
                                 ShowHalconWindow2.m_lineShowInfos.Add(new LineInfo() { RowBegin = image1.imageHeight, RowEnd = image1.imageHeight, ColBegin = 0, ColEnd = image1.imageWidth });
 
-                                MessageNotify.AddErrorLog("裁剪后的图像不满足裁图条件\n" + "裁剪后的图像上边位置值:" + topLineTemp.ToString() + "\n裁剪后的图像下边位置值:" + bottomLineTemp.ToString() + "\n裁剪后的图像中间位置值:" + midLineTemp.ToString());
+                                // 窗口红字照常每帧显示；文件日志按固定 key 限流，避免带位置数值的动态 key 绕开限流
+                                LogCropNgReason(camID, "裁图条件不满足",
+                                    "裁剪后的图像不满足裁图条件\n" +
+                                    "裁剪后的图像上边位置值:" + topLineTemp.ToString() +
+                                    "\n裁剪后的图像下边位置值:" + bottomLineTemp.ToString() +
+                                    "\n裁剪后的图像中间位置值:" + midLineTemp.ToString());
                                 HOperatorSet.CountSeconds(out Product模切帧图.detectionTime.Image_EndTime);
 
                                 infoDelivered = true;
@@ -830,7 +836,8 @@ namespace Frame_Core.业务类
                                 ProParam相机模切业务.nEAId++;
 
                                 //不应该失败，肯定跟参数设置有关
-                                MessageNotify.AddErrorLog("拼小图模块执行失败:" + "不应该失败，推理的肯定跟参数设置有关，检查参数");
+                                LogCropNgReason(camID, "拼小图模块失败",
+                                    "拼小图模块执行失败:" + "不应该失败，推理的肯定跟参数设置有关，检查参数");
                                 HOperatorSet.CountSeconds(out Product模切帧图.detectionTime.Image_EndTime);
                                 infoDelivered = true;
                                 ProParam相机模切业务.ProductCallBack(Product模切帧图);
@@ -888,7 +895,8 @@ namespace Frame_Core.业务类
                             ShowHalconWindow2.m_lineShowInfos.Add(new LineInfo() { RowBegin = 1, RowEnd = 1, ColBegin = 0, ColEnd = image1.imageWidth });
                             ShowHalconWindow2.m_lineShowInfos.Add(new LineInfo() { RowBegin = image1.imageHeight, RowEnd = image1.imageHeight, ColBegin = 0, ColEnd = image1.imageWidth });
                             ProParam相机模切业务.nEAId++;
-                            MessageNotify.AddErrorLog("裁拼图模块执行失败:" + "检查传入的参数是否正确");
+                            LogCropNgReason(camID, "裁拼图模块失败",
+                                "裁拼图模块执行失败:" + "检查传入的参数是否正确");
                         }
 
                     }
@@ -935,9 +943,15 @@ namespace Frame_Core.业务类
 
 
             }
+            catch (OutOfMemoryException)
+            {
+                // 内存已不可信：交给 ProcessServices/看门狗，不能按帧吞掉继续跑
+                throw;
+            }
             catch (Exception ee)
             {
-                MessageNotify.AddErrorLog("ProProcessCropBaseCam():" + ee.ToString());
+                FrameOutcomeScope.MarkFailure(FrameFailureKind.FlowException, ee.Message);
+                LogFlowException(process.processInfo.ProcessID, "ProProcessCropBaseCam()", ee);
 
                 // 裁图流程不直接写 PLC 结论：线扫的结论由 EA 线程按队列顺序结算，
                 // 这里从别的线程 Abandon 会越过更早的帧。做法是补一张 NG 的 EA 标记，
@@ -999,7 +1013,7 @@ namespace Frame_Core.业务类
                 AppLog.Error($"裁图异常补 NG 标记时 EA 队列已满，帧 {imageInfo.image_ID}");
             }
 
-            MessageNotify.AddErrorLog($"裁图流程异常，帧 {imageInfo.image_ID} 已按 NG 交给 EA 流程结算：{error.Message}");
+            LogFlowException(0, "裁图流程异常已按NG交给EA", error);
         }
 
 
@@ -1088,6 +1102,7 @@ namespace Frame_Core.业务类
 
                 if (TryTakeEAImage(ProParm模切业务, out EAimageInfo))
                 {
+                    FrameOutcomeScope.MarkWork();
                     currentFrameId = (int)EAimageInfo.image_ID;
                     五金模切帧计时.EaBegin(currentFrameId,
                         CID == 0 ? 五金模切帧序号.FrameStation.上线扫 : 五金模切帧序号.FrameStation.下线扫);
@@ -1276,7 +1291,7 @@ namespace Frame_Core.业务类
                     else
                     {
                         //涂布检测模块出问题，需排查原因，不能开机，停机处理
-                        MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = "涂布检测模块出问题", describe = "涂布检测模块出问题，需排查原因，不能开机，停机处理" });
+                        ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = "涂布检测模块出问题", describe = "涂布检测模块出问题，需排查原因，不能开机，停机处理" });
 
                         // 检测没跑完，这一片不能按 OK 回传
                         Product极片EA.ForceNg = true;
@@ -1353,7 +1368,7 @@ namespace Frame_Core.业务类
                                 catch (Exception ee)
                                 {
                                     //边缘破损模块输出问题，需排查原因，不能开机，停机处理
-                                    MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = "边缘破损模块输出问题", describe = "边缘破损模块输出问题，需排查原因，不能开机，停机处理" });
+                                    ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = "边缘破损模块输出问题", describe = "边缘破损模块输出问题，需排查原因，不能开机，停机处理" });
 
                                     Product极片EA.ForceNg = true;
                                     Product极片EA.ForceNgReason = "边缘破损模块输出异常";
@@ -1370,7 +1385,7 @@ namespace Frame_Core.业务类
                         else
                         {
                             //边缘破损检测模块出问题，需排查原因，不能开机，停机处理
-                            MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = "边缘破损检测模块", describe = "边缘破损检测模块，需排查原因，不能开机，停机处理" });
+                            ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = "边缘破损检测模块", describe = "边缘破损检测模块，需排查原因，不能开机，停机处理" });
 
                             Product极片EA.ForceNg = true;
                             Product极片EA.ForceNgReason = "边缘破损检测模块执行失败";
@@ -1451,7 +1466,7 @@ namespace Frame_Core.业务类
                                     catch (Exception ee)
                                     {
                                         //边缘破损模块输出问题，需排查原因，不能开机，停机处理
-                                        MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = "AT漏金属检测模块", describe = "AT漏金属检测模块输出问题，需排查原因，不能开机，停机处理" });
+                                        ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = "AT漏金属检测模块", describe = "AT漏金属检测模块输出问题，需排查原因，不能开机，停机处理" });
 
                                         Product极片EA.ForceNg = true;
                                         Product极片EA.ForceNgReason = "AT漏金属检测模块输出异常";
@@ -1468,7 +1483,7 @@ namespace Frame_Core.业务类
                             else
                             {
                                 //涂布检测模块出问题，需排查原因，不能开机，停机处理
-                                MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = "AT漏金属检测模块", describe = "AT漏金属检测模块出问题，需排查原因，不能开机，停机处理" });
+                                ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = "AT漏金属检测模块", describe = "AT漏金属检测模块出问题，需排查原因，不能开机，停机处理" });
 
                                 Product极片EA.ForceNg = true;
                                 Product极片EA.ForceNgReason = "AT漏金属检测模块执行失败";
@@ -1497,9 +1512,15 @@ namespace Frame_Core.业务类
                 }
 
             }
+            catch (OutOfMemoryException)
+            {
+                // 内存已不可信：交给 ProcessServices/看门狗，不能按帧吞掉继续跑
+                throw;
+            }
             catch (Exception ee)
             {
-                MessageNotify.AddErrorLog($"流程{ProcessID}ProProcessEACam():" + ee.ToString());
+                FrameOutcomeScope.MarkFailure(FrameFailureKind.FlowException, ee.Message);
+                LogFlowException(ProcessID, "ProProcessEACam()", ee);
 
                 // 图还没交给显示队列就异常：在这里释放，否则每帧泄漏一张 EA 图
                 if (!eaDelivered && EAimageInfo != null)
@@ -1605,6 +1626,7 @@ namespace Frame_Core.业务类
 
 
                     ImageInfo InfoImgInfo = imageQueue.Dequeue();
+                    FrameOutcomeScope.MarkWork();
                     五金模切帧计时.ProcessBegin((int)InfoImgInfo.image_ID, 五金模切帧序号.FrameStation.尺寸);
                     五金模切帧计时.VisionBegin((int)InfoImgInfo.image_ID, 五金模切帧序号.FrameStation.尺寸);
                     currentFrameId = (int)InfoImgInfo.image_ID;
@@ -1630,7 +1652,7 @@ namespace Frame_Core.业务类
                     bool success = ProcessCoarseLocation(InfoImgInfo, PluginIntersection, ProcessID, Product尺寸.CrossPointInfos, ShowHalconWindow, out OutCrossGroup Cross粗定位工具PointInfo, "粗定位工具");
                     if (!success)
                     {
-                        AppLog.Debug($"流程{PluginIntersection.moduleInfo.ProcessID}的{PluginIntersection.moduleInfo.ModuleName}执行失败");
+                        LogAlgorithmFailure($"流程{PluginIntersection.moduleInfo.ProcessID}的{PluginIntersection.moduleInfo.ModuleName}执行失败");
                     }
 
                     PointInfo 基准点 = Product尺寸.CrossPointInfos
@@ -1644,7 +1666,7 @@ namespace Frame_Core.业务类
                     success = ProcessCoarseLocation(InfoImgInfo, PluginIntersection, ProcessID, Product尺寸.CrossPointInfos, ShowHalconWindow, out OutCrossGroup Cross极耳左侧交点Info, point基准, Cross粗定位工具PointInfo.point, 基准点, "极耳左侧交点", true, true);
                     if (!success)
                     {
-                        AppLog.Debug($"流程{PluginIntersection.moduleInfo.ProcessID}的{PluginIntersection.moduleInfo.ModuleName}执行失败");
+                        LogAlgorithmFailure($"流程{PluginIntersection.moduleInfo.ProcessID}的{PluginIntersection.moduleInfo.ModuleName}执行失败");
                     }
                     #endregion
 
@@ -1731,7 +1753,7 @@ namespace Frame_Core.业务类
                     }
                     else
                     {
-                        AppLog.Debug($"流程{Plugin极耳右侧组合交点.moduleInfo.ProcessID}&&{Plugin极耳右侧组合交点.moduleInfo.ModuleName}---{params极耳右侧组合交点.m_strRunMessage}");
+                        LogAlgorithmFailure($"流程{Plugin极耳右侧组合交点.moduleInfo.ProcessID}&&{Plugin极耳右侧组合交点.moduleInfo.ModuleName}---{params极耳右侧组合交点.m_strRunMessage}");
                     }
 
                     Product尺寸.PointResults.Add(point极耳右侧组合交点.Copy());
@@ -1756,7 +1778,7 @@ namespace Frame_Core.业务类
                     }
                     else
                     {
-                        AppLog.Debug($"流程{极片右侧组合交点.moduleInfo.ProcessID}&&{极片右侧组合交点.moduleInfo.ModuleName}---{params极片右侧组合交点.m_strRunMessage}");
+                        LogAlgorithmFailure($"流程{极片右侧组合交点.moduleInfo.ProcessID}&&{极片右侧组合交点.moduleInfo.ModuleName}---{params极片右侧组合交点.m_strRunMessage}");
                     }
 
                     Product尺寸.PointResults.Add(point极片右侧组合交点.Copy());
@@ -1782,7 +1804,7 @@ namespace Frame_Core.业务类
                     }
                     else
                     {
-                        AppLog.Debug($"流程{Plugin极耳左根部组合交点.moduleInfo.ProcessID}&&{Plugin极耳左根部组合交点.moduleInfo.ModuleName}---{params极耳左根部组合交点.m_strRunMessage}");
+                        LogAlgorithmFailure($"流程{Plugin极耳左根部组合交点.moduleInfo.ProcessID}&&{Plugin极耳左根部组合交点.moduleInfo.ModuleName}---{params极耳左根部组合交点.m_strRunMessage}");
                     }
 
                     Product尺寸.PointResults.Add(point极耳左根部组合交点);
@@ -1808,7 +1830,7 @@ namespace Frame_Core.业务类
                     }
                     else
                     {
-                        AppLog.Debug($"流程{Plugin极耳右根部组合交点.moduleInfo.ProcessID}&&{Plugin极耳右根部组合交点.moduleInfo.ModuleName}---{params极耳右根部组合交点.m_strRunMessage}");
+                        LogAlgorithmFailure($"流程{Plugin极耳右根部组合交点.moduleInfo.ProcessID}&&{Plugin极耳右根部组合交点.moduleInfo.ModuleName}---{params极耳右根部组合交点.m_strRunMessage}");
                     }
 
                     Product尺寸.PointResults.Add(point极耳右根部组合交点);
@@ -1877,7 +1899,7 @@ namespace Frame_Core.业务类
                             else
                             {
 
-                                AppLog.Debug($"流程{Plugin左侧V角凸点1.moduleInfo.ProcessID}&&{Plugin左侧V角凸点1.moduleInfo.ModuleName}---{Params左侧V角凸点1.m_strRunMessage}");
+                                LogAlgorithmFailure($"流程{Plugin左侧V角凸点1.moduleInfo.ProcessID}&&{Plugin左侧V角凸点1.moduleInfo.ModuleName}---{Params左侧V角凸点1.m_strRunMessage}");
                             }
                         },
                         #endregion, 
@@ -1916,7 +1938,7 @@ namespace Frame_Core.业务类
                             else
                             {
 
-                                AppLog.Debug($"流程{Plugin左侧V角凸点2.moduleInfo.ProcessID}&&{Plugin左侧V角凸点2.moduleInfo.ModuleName}---{Params左侧V角凸点2.m_strRunMessage}");
+                                LogAlgorithmFailure($"流程{Plugin左侧V角凸点2.moduleInfo.ProcessID}&&{Plugin左侧V角凸点2.moduleInfo.ModuleName}---{Params左侧V角凸点2.m_strRunMessage}");
                             }
                         },
                         #endregion
@@ -1953,7 +1975,7 @@ namespace Frame_Core.业务类
                             else
                             {
 
-                                AppLog.Debug($"流程{Plugin右侧V角凸点1.moduleInfo.ProcessID}&&{Plugin右侧V角凸点1.moduleInfo.ModuleName}---{Params右侧V角凸点1.m_strRunMessage}");
+                                LogAlgorithmFailure($"流程{Plugin右侧V角凸点1.moduleInfo.ProcessID}&&{Plugin右侧V角凸点1.moduleInfo.ModuleName}---{Params右侧V角凸点1.m_strRunMessage}");
                             }
                         },
                         #endregion
@@ -1989,7 +2011,7 @@ namespace Frame_Core.业务类
                             else
                             {
 
-                                AppLog.Debug($"流程{Plugin右侧V角凸点2.moduleInfo.ProcessID}&&{Plugin右侧V角凸点2.moduleInfo.ModuleName}---{Params右侧V角凸点2.m_strRunMessage}");
+                                LogAlgorithmFailure($"流程{Plugin右侧V角凸点2.moduleInfo.ProcessID}&&{Plugin右侧V角凸点2.moduleInfo.ModuleName}---{Params右侧V角凸点2.m_strRunMessage}");
                             }
                         }
                         #endregion
@@ -2078,7 +2100,7 @@ namespace Frame_Core.业务类
                                         catch (Exception ee)
                                         {
 
-                                            MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"结果__流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}", describe = $"流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                            ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"结果__流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}", describe = $"流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
                                             HTuple end1 = (Product尺寸.detectionTime.Image_EndTime - Product尺寸.detectionTime.Image_StartTime) * 1000;
                                             ShowHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"当前耗时：{end1.D.ToString("0.00")}" });
                                             HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
@@ -2092,7 +2114,7 @@ namespace Frame_Core.业务类
                                 }
                                 else
                                 {
-                                    MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}", describe = $"流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                    ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}", describe = $"流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
                                     HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
                                     failure.Fail(SizeBranchFailed);
                                     return;
@@ -2155,7 +2177,7 @@ namespace Frame_Core.业务类
                                             }
                                             catch (Exception ee)
                                             {
-                                                MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin右底部V角检测有无.moduleInfo.ProcessID}&&{Plugin右底部V角检测有无.moduleInfo.ModuleName}", describe = $"结果__流程{Plugin右底部V角检测有无.moduleInfo.ProcessID}&&{Plugin右底部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                                ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin右底部V角检测有无.moduleInfo.ProcessID}&&{Plugin右底部V角检测有无.moduleInfo.ModuleName}", describe = $"结果__流程{Plugin右底部V角检测有无.moduleInfo.ProcessID}&&{Plugin右底部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
                                                 HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
                                                 HTuple end2 = (Product尺寸.detectionTime.Image_EndTime - Product尺寸.detectionTime.Image_StartTime) * 1000;
                                                 ShowHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"当前耗时：{end2.D.ToString("0.00")}" });
@@ -2170,7 +2192,7 @@ namespace Frame_Core.业务类
                                     else
                                     {
 
-                                        MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin右底部V角检测有无.moduleInfo.ProcessID}&&{Plugin右底部V角检测有无.moduleInfo.ModuleName}", describe = $"流程{Plugin右底部V角检测有无.moduleInfo.ProcessID}&&{Plugin右底部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                        ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin右底部V角检测有无.moduleInfo.ProcessID}&&{Plugin右底部V角检测有无.moduleInfo.ModuleName}", describe = $"流程{Plugin右底部V角检测有无.moduleInfo.ProcessID}&&{Plugin右底部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
                                         HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
                                         failure.Fail(SizeBranchFailed);
                                         return;
@@ -2229,7 +2251,7 @@ namespace Frame_Core.业务类
                                     }
                                     catch (Exception ee)
                                     {
-                                        MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}", describe = $"结果__流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                        ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}", describe = $"结果__流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
                                         HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
                                         HTuple end3 = (Product尺寸.detectionTime.Image_EndTime - Product尺寸.detectionTime.Image_StartTime) * 1000;
                                         ShowHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"当前耗时：{end3.D.ToString("0.00")}" });
@@ -2244,7 +2266,7 @@ namespace Frame_Core.业务类
                             else
                             {
 
-                                MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}", describe = $"流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}", describe = $"流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
                                 HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
                                 failure.Fail(SizeBranchFailed);
                                 return;
@@ -2304,7 +2326,7 @@ namespace Frame_Core.业务类
                                               }
                                               catch (Exception ee)
                                               {
-                                                  MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极耳翻折检测.moduleInfo.ProcessID}&&{Plugin极耳翻折检测.moduleInfo.ModuleName}", describe = $"结果__流程{Plugin极耳翻折检测.moduleInfo.ProcessID}&&{Plugin极耳翻折检测.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                                  ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极耳翻折检测.moduleInfo.ProcessID}&&{Plugin极耳翻折检测.moduleInfo.ModuleName}", describe = $"结果__流程{Plugin极耳翻折检测.moduleInfo.ProcessID}&&{Plugin极耳翻折检测.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
                                                   HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
                                                   HTuple end4 = (Product尺寸.detectionTime.Image_EndTime - Product尺寸.detectionTime.Image_StartTime) * 1000;
                                                   ShowHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"当前耗时：{end4.D.ToString("0.00")}" });
@@ -2319,7 +2341,7 @@ namespace Frame_Core.业务类
                                       else
                                       {
 
-                                          MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极耳翻折检测.moduleInfo.ProcessID}&&{Plugin极耳翻折检测.moduleInfo.ModuleName}", describe = $"流程{Plugin极耳翻折检测.moduleInfo.ProcessID}&&{Plugin极耳翻折检测.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                          ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极耳翻折检测.moduleInfo.ProcessID}&&{Plugin极耳翻折检测.moduleInfo.ModuleName}", describe = $"流程{Plugin极耳翻折检测.moduleInfo.ProcessID}&&{Plugin极耳翻折检测.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
                                           HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
                                           failure.Fail(SizeBranchFailed);
                                           return;
@@ -2379,7 +2401,7 @@ namespace Frame_Core.业务类
                                                     }
                                                     catch (Exception ee)
                                                     {
-                                                        MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极耳余料检测.moduleInfo.ProcessID}&&{Plugin极耳余料检测.moduleInfo.ModuleName}", describe = $"结果__流程{Plugin极耳余料检测.moduleInfo.ProcessID}&&{Plugin极耳余料检测.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                                        ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极耳余料检测.moduleInfo.ProcessID}&&{Plugin极耳余料检测.moduleInfo.ModuleName}", describe = $"结果__流程{Plugin极耳余料检测.moduleInfo.ProcessID}&&{Plugin极耳余料检测.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
                                                         HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
                                                         HTuple end5 = (Product尺寸.detectionTime.Image_EndTime - Product尺寸.detectionTime.Image_StartTime) * 1000;
                                                         ShowHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"当前耗时：{end5.D.ToString("0.00")}" });
@@ -2394,7 +2416,7 @@ namespace Frame_Core.业务类
                                             else
                                             {
 
-                                                MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极耳余料检测.moduleInfo.ProcessID}&&{Plugin极耳余料检测.moduleInfo.ModuleName}", describe = $"流程{Plugin极耳余料检测.moduleInfo.ProcessID}&&{Plugin极耳余料检测.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                                ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极耳余料检测.moduleInfo.ProcessID}&&{Plugin极耳余料检测.moduleInfo.ModuleName}", describe = $"流程{Plugin极耳余料检测.moduleInfo.ProcessID}&&{Plugin极耳余料检测.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
                                                 HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
                                                 HTuple end6 = (Product尺寸.detectionTime.Image_EndTime - Product尺寸.detectionTime.Image_StartTime) * 1000;
                                                 ShowHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"当前耗时：{end6.D.ToString("0.00")}" });
@@ -2456,7 +2478,7 @@ namespace Frame_Core.业务类
                                                     }
                                                     catch (Exception ee)
                                                     {
-                                                        MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极耳涂布内翻检测.moduleInfo.ProcessID}&&{Plugin极耳涂布内翻检测.moduleInfo.ModuleName}", describe = $"结果__流程{Plugin极耳涂布内翻检测.moduleInfo.ProcessID}&&{Plugin极耳涂布内翻检测.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                                        ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极耳涂布内翻检测.moduleInfo.ProcessID}&&{Plugin极耳涂布内翻检测.moduleInfo.ModuleName}", describe = $"结果__流程{Plugin极耳涂布内翻检测.moduleInfo.ProcessID}&&{Plugin极耳涂布内翻检测.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
                                                         HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
                                                         HTuple end7 = (Product尺寸.detectionTime.Image_EndTime - Product尺寸.detectionTime.Image_StartTime) * 1000;
                                                         ShowHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"当前耗时：{end7.D.ToString("0.00")}" });
@@ -2471,7 +2493,7 @@ namespace Frame_Core.业务类
                                             else
                                             {
 
-                                                MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极耳涂布内翻检测.moduleInfo.ProcessID}&&{Plugin极耳涂布内翻检测.moduleInfo.ModuleName}", describe = $"流程{Plugin极耳涂布内翻检测.moduleInfo.ProcessID}&&{Plugin极耳涂布内翻检测.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                                ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极耳涂布内翻检测.moduleInfo.ProcessID}&&{Plugin极耳涂布内翻检测.moduleInfo.ModuleName}", describe = $"流程{Plugin极耳涂布内翻检测.moduleInfo.ProcessID}&&{Plugin极耳涂布内翻检测.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
                                                 HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
                                                 HTuple end8 = (Product尺寸.detectionTime.Image_EndTime - Product尺寸.detectionTime.Image_StartTime) * 1000;
                                                 ShowHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"当前耗时：{end8.D.ToString("0.00")}" });
@@ -2499,7 +2521,9 @@ namespace Frame_Core.业务类
                     {
                         Product尺寸.ForceNg = true;
                         Product尺寸.ForceNgReason = failure.Reason;
-                        AppLog.Error($"尺寸流程并行检测失败：{failure.Reason}");
+                        // 并行分支在 ThreadPool 上执行，ThreadStatic 作用域不可见；回到流程线程统一标记。
+                        FrameOutcomeScope.MarkFailure(FrameFailureKind.RequiredModule, failure.Reason);
+                        LogAlgorithmFailure($"尺寸流程并行检测失败：{failure.Reason}");
                     }
 
                     ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow左底部V角检测有无);
@@ -2513,8 +2537,17 @@ namespace Frame_Core.业务类
                     #region 棋盘格坐标转换
                     IPlugin plugin棋盘格标定 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"棋盘格标定");
                     ParamsCACRunCalibration params棋盘格标定 = plugin棋盘格标定?.PluginParams as ParamsCACRunCalibration;
-                    //标定模块缺失或参数为空时整段跳过：坐标保持像素值，不做物理换算
-                    bool b标定可用 = plugin棋盘格标定 != null && params棋盘格标定 != null;
+                    // 每帧只检查一次矩阵：无效时整段跳过，不能对每个坐标调用插件。
+                    // 模块缺失/禁用保持像素域，不当作失败；矩阵无效属于配置问题，必须 ForceNg。
+                    BoardCalibrationCheck calib = BoardCalibrationGuard.Check(plugin棋盘格标定, params棋盘格标定);
+                    bool b标定可用 = calib.CanConvert;
+                    if (calib.Status == BoardCalibrationStatus.Invalid)
+                    {
+                        Product尺寸.ForceNg = true;
+                        Product尺寸.ForceNgReason = "棋盘格标定矩阵无效：" + calib.Reason;
+                        FrameOutcomeScope.MarkFailure(FrameFailureKind.ConfigInvalid, calib.Reason);
+                        LogAlgorithmFailure($"流程{ProcessID} 棋盘格标定不可用：{calib.Reason}");
+                    }
                     if (b标定可用)
                     {
                         params棋盘格标定.ho_Image = InfoImgInfo.ho_image;
@@ -2629,9 +2662,15 @@ namespace Frame_Core.业务类
                 }
 
             }
+            catch (OutOfMemoryException)
+            {
+                // 内存已不可信：交给 ProcessServices/看门狗，不能按帧吞掉继续跑
+                throw;
+            }
             catch (Exception ee)
             {
-                MessageNotify.AddErrorLog($"流程{ProcessID}ProProcess极片尺寸带极耳检测流程():" + ee.ToString());
+                FrameOutcomeScope.MarkFailure(FrameFailureKind.FlowException, ee.Message);
+                LogFlowException(ProcessID, "ProProcess极片尺寸带极耳检测流程()", ee);
 
                 // 只有第一路能直接写结论；另外两路交给第一路等齐超时兜底，
                 // 从别的路线程直接入队会越过更早的帧，把 PLC 的结论错位
@@ -2692,6 +2731,7 @@ namespace Frame_Core.业务类
                 if (imageQueue.Count > 0)
                 {
                     ImageInfo InfoImgInfo = imageQueue.Dequeue();
+                    FrameOutcomeScope.MarkWork();
                     五金模切帧计时.ProcessBegin((int)InfoImgInfo.image_ID, 五金模切帧序号.FrameStation.尺寸);
                     五金模切帧计时.VisionBegin((int)InfoImgInfo.image_ID, 五金模切帧序号.FrameStation.尺寸);
                     currentFrameId = (int)InfoImgInfo.image_ID;
@@ -2717,7 +2757,7 @@ namespace Frame_Core.业务类
                     bool success = ProcessCoarseLocation(InfoImgInfo, PluginIntersection, ProcessID, Product尺寸.CrossPointInfos, ShowHalconWindow, out OutCrossGroup Cross粗定位工具PointInfo, "粗定位工具");
                     if (!success)
                     {
-                        AppLog.Debug($"流程{PluginIntersection.moduleInfo.ProcessID}的{PluginIntersection.moduleInfo.ModuleName}执行失败");
+                        LogAlgorithmFailure($"流程{PluginIntersection.moduleInfo.ProcessID}的{PluginIntersection.moduleInfo.ModuleName}执行失败");
                     }
 
                     PointInfo 基准点 = Product尺寸.CrossPointInfos
@@ -2764,7 +2804,7 @@ namespace Frame_Core.业务类
                                 else
                                 {
 
-                                    AppLog.Debug($"流程{PluginV角凸点1.moduleInfo.ProcessID}&&{PluginV角凸点1.moduleInfo.ModuleName}---{ParamsV角凸点1.m_strRunMessage}");
+                                    LogAlgorithmFailure($"流程{PluginV角凸点1.moduleInfo.ProcessID}&&{PluginV角凸点1.moduleInfo.ModuleName}---{ParamsV角凸点1.m_strRunMessage}");
                                 }
                             },
                         #endregion
@@ -2799,7 +2839,7 @@ namespace Frame_Core.业务类
                                 else
                                 {
 
-                                    AppLog.Debug($"流程{PluginV角凸点2.moduleInfo.ProcessID}&&{PluginV角凸点2.moduleInfo.ModuleName}---{ParamsV角凸点2.m_strRunMessage}");
+                                    LogAlgorithmFailure($"流程{PluginV角凸点2.moduleInfo.ProcessID}&&{PluginV角凸点2.moduleInfo.ModuleName}---{ParamsV角凸点2.m_strRunMessage}");
                                 }
                             }
                         #endregion
@@ -2872,7 +2912,7 @@ namespace Frame_Core.业务类
                                         }
                                         catch (Exception ee)
                                         {
-                                            MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}", describe = $"结果__流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                            ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}", describe = $"结果__流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
 
                                             HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
                                             failure.Fail(SizeBranchFailed);
@@ -2886,7 +2926,7 @@ namespace Frame_Core.业务类
                                 else
                                 {
 
-                                    MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}", describe = $"流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                    ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}", describe = $"流程{Plugin极片有无.moduleInfo.ProcessID}&&{Plugin极片有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
 
                                     HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
                                     failure.Fail(SizeBranchFailed);
@@ -2946,7 +2986,7 @@ namespace Frame_Core.业务类
                                     }
                                     catch (Exception ee)
                                     {
-                                        MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin顶部V角检测有无.moduleInfo.ProcessID}&&{Plugin顶部V角检测有无.moduleInfo.ModuleName}", describe = $"结果__流程{Plugin顶部V角检测有无.moduleInfo.ProcessID}&&{Plugin顶部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                        ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin顶部V角检测有无.moduleInfo.ProcessID}&&{Plugin顶部V角检测有无.moduleInfo.ModuleName}", describe = $"结果__流程{Plugin顶部V角检测有无.moduleInfo.ProcessID}&&{Plugin顶部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
 
                                         HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
                                         failure.Fail(SizeBranchFailed);
@@ -2960,7 +3000,7 @@ namespace Frame_Core.业务类
                             else
                             {
 
-                                MessageNotify.AddStopAlarm(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin顶部V角检测有无.moduleInfo.ProcessID}&&{Plugin顶部V角检测有无.moduleInfo.ModuleName}", describe = $"流程{Plugin顶部V角检测有无.moduleInfo.ProcessID}&&{Plugin顶部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin顶部V角检测有无.moduleInfo.ProcessID}&&{Plugin顶部V角检测有无.moduleInfo.ModuleName}", describe = $"流程{Plugin顶部V角检测有无.moduleInfo.ProcessID}&&{Plugin顶部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
 
                                 HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
                                 failure.Fail(SizeBranchFailed);
@@ -2987,7 +3027,9 @@ namespace Frame_Core.业务类
                     {
                         Product尺寸.ForceNg = true;
                         Product尺寸.ForceNgReason = failure.Reason;
-                        AppLog.Error($"尺寸流程并行检测失败：{failure.Reason}");
+                        // 并行分支在 ThreadPool 上执行，ThreadStatic 作用域不可见；回到流程线程统一标记。
+                        FrameOutcomeScope.MarkFailure(FrameFailureKind.RequiredModule, failure.Reason);
+                        LogAlgorithmFailure($"尺寸流程并行检测失败：{failure.Reason}");
                     }
 
                     ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow极片有无);
@@ -2996,8 +3038,17 @@ namespace Frame_Core.业务类
                     #region 棋盘格坐标转换
                     IPlugin plugin棋盘格标定 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"棋盘格标定");
                     ParamsCACRunCalibration params棋盘格标定 = plugin棋盘格标定?.PluginParams as ParamsCACRunCalibration;
-                    //标定模块缺失或参数为空时整段跳过：坐标保持像素值，不做物理换算
-                    bool b标定可用 = plugin棋盘格标定 != null && params棋盘格标定 != null;
+                    // 每帧只检查一次矩阵：无效时整段跳过，不能对每个坐标调用插件。
+                    // 模块缺失/禁用保持像素域，不当作失败；矩阵无效属于配置问题，必须 ForceNg。
+                    BoardCalibrationCheck calib = BoardCalibrationGuard.Check(plugin棋盘格标定, params棋盘格标定);
+                    bool b标定可用 = calib.CanConvert;
+                    if (calib.Status == BoardCalibrationStatus.Invalid)
+                    {
+                        Product尺寸.ForceNg = true;
+                        Product尺寸.ForceNgReason = "棋盘格标定矩阵无效：" + calib.Reason;
+                        FrameOutcomeScope.MarkFailure(FrameFailureKind.ConfigInvalid, calib.Reason);
+                        LogAlgorithmFailure($"流程{ProcessID} 棋盘格标定不可用：{calib.Reason}");
+                    }
                     if (b标定可用)
                     {
                         params棋盘格标定.ho_Image = InfoImgInfo.ho_image;
@@ -3108,9 +3159,15 @@ namespace Frame_Core.业务类
                     ProParam尺寸业务.ProductCallBack(Product尺寸);
                 }
             }
+            catch (OutOfMemoryException)
+            {
+                // 内存已不可信：交给 ProcessServices/看门狗，不能按帧吞掉继续跑
+                throw;
+            }
             catch (Exception ee)
             {
-                MessageNotify.AddErrorLog($"流程{ProcessID}ProProcess极片尺寸检测流程():" + ee.ToString());
+                FrameOutcomeScope.MarkFailure(FrameFailureKind.FlowException, ee.Message);
+                LogFlowException(ProcessID, "ProProcess极片尺寸检测流程()", ee);
 
                 // 只有第一路能直接写结论；另外两路交给第一路等齐超时兜底，
                 // 从别的路线程直接入队会越过更早的帧，把 PLC 的结论错位

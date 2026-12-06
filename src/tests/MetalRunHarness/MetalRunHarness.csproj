@@ -34,6 +34,7 @@
   <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <Reference Include="System.Drawing" />
     <Reference Include="log4net, Version=2.0.8.0, Culture=neutral, PublicKeyToken=669e0ddf0bb1aa2a, processorArchitecture=MSIL">
       <SpecificVersion>False</SpecificVersion>
       <HintPath>..\..\..\dll\OtherDLL\log4net.dll</HintPath>
@@ -74,6 +75,33 @@
     </Compile>
     <Compile Include="..\..\frame\Frame_Core\流程汇总文件\业务参数类\PLC心跳状态.cs">
       <Link>Linked\PLC心跳状态.cs</Link>
+    </Compile>
+    <Compile Include="..\..\frame\Frame_Core\流程汇总文件\业务参数类\CalibrationMatrixValidator.cs">
+      <Link>Linked\CalibrationMatrixValidator.cs</Link>
+    </Compile>
+    <Compile Include="..\..\frame\Frame_Core\tools\日志通知工具\KeyedRateLimiter.cs">
+      <Link>Linked\KeyedRateLimiter.cs</Link>
+    </Compile>
+    <Compile Include="..\..\frame\Frame_Core\Process\FrameOutcome.cs">
+      <Link>Linked\FrameOutcome.cs</Link>
+    </Compile>
+    <Compile Include="..\..\frame\Frame_Core\Process\FrameOutcomeScope.cs">
+      <Link>Linked\FrameOutcomeScope.cs</Link>
+    </Compile>
+    <Compile Include="..\..\frame\Frame_Core\Process\FrameFailurePolicy.cs">
+      <Link>Linked\FrameFailurePolicy.cs</Link>
+    </Compile>
+    <Compile Include="..\..\frame\Frame_Core\tools\保存和显示图像\LatestWinsSlot.cs">
+      <Link>Linked\LatestWinsSlot.cs</Link>
+    </Compile>
+    <Compile Include="..\..\frame\Frame_Simulation\Config\SimCheckTypes.cs">
+      <Link>Linked\SimCheckTypes.cs</Link>
+    </Compile>
+    <Compile Include="..\..\frame\Frame_Simulation\Config\StartPreflightChecker.cs">
+      <Link>Linked\StartPreflightChecker.cs</Link>
+    </Compile>
+    <Compile Include="..\..\frame\Frame_Simulation\Config\SimImageSizeProbe.cs">
+      <Link>Linked\SimImageSizeProbe.cs</Link>
     </Compile>
   </ItemGroup>
   <ItemGroup>

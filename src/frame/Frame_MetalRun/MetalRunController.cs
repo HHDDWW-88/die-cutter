@@ -18,6 +18,14 @@ namespace Frame_MetalRun
         private MetalRunState _state = MetalRunState.Idle;
         private bool _stepBusy;
 
+        /// <summary>暂停原因。State 仍为 Paused；Fault 表示帧入口已关闭、等待人工继续。</summary>
+        private MetalRunPauseCause _pauseCause = MetalRunPauseCause.None;
+        private string _faultReason;
+
+        /// <summary>故障请求合并位：同一时刻最多挂一个 Task，避免多流程同时触发重复暂停。</summary>
+        private int _faultRequestPending;
+        private bool _faultPauseActive;
+
         /// <summary>结束请求已关触发、等待在途确认。Paused + endPending 只允许取消结束。</summary>
         private bool _endPending;
 
@@ -45,6 +53,24 @@ namespace Frame_MetalRun
 
         /// <summary>后台排空结束。result=Completed 表示已回到 Idle；Failed 时 error 给出原因。</summary>
         public event Action<EndRollResult, string> EndRollFinished;
+
+        /// <summary>故障暂停处理完成（request、success、error），可能在后台任务线程触发。</summary>
+        public event Action<FaultPauseRequest, bool, string> FaultPauseHandled;
+
+        public bool IsFaultPaused
+        {
+            get { lock (_sync) { return _state == MetalRunState.Paused && _pauseCause == MetalRunPauseCause.Fault; } }
+        }
+
+        public MetalRunPauseCause PauseCause
+        {
+            get { lock (_sync) { return _pauseCause; } }
+        }
+
+        public string FaultReason
+        {
+            get { lock (_sync) { return _faultReason; } }
+        }
 
         public MetalRunState State
         {
@@ -130,6 +156,7 @@ namespace Frame_MetalRun
                     }
 
                     _state = MetalRunState.Running;
+                    ClearPauseStateLocked();
                     _triggerClosed = false;
                     _endPending = false;
                     _preEndState = MetalRunState.Running;
@@ -145,6 +172,86 @@ namespace Frame_MetalRun
 
             RaiseStateChanged();
             return true;
+        }
+
+        /// <summary>
+        /// 流程线程调用：请求故障暂停。只做合并位 + 投递后台任务，不碰 _sync，不阻塞。
+        /// 返回 false 表示已有请求在处理或参数非法。
+        /// </summary>
+        public bool RequestFaultPause(FaultPauseRequest request)
+        {
+            if (request == null || string.IsNullOrEmpty(request.Reason)) return false;
+            if (System.Threading.Interlocked.CompareExchange(ref _faultRequestPending, 1, 0) != 0)
+            {
+                return false;
+            }
+
+            Task.Run(() => HandleFaultPause(request));
+            return true;
+        }
+
+        /// <summary>唯一执行故障暂停的地方：后台任务线程，持 _sync 与 UI 动作互斥。</summary>
+        private void HandleFaultPause(FaultPauseRequest request)
+        {
+            bool success = false;
+            bool handled = false;
+            string error = null;
+
+            try
+            {
+                lock (_sync)
+                {
+                    // 已有故障暂停 / 状态不允许 / 单步或结束确认中：丢弃，不重复迁移。
+                    if (_faultPauseActive) return;
+                    if (_state != MetalRunState.Running && _state != MetalRunState.Paused) return;
+                    if (_endPending || _stepBusy) return;
+
+                    handled = true;
+                    if (_host.PauseProductionForFault(request.Reason, out error))
+                    {
+                        _state = MetalRunState.Paused;
+                        _pauseCause = MetalRunPauseCause.Fault;
+                        _faultReason = request.Reason;
+                        _faultPauseActive = true;
+                        _triggerClosed = true;
+                        success = true;
+                    }
+                    else
+                    {
+                        _state = MetalRunState.Faulted;
+                        _pauseCause = MetalRunPauseCause.None;
+                        _faultReason = error;
+                        _faultPauseActive = false;
+                        _triggerClosed = true;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                error = "故障暂停任务异常：" + ex.Message;
+                handled = true;
+                lock (_sync)
+                {
+                    _state = MetalRunState.Faulted;
+                    _pauseCause = MetalRunPauseCause.None;
+                    _faultReason = error;
+                    _faultPauseActive = false;
+                    _triggerClosed = true;
+                }
+            }
+            finally
+            {
+                System.Threading.Interlocked.Exchange(ref _faultRequestPending, 0);
+                if (handled)
+                {
+                    RaiseStateChanged();
+                    Action<FaultPauseRequest, bool, string> handler = FaultPauseHandled;
+                    if (handler != null)
+                    {
+                        try { handler(request, success, error); } catch { }
+                    }
+                }
+            }
         }
 
         /// <summary>暂停：运行中才允许。只挂流程，不清队列、不写 PLC。</summary>
@@ -183,6 +290,9 @@ namespace Frame_MetalRun
                 }
 
                 _state = MetalRunState.Paused;
+                _pauseCause = MetalRunPauseCause.Operator;
+                _faultReason = null;
+                _faultPauseActive = false;
             }
 
             RaiseStateChanged();
@@ -244,6 +354,10 @@ namespace Frame_MetalRun
 
                 _triggerClosed = false;
                 _state = MetalRunState.Running;
+                _pauseCause = MetalRunPauseCause.None;
+                _faultReason = null;
+                _faultPauseActive = false;
+                _host.ResetFailureState();
             }
 
             RaiseStateChanged();
@@ -376,20 +490,25 @@ namespace Frame_MetalRun
                 }
 
                 bool wasPaused = _preEndState == MetalRunState.Paused;
+                bool wasFaultPaused = wasPaused && _pauseCause == MetalRunPauseCause.Fault;
                 string reason;
                 try
                 {
-                    if (!_host.OpenFrameTrigger(wasPaused, out reason))
+                    // 故障暂停取消结束：保持帧入口关闭、流程挂起，等操作员修完故障再点继续。
+                    if (!wasFaultPaused)
                     {
-                        error = string.IsNullOrEmpty(reason) ? "重新打开帧触发失败。" : reason;
-                        return false;
-                    }
+                        if (!_host.OpenFrameTrigger(wasPaused, out reason))
+                        {
+                            error = string.IsNullOrEmpty(reason) ? "重新打开帧触发失败。" : reason;
+                            return false;
+                        }
 
-                    if (!wasPaused && !_host.ResumeProduction(out reason))
-                    {
-                        _host.CloseFrameTrigger(out reason);
-                        error = string.IsNullOrEmpty(reason) ? "恢复流程失败。" : reason;
-                        return false;
+                        if (!wasPaused && !_host.ResumeProduction(out reason))
+                        {
+                            _host.CloseFrameTrigger(out reason);
+                            error = string.IsNullOrEmpty(reason) ? "恢复流程失败。" : reason;
+                            return false;
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -399,7 +518,7 @@ namespace Frame_MetalRun
                     return false;
                 }
 
-                _triggerClosed = false;
+                _triggerClosed = wasFaultPaused;
                 _endPending = false;
                 _state = wasPaused ? MetalRunState.Paused : MetalRunState.Running;
             }
@@ -446,6 +565,11 @@ namespace Frame_MetalRun
                             "请先开始膜卷。";
                     return SwitchRollResult.Failed;
                 }
+                if (_pauseCause == MetalRunPauseCause.Fault)
+                {
+                    error = "当前为故障暂停，请先继续或结束膜卷。";
+                    return SwitchRollResult.Failed;
+                }
                 if (_endPending)
                 {
                     error = "结束膜卷正在确认在途产品，请先取消结束。";
@@ -490,12 +614,14 @@ namespace Frame_MetalRun
                 if (result == SwitchRollResult.DegradedToIdle)
                 {
                     _state = MetalRunState.Idle;
+                    ClearPauseStateLocked();
                     _triggerClosed = false;
                     _endPending = false;
                 }
                 else if (result == SwitchRollResult.DegradeFailed)
                 {
                     _state = MetalRunState.Faulted;
+                    ClearPauseStateLocked();
                     _triggerClosed = true;
                     _endPending = false;
                 }
@@ -535,6 +661,11 @@ namespace Frame_MetalRun
                 if (_state != MetalRunState.Paused || _endPending)
                 {
                     error = _endPending ? "结束膜卷正在确认在途产品，请先取消结束。" : "请先暂停后再单步。";
+                    return false;
+                }
+                if (_pauseCause == MetalRunPauseCause.Fault)
+                {
+                    error = "当前为故障暂停，请先继续或结束膜卷。";
                     return false;
                 }
                 if (_stepBusy)
@@ -577,6 +708,7 @@ namespace Frame_MetalRun
                 bool started = _state != MetalRunState.Idle;
                 bool paused = _state == MetalRunState.Paused;
                 bool normalPaused = paused && !_endPending;
+                bool faultPaused = paused && _pauseCause == MetalRunPauseCause.Fault;
 
                 return new MetalRunButtons
                 {
@@ -589,12 +721,12 @@ namespace Frame_MetalRun
                                   stopping ? "全部中断" :
                                   _endPending ? "取消结束" : "结束膜卷",
                     Faulted = faulted,
-                    CanStepPrev = _host.IsSimulation && normalPaused && !_stepBusy,
-                    CanStepNext = _host.IsSimulation && normalPaused && !_stepBusy,
+                    CanStepPrev = _host.IsSimulation && normalPaused && !faultPaused && !_stepBusy,
+                    CanStepNext = _host.IsSimulation && normalPaused && !faultPaused && !_stepBusy,
                     StepBusy = _stepBusy,
                     CanEditRollName = (_state == MetalRunState.Idle || normalPaused) &&
                                       !_stepBusy && !faulted,
-                    CanSwitchRoll = normalPaused && !_stepBusy,
+                    CanSwitchRoll = normalPaused && !faultPaused && !_stepBusy,
                 };
             }
         }
@@ -603,6 +735,7 @@ namespace Frame_MetalRun
         private void StartStoppingLocked(ref bool notify)
         {
             _state = MetalRunState.Stopping;
+            ClearPauseStateLocked();
             _endPending = false;
             _triggerClosed = true;
             _abortStop = false;
@@ -642,18 +775,21 @@ namespace Frame_MetalRun
                 if (result == StopDrainResult.StopFailed)
                 {
                     _state = MetalRunState.Faulted;
+                    ClearPauseStateLocked();
                     _triggerClosed = true;
                     final = EndRollResult.Failed;
                 }
                 else if (result == StopDrainResult.DegradedToIdle)
                 {
                     _state = MetalRunState.Idle;
+                    ClearPauseStateLocked();
                     _triggerClosed = false;
                     final = EndRollResult.Failed;
                 }
                 else
                 {
                     _state = MetalRunState.Idle;
+                    ClearPauseStateLocked();
                     _triggerClosed = false;
                     final = result == StopDrainResult.TimedOut
                         ? EndRollResult.Failed
@@ -679,9 +815,17 @@ namespace Frame_MetalRun
             try { _host.RollbackStart(); }
             catch { }
             _state = MetalRunState.Idle;
+            ClearPauseStateLocked();
             _triggerClosed = false;
             _endPending = false;
             _abortStop = false;
+        }
+
+        private void ClearPauseStateLocked()
+        {
+            _pauseCause = MetalRunPauseCause.None;
+            _faultReason = null;
+            _faultPauseActive = false;
         }
 
         private void RaiseStateChanged()

@@ -23,6 +23,13 @@ namespace Mef_VisionFrame
     /// </summary>
     public partial class Server_五金模切
     {
+        /// <summary>尺寸项计算异常的日志限流：同一相机/尺寸项 10 秒一条，计数不丢。</summary>
+        private static readonly KeyedRateLimiter 尺寸计算日志限流 =
+            new KeyedRateLimiter(MonotonicClock.NowMs, 256);
+
+        /// <summary>尺寸工位等齐/异常日志限流：防止缺路时每帧刷屏。</summary>
+        private static readonly KeyedRateLimiter 尺寸工位日志限流 =
+            new KeyedRateLimiter(MonotonicClock.NowMs, 128);
         /// <summary>尺寸工位占用的相机数。</summary>
         private const int SizeStationCamCount = 3;
 
@@ -262,7 +269,13 @@ namespace Mef_VisionFrame
                         m_strMessage = result == ProcessExecutionResult.Overtime ? "尺寸工位等齐超时" : "尺寸工位组异常",
                         m_stuGetColor = HalconColor.red,
                     });
-                    AppLog.Error($"五金模切尺寸工位{(result == ProcessExecutionResult.Overtime ? "超时" : "异常")}，相机：{product.CamName}");
+                    long stationLogTotal;
+                    if (尺寸工位日志限流.ShouldLog(
+                        (result == ProcessExecutionResult.Overtime ? "超时|" : "组异常|") + product.CamName,
+                        10000, out stationLogTotal))
+                    {
+                        AppLog.Error($"五金模切尺寸工位{(result == ProcessExecutionResult.Overtime ? "超时" : "异常")}，相机：{product.CamName}（累计 {stationLogTotal} 次）");
+                    }
 
                     // 这一片已按 NG 结案：清掉残留组并打废弃标记，
                     // 迟到的那几路图不再入组，否则会在字典里留下一个永远没人消费的孤儿组
@@ -285,7 +298,11 @@ namespace Mef_VisionFrame
             }
             catch (Exception ex)
             {
-                AppLog.Error("五金模切尺寸工位异常:" + ex);
+                long stationExTotal;
+                if (尺寸工位日志限流.ShouldLog("尺寸工位异常", 10000, out stationExTotal))
+                {
+                    AppLog.Error("五金模切尺寸工位异常:" + ex + $"（累计 {stationExTotal} 次）");
+                }
                 if (window != null) window.m_bIsNG = true;
 
                 // 只有第一路是顺序结算线程，可以直接写结论；
@@ -300,8 +317,12 @@ namespace Mef_VisionFrame
                 }
                 else
                 {
-                    AppLog.Error(
-                        $"尺寸工位第 {occurrence + 1} 路异常，交由第一路等齐超时统一结算，帧号 {frameId}");
+                    long routeLogTotal;
+                    if (尺寸工位日志限流.ShouldLog("尺寸工位第" + (occurrence + 1) + "路异常", 10000, out routeLogTotal))
+                    {
+                        AppLog.Error(
+                            $"尺寸工位第 {occurrence + 1} 路异常，交由第一路等齐超时统一结算，帧号 {frameId}（累计 {routeLogTotal} 次）");
+                    }
                 }
             }
             finally
@@ -739,7 +760,11 @@ namespace Mef_VisionFrame
                     sizeInfo.IsNG = true;
                     sizeInfo.IsReview = false;
                     sizeInfo.resultType = ResultType.NG;
-                    AppLog.Error($"{product?.CamName} 尺寸项[{item.Name}]计算异常:{ex}");
+                    long total;
+                    if (尺寸计算日志限流.ShouldLog($"{product?.CamName}|{item.Name}", 10000, out total))
+                    {
+                        AppLog.Error($"{product?.CamName} 尺寸项[{item.Name}]计算异常:{ex}（累计 {total} 次）");
+                    }
                 }
 
                 isNG |= sizeInfo.IsNG;

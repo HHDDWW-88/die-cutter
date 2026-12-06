@@ -509,7 +509,7 @@ namespace Mef_VisionFrame
             toolTips.SetToolTip(btn_AutoSim, Project.Instance.Is_simulation ? "仿真模式" : "自动模式");
             toolTips.SetToolTip(btn_run, run.State == MetalRunState.Running
                 ? "暂停（只暂停视觉流程，PLC 结果发布不停止）"
-                : "继续");
+                : run.IsFaultPaused ? "故障暂停：排除故障后继续" : "继续");
             toolTips.SetToolTip(btn_FilmRollSwitch,
                 run.State == MetalRunState.Stopping ? "全部中断：清空剩余队列并结束膜卷" :
                 run.IsEndPending ? "取消结束：继续运行" :

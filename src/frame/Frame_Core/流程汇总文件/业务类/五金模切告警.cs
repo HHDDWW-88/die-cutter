@@ -10,6 +10,7 @@ namespace Frame_Core.业务类
     {
         public const string 尺寸帧号错位 = "尺寸帧号错位";
         public const string 帧结算异常 = "帧结算异常";
+        public const string 故障暂停 = "故障暂停";
 
         /// <summary>参数为 (key, 标题, 正文)。优先级默认 Warning，可按故障严重度提升。</summary>
         public static void Raise(string key, string title, string message,

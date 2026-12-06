@@ -915,6 +915,9 @@ namespace Mef_VisionFrame
         private void AddUnit(List<CamDisplayUnit> units, int camIndex, string tabGroup, CamImageQueues queues,
                              UC_HalconWindow mainWindow, UC_HalconWindow eaWindow)
         {
+            NewDisplayWindowClass mainDisplay = new NewDisplayWindowClass(mainWindow);
+            NewDisplayWindowClass eaDisplay = eaWindow == null ? null : new NewDisplayWindowClass(eaWindow);
+
             CamDisplayUnit unit = new CamDisplayUnit
             {
                 CamIndex = camIndex,
@@ -923,7 +926,7 @@ namespace Mef_VisionFrame
                 // 线扫原图只存不显：拼图要用它，但界面不展示
                 RawSaveOnly = eaWindow != null ? CamStreamUnit.SaveOnly(queues.RawSave, queues.RawDispose) : null,
                 Main = CamStreamUnit.ShowAt(
-                    new NewDisplayWindowClass(mainWindow),
+                    mainDisplay,
                     queues.MainShow, queues.MainSave, queues.MainDispose,
                     queues.MainScreenshotSave, queues.MainHighScreenshot),
             };
@@ -932,7 +935,7 @@ namespace Mef_VisionFrame
             {
                 unit.Titles.Add(CamTitleSlot.Of(eaWindow));
                 unit.Ea = CamStreamUnit.ShowAt(
-                    new NewDisplayWindowClass(eaWindow),
+                    eaDisplay,
                     queues.EaShow, queues.EaSave, queues.EaDispose,
                     queues.EaScreenshotSave, queues.EaHighScreenshot);
             }
@@ -940,7 +943,30 @@ namespace Mef_VisionFrame
             // NG 轮播：每路两格轮流显示缺陷小图，池不参与截图（截图会二次取格导致串位）
             unit.Ng = CamStreamUnit.RotateAt(NewNgPool(camIndex), queues.NgShow, queues.NgSave, queues.NgDispose);
 
+            if (Project.Instance.Is_simulation)
+            {
+                // 仿真主图/EA 只保留最新帧；原图只存不显直接释放；NG 轮播保持 FIFO。
+                if (unit.RawSaveOnly != null) unit.RawSaveOnly.Mode = DisplayMode.Simulation;
+                unit.Main.Mode = DisplayMode.Simulation;
+                unit.Main.SimSlot = CreateSimSlot(mainDisplay);
+                if (unit.Ea != null)
+                {
+                    unit.Ea.Mode = DisplayMode.Simulation;
+                    unit.Ea.SimSlot = CreateSimSlot(eaDisplay);
+                }
+            }
+
             units.Add(unit);
+        }
+
+        private static LatestWinsSlot<ShowHalconWindow> CreateSimSlot(NewDisplayWindowClass window)
+        {
+            return new LatestWinsSlot<ShowHalconWindow>(
+                window.BeginInvokeSim,
+                window.PaintSimFrame,
+                w => w.Dispose(),
+                window.ClearSimFrameReference,
+                ex => MessageNotify.AddDebugLog("仿真显示异常：" + ex.Message));
         }
 
         #endregion
@@ -949,12 +975,24 @@ namespace Mef_VisionFrame
 
         public void ImageShowAndSave()
         {
+            if (IsDisposed || Disposing) return;
+
             // 只读一次快照：折叠/换页与显示单元重建都由界面线程写，这里取到的是不可变数组
             bool drawNg = ngDisplayEnabled;
             CamDisplayUnit[] snapshot = displayUnits;
 
+            // 仿真停止产图（Idle/结束清场后）释放最后一张驻留大图；
+            // 暂停/故障暂停时 Is_Run 仍为 true，保留最后一帧供诊断。
+            bool clearSimDisplay = Project.Instance.Is_simulation && !Project.Instance.Is_Run;
+
             foreach (CamDisplayUnit unit in snapshot)
             {
+                if (clearSimDisplay)
+                {
+                    if (unit.Main != null) unit.Main.ClearSimulationDisplay();
+                    if (unit.Ea != null) unit.Ea.ClearSimulationDisplay();
+                }
+
                 CamStreamUnit.Handle(unit.RawSaveOnly);
                 CamStreamUnit.Handle(unit.Main);
                 CamStreamUnit.Handle(unit.Ea);
@@ -1077,12 +1115,33 @@ namespace Mef_VisionFrame
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && viewTimer != null)
+            if (disposing)
             {
-                viewTimer.Stop();
-                viewTimer.Dispose();
-                viewTimer = null;
+                if (viewTimer != null)
+                {
+                    viewTimer.Stop();
+                    viewTimer.Dispose();
+                    viewTimer = null;
+                }
+
+                // 解除 Server 对已释放界面的引用，并释放仿真显示单槽。
+                if (VM != null && VM.Server != null && VM.Server.thd_ImageShowAndSave != null)
+                {
+                    VM.Server.thd_ImageShowAndSave.PerformWork -= ImageShowAndSave;
+                }
+
+                CamDisplayUnit[] snapshot = displayUnits;
+                if (snapshot != null)
+                {
+                    foreach (CamDisplayUnit unit in snapshot)
+                    {
+                        if (unit == null) continue;
+                        if (unit.Main != null) unit.Main.DisposeSimulation();
+                        if (unit.Ea != null) unit.Ea.DisposeSimulation();
+                    }
+                }
             }
+
             base.Dispose(disposing);
         }
     }

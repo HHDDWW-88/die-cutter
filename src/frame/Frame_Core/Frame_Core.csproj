@@ -244,6 +244,11 @@
     <Compile Include="pluginParams\ParamsHandEyeCalibration.cs" />
     <Compile Include="processmanage\ProcessManager.cs" />
     <Compile Include="Process\ProcessServices.cs" />
+    <Compile Include="Process\FrameOutcome.cs" />
+    <Compile Include="Process\FrameOutcomeScope.cs" />
+    <Compile Include="Process\FrameFailurePolicy.cs" />
+    <Compile Include="Process\IFrameFailureObservable.cs" />
+    <Compile Include="Process\FailureSignalReporter.cs" />
     <Compile Include="StandardData\DefectSummary.cs" />
     <Compile Include="StandardData\DetectionTime.cs" />
     <Compile Include="StandardData\Image3DClass.cs" />
@@ -305,6 +310,7 @@
     <Compile Include="tools\ViewROI3\ROIParams.cs" />
     <Compile Include="tools\保存和显示图像\HightScreenshot.cs" />
     <Compile Include="tools\保存和显示图像\NewDisplayWindowClass.cs" />
+    <Compile Include="tools\保存和显示图像\LatestWinsSlot.cs" />
     <Compile Include="tools\其他\PdfReportHelper.cs" />
     <Compile Include="tools\其他\TableLayoutPanelSerializer.cs" />
     <Compile Include="tools\保存和显示图像\CombinationHWindowControl.cs" />
@@ -362,6 +368,7 @@
       <DependentUpon>FloatingMessageForm.cs</DependentUpon>
     </Compile>
     <Compile Include="tools\日志通知工具\MessageNotify.cs" />
+    <Compile Include="tools\日志通知工具\KeyedRateLimiter.cs" />
     <Compile Include="tools\日志通知工具\UC_Message.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -797,6 +804,7 @@
     <Compile Include="流程汇总文件\业务参数类\五金模切_帧结算.cs" />
     <Compile Include="流程汇总文件\业务参数类\五金模切帧计时.cs" />
     <Compile Include="流程汇总文件\业务参数类\五金模切_内存预算.cs" />
+    <Compile Include="流程汇总文件\业务参数类\CalibrationMatrixValidator.cs" />
     <Compile Include="流程汇总文件\业务参数类\五金模切_内存预算读取.cs" />
     <Compile Include="流程汇总文件\业务参数类\五金模切_速率监控.cs" />
     <Compile Include="流程汇总文件\业务参数类\PLC心跳状态.cs" />
@@ -804,6 +812,7 @@
     <Compile Include="流程汇总文件\业务类\AlertCenter.cs" />
     <Compile Include="流程汇总文件\业务参数类\FrameWindow.cs" />
     <Compile Include="流程汇总文件\业务类\五金模切告警.cs" />
+    <Compile Include="流程汇总文件\业务类\BoardCalibrationGuard.cs" />
     <Compile Include="流程汇总文件\业务参数类\PFTCleanProParams.cs" />
     <Compile Include="流程汇总文件\业务参数类\SizeDetectParam.cs" />
     <Compile Include="流程汇总文件\业务类\BaseProDevice.cs" />

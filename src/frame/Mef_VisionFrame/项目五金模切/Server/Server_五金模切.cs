@@ -1,5 +1,6 @@
 using ControlBoard.服务类;
 using Frame_Core;
+using Frame_Core.业务类;
 using Frame_MetalRun;
 using Frame_Core.流程汇总文件.产品类;
 using FrameCommunity;
@@ -49,6 +50,61 @@ namespace Mef_VisionFrame
             RunControl = new MetalRunController(this);
             RunControl.StateChanged += delegate { RefreshToolView?.Invoke(); };
             RunControl.EndRollFinished += OnEndRollFinished;
+            RunControl.FaultPauseHandled -= OnFaultPauseHandled;
+            RunControl.FaultPauseHandled += OnFaultPauseHandled;
+            SubscribeFrameFailurePolicy();
+        }
+
+        /// <summary>
+        /// 订阅设备侧失败策略。设备可能因换配方重建，因此构造与开始生产时都幂等订阅。
+        /// </summary>
+        private void SubscribeFrameFailurePolicy()
+        {
+            IFrameFailureObservable dev = Project.Instance == null
+                ? null
+                : Project.Instance.baseProDevice as IFrameFailureObservable;
+            if (dev == null || dev.FailurePolicy == null) return;
+
+            dev.FailurePolicy.FaultDetected -= OnFrameFaultDetected;
+            dev.FailurePolicy.FaultDetected += OnFrameFaultDetected;
+        }
+
+        /// <summary>流程线程回调：只投递请求，不在流程线程做任何阻塞动作。</summary>
+        private void OnFrameFaultDetected(FrameFaultSignal signal)
+        {
+            if (signal == null) return;
+
+            RunControl.RequestFaultPause(new FaultPauseRequest
+            {
+                Kind = signal.Kind.ToString(),
+                ProcessId = signal.ProcessId,
+                ProcessName = signal.ProcessName,
+                Reason = signal.Reason,
+                IsStep = signal.IsStep,
+            });
+        }
+
+        /// <summary>故障暂停处理完成：成功则展示可恢复告警；失败则提示重启。</summary>
+        private void OnFaultPauseHandled(FaultPauseRequest request, bool success, string error)
+        {
+            if (success)
+            {
+                Frame_Core.业务类.AlertCenter.Raise(
+                    五金模切告警.故障暂停,
+                    "故障暂停",
+                    (request == null ? "" : request.Reason) +
+                    "\r\n已关闭帧入口并暂停视觉；排除故障后点【继续】。",
+                    Frame_Core.业务类.AlertPriority.Critical);
+            }
+            else
+            {
+                Frame_Core.业务类.AlertCenter.Raise(
+                    "故障暂停失败",
+                    "故障暂停失败",
+                    (string.IsNullOrEmpty(error) ? "暂停动作失败。" : error) +
+                    "\r\n生产状态不确定，请重启软件。",
+                    Frame_Core.业务类.AlertPriority.Critical);
+            }
         }
 
         /// <summary>后台排空最终失败/降级时给出可见提示；成功不打扰操作员。</summary>

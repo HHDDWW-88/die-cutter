@@ -102,6 +102,8 @@ namespace Mef_VisionFrame
                 return SwitchRollResult.DegradeFailed;
             }
             Simulation.SimBootstrap.Runtime?.SetOperatorTriggerStopped(false);
+            // 新卷开始：失败计数与模块失败去重按卷重置
+            ResetFailureStateForNewRun();
             return SwitchRollResult.Completed;
         }
 

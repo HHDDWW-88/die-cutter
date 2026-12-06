@@ -14,12 +14,32 @@ namespace Frame_Core
     public delegate void DelegateINIProcess(Process process);
     public delegate void DelegateRUNProcess(Process process);
 
-    public class ProcessServices
+    public class ProcessServices : IFrameOutcomeSource
     {
         /// <summary>
         /// 当前流程服务持有的流程对象，里面包含模块列表、流程信息和模块输出缓存。
         /// </summary>
         public Process process { get; set; }
+
+        /// <summary>失败策略用：流程 ID。未装配完整时返回 -1，不让兜底路径再抛。</summary>
+        public int ProcessId
+        {
+            get
+            {
+                try { return process != null && process.processInfo != null ? process.processInfo.ProcessID : -1; }
+                catch { return -1; }
+            }
+        }
+
+        /// <summary>失败策略用：流程名。未装配完整时返回空串。</summary>
+        public string ProcessName
+        {
+            get
+            {
+                try { return process != null && process.processInfo != null ? process.processInfo.ProcessName : ""; }
+                catch { return ""; }
+            }
+        }
 
         /// <summary>
         /// 流程后台线程。一个 ProcessServices 只允许存在一条流程线程。
@@ -54,6 +74,14 @@ namespace Frame_Core
 
         /// <summary>累计失败计数：StepOnce 用它判断本次单步是否实际失败。</summary>
         private int m_LastExecutionFailureCount;
+
+        /// <summary>最近一帧是否有应熔断失败：1=有，0=无。由 NotifyOutcome 更新。</summary>
+        private int m_LastOutcomeFailure;
+
+        /// <summary>
+        /// 每帧结果接收者。五金流程设置后才启用带外结果；激光为 null，行为与开销不变。
+        /// </summary>
+        public IFrameOutcomeSink OutcomeSink { get; set; }
 
         /// <summary>
         /// 停泊信号：线程处于“不执行任何流程”的等待状态时为 true，即将执行前清除。
@@ -134,6 +162,7 @@ namespace Frame_Core
             m_ThreadStatus = true;
             // 人工重新开始后允许重新累计失败，避免上一轮停泊阈值把下一轮一上来就压死
             m_ConsecutiveExecutionFailures = 0;
+            System.Threading.Interlocked.Exchange(ref m_LastOutcomeFailure, 0);
             m_AutoResetEvent.Set();
         }
 
@@ -147,6 +176,7 @@ namespace Frame_Core
         public void Resume()
         {
             m_Suspended = false;
+            System.Threading.Interlocked.Exchange(ref m_LastOutcomeFailure, 0);
             m_AutoResetEvent.Set();
         }
 
@@ -169,6 +199,8 @@ namespace Frame_Core
             }
 
             int failuresBefore = System.Threading.Volatile.Read(ref m_LastExecutionFailureCount);
+            // 单步只看本次结果：上一次的失败不能污染本次返回值。
+            System.Threading.Interlocked.Exchange(ref m_LastOutcomeFailure, 0);
             m_AutoResetEvent.Set();
             bool ok = m_StepDone.WaitOne(timeoutMs <= 0 ? 5000 : timeoutMs);
 
@@ -181,8 +213,9 @@ namespace Frame_Core
                 return false;
             }
 
-            // 执行入口已吃掉异常并记录失败；单步不能把“抛过异常”当成成功返回
-            return System.Threading.Volatile.Read(ref m_LastExecutionFailureCount) == failuresBefore;
+            // 执行入口已吃掉异常并记录失败；业务失败也通过 m_LastOutcomeFailure 反映。
+            return System.Threading.Volatile.Read(ref m_LastExecutionFailureCount) == failuresBefore
+                && System.Threading.Volatile.Read(ref m_LastOutcomeFailure) == 0;
         }
 
         /// <summary>等待当前 ExecuteProcess 结束。用于结束膜卷/回滚前确认没有在途帧。</summary>
@@ -324,7 +357,7 @@ namespace Frame_Core
                     m_Executing = true;
                     try
                     {
-                        ExecuteProcess();
+                        ExecuteProcess(isStep);
                     }
                     finally
                     {
@@ -364,8 +397,16 @@ namespace Frame_Core
         /// </summary>
         public void ExecuteProcess()
         {
+            ExecuteProcess(false);
+        }
+
+        private void ExecuteProcess(bool isStep)
+        {
             DelegateRUNProcess handler = m_eventRUNProcess;
             if (handler == null) return;
+
+            bool track = OutcomeSink != null;
+            if (track) FrameOutcomeScope.Begin(isStep);
 
             try
             {
@@ -375,6 +416,7 @@ namespace Frame_Core
             catch (OutOfMemoryException ex)
             {
                 // 内存已不可信：记录后交给进程看门狗重启，不在坏状态下继续跑
+                if (track) FrameOutcomeScope.MarkFailure(FrameFailureKind.FlowException, "OutOfMemory");
                 Log4netRecord.ErrorLog.Error("流程执行内存不足，准备由外部看门狗重启：" + ex);
                 throw;
             }
@@ -382,6 +424,7 @@ namespace Frame_Core
             {
                 int failures = ++m_ConsecutiveExecutionFailures;
                 System.Threading.Interlocked.Increment(ref m_LastExecutionFailureCount);
+                if (track) FrameOutcomeScope.MarkFailure(FrameFailureKind.FlowException, ex.Message);
 
                 // 限流：连续异常时最高优先级线程每 5ms 就会回来一次，不能每次都写完整堆栈
                 if (failures <= 3 || failures == 20)
@@ -399,6 +442,34 @@ namespace Frame_Core
                         string.Format("流程 {0} 连续异常 {1} 次，已停泊，请结束膜卷或重启软件。",
                             ProcessNameSafe(), failures));
                 }
+            }
+            finally
+            {
+                if (track) NotifyOutcome(FrameOutcomeScope.End());
+            }
+        }
+
+        private void NotifyOutcome(FrameOutcome outcome)
+        {
+            if (outcome.IsFailure)
+            {
+                System.Threading.Volatile.Write(ref m_LastOutcomeFailure, 1);
+            }
+            else if (!outcome.IsNoWork)
+            {
+                System.Threading.Volatile.Write(ref m_LastOutcomeFailure, 0);
+            }
+
+            IFrameOutcomeSink sink = OutcomeSink;
+            if (sink == null) return;
+            try
+            {
+                sink.OnFrameOutcome(this, outcome);
+            }
+            catch (Exception ex)
+            {
+                // 结果接收者异常不能反向打断流程线程
+                Log4netRecord.ErrorLog.Debug("帧结果接收者异常：" + ex.Message);
             }
         }
 

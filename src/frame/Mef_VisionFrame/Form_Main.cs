@@ -118,6 +118,10 @@ namespace Mef_VisionFrame
             List<string> problems = new List<string>(StartupPreflight.LastProblems ?? new List<string>());
             problems.AddRange(Simulation.SimBootstrap.StartupWarnings);
             problems.AddRange(Frame_Core.业务参数类.五金模切内存预算读取.ValidateCurrent());
+            if (Project.Instance != null && Project.Instance.Is_simulation)
+            {
+                problems.AddRange(Simulation.SimStartPreflight.GetStartupWarnings());
+            }
             if (problems.Count == 0)
             {
                 uC_StateView1.SetWarning("", null);
@@ -446,13 +450,20 @@ namespace Mef_VisionFrame
             }
 
             RunStateChipState state;
-            switch (run.State)
+            if (run.IsFaultPaused)
             {
-                case MetalRunState.Running: state = RunStateChipState.Running; break;
-                case MetalRunState.Paused: state = RunStateChipState.Paused; break;
-                case MetalRunState.Stopping: state = RunStateChipState.Stopping; break;
-                case MetalRunState.Faulted: state = RunStateChipState.Faulted; break;
-                default: state = RunStateChipState.Idle; break;
+                state = RunStateChipState.FaultPaused;
+            }
+            else
+            {
+                switch (run.State)
+                {
+                    case MetalRunState.Running: state = RunStateChipState.Running; break;
+                    case MetalRunState.Paused: state = RunStateChipState.Paused; break;
+                    case MetalRunState.Stopping: state = RunStateChipState.Stopping; break;
+                    case MetalRunState.Faulted: state = RunStateChipState.Faulted; break;
+                    default: state = RunStateChipState.Idle; break;
+                }
             }
             uC_StateView1.SetRunState(state);
 
@@ -672,12 +683,13 @@ namespace Mef_VisionFrame
                 window.HideSomeControls();
                 window.ShowDialog();
 
-                // 相机设置保存后刷新运行期预算绑定，再重新校验状态栏。
+                // 相机设置保存后刷新运行期预算绑定与图片探测，再重新校验状态栏。
                 Frame_Core.业务参数类.五金模切内存预算读取.RefreshBindings();
-                RefreshConfigWarningBar();
                 RefreshSimulationImagePaths();
                 // 仿真相机不重建，只把新目录指过去：改完路径立刻能跑，不用重启。
+                // 必须在 RefreshConfigWarningBar 之前刷新探测缓存，提示条才能读到新尺寸。
                 Simulation.SimBootstrap.ReloadImageDirs();
+                RefreshConfigWarningBar();
             }
             catch (Exception ex)
             {

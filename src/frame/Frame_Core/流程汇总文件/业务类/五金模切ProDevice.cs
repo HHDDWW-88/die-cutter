@@ -1,4 +1,5 @@
 ﻿using Frame_Core;
+using Frame_Core.业务参数类;
 using HalconDotNet;
 using LogTool;
 using System;
@@ -15,13 +16,96 @@ namespace Frame_Core.业务类
     /// 7 条流程 = 2 裁图 + 2 极片EA + 3 尺寸。没有不取图的流程：<br/>
     /// 冲模由 PLC 自己完成，视觉侧不参与，因此每条流程都由相机出图驱动。
     /// </summary>
-    partial class 五金模切ProDevice : DieCutFlowAlgorithmBase
+    partial class 五金模切ProDevice : DieCutFlowAlgorithmBase, IFrameFailureObservable
     {
+        /// <summary>每帧失败策略：由 Server 订阅 FaultDetected，触发故障暂停。</summary>
+        public FrameFailurePolicy FailurePolicy { get; private set; }
+
+        public FailureSignalReporter FailureReporter
+        {
+            get { return _failureReporter; }
+        }
         /// <summary>
         /// 配方。流程内容统一按基类取用：相机角色/槽位已经由设备画像决定，
         /// 流程代码不该知道自己跑在激光还是五金上。
         /// </summary>
         private CraftParam_DieCutBase m_craft => Project.Instance.craftBase as CraftParam_DieCutBase;
+
+        /// <summary>模块失败/流程异常的去重上报：每 key 每卷只入队/告警一次。</summary>
+        private readonly FailureSignalReporter _failureReporter = new FailureSignalReporter();
+
+        /// <summary>算法无结果的日志限流：激光不使用本类，五金尺寸/裁图共用。</summary>
+        private static readonly KeyedRateLimiter 算法失败日志限流 =
+            new KeyedRateLimiter(MonotonicClock.NowMs, 256);
+
+        /// <summary>裁图 NG 原因的日志限流：窗口红字仍每帧显示，文件日志 10 秒一条。</summary>
+        private static readonly KeyedRateLimiter 裁图Ng日志限流 =
+            new KeyedRateLimiter(MonotonicClock.NowMs, 256);
+
+        /// <summary>流程内捕获异常的日志限流：堆栈首条立即写，之后同 key 10 秒一条。</summary>
+        private static readonly KeyedRateLimiter 流程异常日志限流 =
+            new KeyedRateLimiter(MonotonicClock.NowMs, 256);
+
+        /// <summary>模块执行失败的统一出口：每 key 每卷只入队停机报警一次、告警一次。</summary>
+        private void ReportModuleFailure(StopAlarmMessage alarm)
+        {
+            // 并行分支在 ThreadPool 上执行，ThreadStatic 作用域不可见，MarkFailure 会自动 no-op；
+            // 主流程线程（EA 必需模块失败）才真正计入熔断。
+            FrameOutcomeScope.MarkFailure(FrameFailureKind.RequiredModule,
+                alarm == null ? "模块失败" : alarm.describe);
+
+            _failureReporter.ReportModuleFailure(alarm, alarm == null ? "模块失败" : alarm.name,
+                alarm == null ? "" : alarm.describe);
+        }
+
+        /// <summary>算法无结果的统一日志出口。计数不因限流丢失，放行行带累计次数。</summary>
+        private static void LogAlgorithmFailure(string message)
+        {
+            long total;
+            // 运行消息里可能带本帧数值；key 只取到 "---" 前的流程/模块，避免每帧生成新 key。
+            string key = message ?? "";
+            int split = key.IndexOf("---", StringComparison.Ordinal);
+            if (split > 0) key = key.Substring(0, split);
+
+            if (算法失败日志限流.ShouldLog(key, 10000, out total))
+            {
+                AppLog.Debug(message + $"（累计 {total} 次）");
+            }
+        }
+
+        /// <summary>裁图 NG 原因的日志出口：窗口红字由调用方照常显示，这里只收敛文件/日志页。</summary>
+        private static void LogCropNgReason(int camID, string reason)
+        {
+            LogCropNgReason(camID, reason, reason);
+        }
+
+        /// <summary>
+        /// 原因文本带每帧变化的数值时用固定 key：否则限流器会被动态 key 冲垮，
+        /// 每次调用都当成新 key 立即放行，等于没限流。
+        /// </summary>
+        private static void LogCropNgReason(int camID, string key, string reason)
+        {
+            long total;
+            string fullKey = camID + "|" + (key ?? "");
+            if (裁图Ng日志限流.ShouldLog(fullKey, 10000, out total))
+            {
+                AppLog.Debug($"裁图NG（相机 {camID}）：{reason}（累计 {total} 次）");
+            }
+        }
+
+        /// <summary>流程内捕获异常的日志出口：首条带堆栈，之后同 key 只写一行累计；告警每卷一次。</summary>
+        private void LogFlowException(int processId, string context, Exception ex)
+        {
+            long total;
+            string key = processId + "|" + (context ?? "");
+            if (流程异常日志限流.ShouldLog(key, 10000, out total))
+            {
+                AppLog.Error($"{context} 流程{processId}（累计 {total} 次）", ex);
+            }
+
+            _failureReporter.ReportFlowException(key, context ?? "流程异常",
+                ex == null ? "" : ex.Message);
+        }
 
         /// <summary>ProcessID → 流程种类。仿真单步按“裁图→EA→尺寸”分组时用，不靠流程顺序猜。</summary>
         private readonly Dictionary<int, ProcessKind> ProcessKinds = new Dictionary<int, ProcessKind>();
@@ -45,6 +129,7 @@ namespace Frame_Core.业务类
         {
             if (profile == null) throw new ArgumentNullException("profile");
 
+            FailurePolicy = new FrameFailurePolicy();
             m_nCamCount = profile.CameraCount;
             m_nProcessCount = profile.ProcessCount;
             for (int i = 0; i < m_nCamCount; i++)
@@ -91,6 +176,9 @@ namespace Frame_Core.业务类
         {
             IDeviceProfile profile = DeviceProfileRegistry.Resolve(Project.Instance.systemInfo.CraftType);
 
+            // 流程清单可能因换配方重建：先清空 source 表，再逐条登记。
+            FailurePolicy.BeginRegistration();
+
             foreach (ProcessSpec spec in profile.BuildProcessList())
             {
                 int id = Project.Instance.CreateProcess();
@@ -106,6 +194,8 @@ namespace Frame_Core.业务类
                 if (onRun != null) service.m_eventRUNProcess += onRun;
 
                 service.InitProcess();
+                service.OutcomeSink = FailurePolicy;
+                FailurePolicy.RegisterSource(service);
                 service.OpeningThread();
             }
 

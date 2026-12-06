@@ -38,6 +38,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="MetalRunState.cs" />
+    <Compile Include="MetalRunPauseCause.cs" />
+    <Compile Include="FaultPauseRequest.cs" />
     <Compile Include="MetalRunPending.cs" />
     <Compile Include="MetalRunButtons.cs" />
     <Compile Include="IMetalRunHost.cs" />

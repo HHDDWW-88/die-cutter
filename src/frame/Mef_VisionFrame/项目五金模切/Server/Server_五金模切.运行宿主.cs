@@ -1,5 +1,6 @@
 using Frame_Core;
 using Frame_Core.业务参数类;
+using Frame_Core.业务类;
 using FrameCommunity.Data;
 using Frame_MetalRun;
 using Frame_Simulation;
@@ -73,6 +74,46 @@ namespace Mef_VisionFrame
             {
                 reason = "流程配置不存在：" + instanceFile;
                 return false;
+            }
+
+            // 仿真开始前校验：矩阵缺失/图片尺寸不符直接阻断，不把配置问题留到每帧报错。
+            // 真机保持既有行为，只提示矩阵问题；运行期由帧失败熔断兜底。
+            try
+            {
+                if (IsSimulation)
+                {
+                    var preflight = Simulation.SimStartPreflight.CheckForStart();
+                    if (preflight.HasBlocking)
+                    {
+                        reason = "开始前校验未通过（仅仿真阻断）：\r\n" + preflight.Report();
+                        return false;
+                    }
+
+                    foreach (var entry in preflight.Entries)
+                    {
+                        if (entry.Level == Frame_Simulation.Config.SimCheckLevel.Warning)
+                            AppLog.Warn("[开始前校验][警告] " + entry.ToLine());
+                    }
+                }
+                else
+                {
+                    List<string> matrixWarnings = Simulation.SimStartPreflight.GetMatrixWarnings();
+                    if (matrixWarnings.Count > 0)
+                    {
+                        AppLog.Warn("五金真机矩阵告警：" + string.Join("；", matrixWarnings.ToArray()) +
+                                    "（运行期将按配置无效熔断）");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                if (IsSimulation)
+                {
+                    // 配置未知就不启动：fail closed，避免带着未知配置进入运行期
+                    reason = "开始前校验异常：" + ex.Message;
+                    return false;
+                }
+                AppLog.Warn("五金真机开始前校验异常，继续按既有流程启动：" + ex.Message);
             }
 
             return true;
@@ -187,6 +228,7 @@ namespace Mef_VisionFrame
 
                 五金模切帧门控.CloseIntake();
                 五金模切帧门控.ResetForRun();
+                ResetFailureStateForNewRun();
                 Frame_Core.业务类.五金模切告警.Dismiss("暂停积压已满");
 
                 // 上一次异常可能留下发布器实例，先幂等停掉，避免第二份发布线程
@@ -261,6 +303,8 @@ namespace Mef_VisionFrame
                 ClearOverflowAlertSuppression();
                 Frame_Core.业务类.AlertCenter.DismissAll();
                 RestoreSimulationPlcLinkForNewRoll();
+                SubscribeFrameFailurePolicy();
+                ResetFailureStateForNewRun();
 
                 if (!StartRun())
                 {
@@ -343,6 +387,82 @@ namespace Mef_VisionFrame
             }
         }
 
+        /// <summary>
+        /// 故障暂停：关闭帧入口 + 冻结仿真 + 挂起全部流程 + 暂停计时。
+        /// 只做非阻塞动作；不 WaitAllIdle、不 Control.Invoke、不写 PLC、不清队列。
+        /// </summary>
+        public bool PauseProductionForFault(string reason, out string error)
+        {
+            error = null;
+            try
+            {
+                五金模切帧门控.CloseIntake();
+                五金模切告警.Dismiss("暂停积压已满");
+
+                if (IsSimulation && Simulation.SimBootstrap.Runtime != null)
+                {
+                    Simulation.SimBootstrap.Runtime.PauseTriggers();
+                }
+
+                foreach (ProcessServices service in Project.Instance.m_ProcessList)
+                {
+                    if (service != null) service.Suspend();
+                }
+
+                五金模切帧计时.Suspend();
+                AppLog.Warn("故障暂停：已关闭帧入口并暂停视觉。原因：" + reason);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = "故障暂停异常：" + ex.Message;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 控制器【继续】调用：只重置熔断计数与 latch，并撤掉故障暂停告警。
+        /// 模块失败去重集合保留到本卷结束，避免同一故障每次继续后重复弹窗。
+        /// </summary>
+        public void ResetFailureState()
+        {
+            try
+            {
+                IFrameFailureObservable dev = Project.Instance.baseProDevice as IFrameFailureObservable;
+                if (dev != null) dev.FailurePolicy.Reset();
+
+                五金模切告警.Dismiss(五金模切告警.故障暂停);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("重置失败策略异常", ex);
+            }
+        }
+
+        /// <summary>
+        /// 新卷开始/换卷/结束清场：策略与模块失败去重一起重置，并输出上一卷失败汇总。
+        /// </summary>
+        private void ResetFailureStateForNewRun()
+        {
+            try
+            {
+                IFrameFailureObservable dev = Project.Instance.baseProDevice as IFrameFailureObservable;
+                if (dev != null)
+                {
+                    string summary = dev.FailureReporter.Summary();
+                    if (!string.IsNullOrEmpty(summary)) AppLog.Info("上一轮模块失败汇总：" + summary);
+                    dev.FailurePolicy.Reset();
+                    dev.FailureReporter.ResetRun();
+                }
+
+                五金模切告警.Dismiss(五金模切告警.故障暂停);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("重置失败状态异常", ex);
+            }
+        }
+
         public bool ResumeProduction(out string reason)
         {
             reason = null;
@@ -365,6 +485,9 @@ namespace Mef_VisionFrame
                              "，请结束膜卷后重新开始。";
                     return false;
                 }
+
+                // 恢复前清空上一轮失败计数与 latch，否则故障暂停一继续就会再次触发。
+                ResetFailureState();
 
                 // 先恢复采样再放行流程：恢复瞬间开始的帧不会落在“流程已跑、计时仍暂停”的窗口里。
                 Frame_Core.业务参数类.五金模切帧计时.Resume();
@@ -648,6 +771,7 @@ namespace Mef_VisionFrame
             // 结束膜卷时先关掉所有告警窗，避免旧卷告警挡住下一次操作。
             ClearOverflowAlertSuppression();
             Frame_Core.业务类.AlertCenter.DismissAll();
+            ResetFailureStateForNewRun();
 
             // 入口由调用方关闭；这里只关不开，防止清场失败后意外恢复进帧。
             五金模切帧门控.CloseIntake();
@@ -769,6 +893,8 @@ namespace Mef_VisionFrame
                 {
                     Simulation.SimBootstrap.Runtime.PauseTriggers();
                 }
+
+                ResetFailureStateForNewRun();
             }
             catch (Exception ex)
             {

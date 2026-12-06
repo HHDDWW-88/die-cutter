@@ -14,6 +14,8 @@ namespace Mef_VisionFrame
         Running = 2,
         Stopping = 3,
         Faulted = 4,
+        /// <summary>故障暂停：视觉挂起且帧入口已关闭，可人工继续或结束膜卷。</summary>
+        FaultPaused = 5,
     }
 
     /// <summary>
@@ -157,6 +159,7 @@ namespace Mef_VisionFrame
             {
                 case RunStateChipState.Running: return "运行";
                 case RunStateChipState.Paused: return "暂停";
+                case RunStateChipState.FaultPaused: return "故障暂停";
                 case RunStateChipState.Stopping: return "停止中";
                 case RunStateChipState.Faulted: return "故障";
                 default: return "空闲";
@@ -169,6 +172,7 @@ namespace Mef_VisionFrame
             {
                 case RunStateChipState.Running: return UC_StateView.NormalBackColor;
                 case RunStateChipState.Paused: return Frame_UI.WinForms.ColorBridge.StateWarn;
+                case RunStateChipState.FaultPaused: return Frame_UI.WinForms.ColorBridge.StateFail;
                 case RunStateChipState.Stopping: return Frame_UI.WinForms.ColorBridge.StateWarn;
                 case RunStateChipState.Faulted: return Frame_UI.WinForms.ColorBridge.StateFail;
                 default: return Frame_UI.WinForms.ColorBridge.StateIdle;
@@ -181,6 +185,7 @@ namespace Mef_VisionFrame
             {
                 case RunStateChipState.Running: return ToolGlyph.Play(size, Color.White);
                 case RunStateChipState.Paused: return ToolGlyph.Pause(size, Color.White);
+                case RunStateChipState.FaultPaused: return ToolGlyph.Stop(size, Color.White);
                 case RunStateChipState.Stopping: return ToolGlyph.Pause(size, Color.White);
                 case RunStateChipState.Faulted: return ToolGlyph.Stop(size, Color.White);
                 default: return ToolGlyph.IdleDot(size, Color.White);
@@ -195,6 +200,8 @@ namespace Mef_VisionFrame
                     return "运行中：视觉流程正在处理帧。点【暂停】只暂停视觉，PLC 结果发布不停止。";
                 case RunStateChipState.Paused:
                     return "已暂停：视觉流程暂停。自动模式帧仍会入队（每相机上限 8 帧），PLC 继续发布；仿真模式不读取本地图片。";
+                case RunStateChipState.FaultPaused:
+                    return "故障暂停：配置无效、必需模块失败或流程异常连续达到阈值。帧入口已关闭、视觉已挂起；排除故障后点【继续】，或结束膜卷。";
                 case RunStateChipState.Stopping:
                     return "正在停止：已停止帧触发，正在排空视觉与 PLC 剩余队列。点【结束膜卷】可全部中断。";
                 case RunStateChipState.Faulted:

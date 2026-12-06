@@ -50,8 +50,21 @@ namespace Mef_VisionFrame
     /// ShowQueue 为 null 表示只保存不显示；FixedWindow 与 Pool 同时为 null 表示不显示。
     /// ScreenshotSaveQueue 与 HighScreenshotQueue 同时为 null 表示该流不产生截图。
     /// </summary>
+    /// <summary>显示模式。仿真只保留最新帧；生产保持逐帧显示/保存/截图。</summary>
+    internal enum DisplayMode
+    {
+        Production = 0,
+        Simulation = 1,
+    }
+
     internal sealed class CamStreamUnit
     {
+        /// <summary>显示模式。由构建显示单元的界面按 Project.Is_simulation 决定。</summary>
+        public DisplayMode Mode = DisplayMode.Production;
+
+        /// <summary>仿真显示单槽。仅 FixedWindow 主流使用；NG 轮播与生产路径不使用。</summary>
+        public LatestWinsSlot<ShowHalconWindow> SimSlot;
+
         /// <summary>固定显示格子。与 Pool 二选一。</summary>
         public NewDisplayWindowClass FixedWindow;
 
@@ -114,6 +127,21 @@ namespace Mef_VisionFrame
         {
             if (stream == null) return;
 
+            // 仿真：主图/EA 只画最新一帧；原图只存不显直接释放；NG 轮播仍走下面的 FIFO。
+            if (stream.Mode == DisplayMode.Simulation)
+            {
+                if (stream.ShowQueue == null && stream.SaveQueue != null)
+                {
+                    DrainSimulationQueue(stream.SaveQueue);
+                    return;
+                }
+                if (stream.FixedWindow != null && stream.ShowQueue != null)
+                {
+                    HandleSimulation(stream, displayEnabled);
+                    return;
+                }
+            }
+
             if (stream.ShowQueue != null)
             {
                 if (!displayEnabled)
@@ -148,6 +176,62 @@ namespace Mef_VisionFrame
                 stream.HighScreenshotQueue);
 
             Server_ImageProcess.SaveScreenshotAsync(Server_ImageProcess.ScreenshotSaveCallback, stream.ScreenshotSaveQueue);
+        }
+
+        /// <summary>
+        /// 仿真主图/EA：每 tick 清空显示队列，只把最后一帧投给单槽。
+        /// 其余帧立即释放，不再进入 SaveQueue/DisposeQueue 串行链（仿真本来就不存盘）。
+        /// </summary>
+        private static void HandleSimulation(CamStreamUnit stream, bool displayEnabled)
+        {
+            if (stream.ShowQueue == null) return;
+
+            List<ShowHalconWindow> frames = stream.ShowQueue.DataQueue.DequeueAll();
+            if (frames == null || frames.Count == 0) return;
+
+            // 界面收起/不在该页：不画，全部释放，避免不可见的大图驻留。
+            if (!displayEnabled || stream.SimSlot == null)
+            {
+                for (int i = 0; i < frames.Count; i++) frames[i]?.Dispose();
+                return;
+            }
+
+            ShowHalconWindow latest = frames[frames.Count - 1];
+            for (int i = 0; i < frames.Count - 1; i++) frames[i]?.Dispose();
+
+            if (!stream.SimSlot.Post(latest))
+            {
+                // Post 在槽已释放时已负责释放 latest；这里不能再 Dispose，避免二次释放。
+            }
+        }
+
+        private static void DrainSimulationQueue(ImageQueueData queue)
+        {
+            if (queue == null) return;
+
+            while (queue.DataQueue.TryDequeue(out ShowHalconWindow item))
+            {
+                item?.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// 仿真停止产图后释放最后一张驻留帧。可从显示线程调用（内部调度到 UI 线程）；
+        /// 无驻留帧时是不产生调度的空操作，可每 tick 调用。
+        /// </summary>
+        public void ClearSimulationDisplay()
+        {
+            if (SimSlot != null) SimSlot.RequestClear();
+        }
+
+        /// <summary>释放仿真单槽。必须在 UI 线程调用。</summary>
+        public void DisposeSimulation()
+        {
+            if (SimSlot != null)
+            {
+                SimSlot.Dispose();
+                SimSlot = null;
+            }
         }
 
         private NewDisplayWindowClass ResolveShowWindow()

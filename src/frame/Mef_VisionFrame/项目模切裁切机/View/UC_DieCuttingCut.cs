@@ -70,6 +70,10 @@ namespace Mef_VisionFrame
             VM.Server.thd_ImageShowAndSave.PerformWork -= ImageShowAndSave;
             VM.Server.thd_ImageShowAndSave.PerformWork += ImageShowAndSave;
 
+            // Designer 已有 Dispose(bool)，这里用 Disposed 事件做解除订阅与仿真单槽释放。
+            this.Disposed -= OnControlDisposed;
+            this.Disposed += OnControlDisposed;
+
             DisplayWindowClass1_EAImage = new NewDisplayWindowClass(FrontEAHalconView1);
             DisplayWindowClass1_BigImage = new NewDisplayWindowClass(FrontInitHalconView1);
             DisplayWindowClass2_EAImage = new NewDisplayWindowClass(FrontEAHalconView2);
@@ -188,10 +192,40 @@ namespace Mef_VisionFrame
             });
         }
 
+        private void OnControlDisposed(object sender, EventArgs e)
+        {
+            if (VM != null && VM.Server != null && VM.Server.thd_ImageShowAndSave != null)
+            {
+                VM.Server.thd_ImageShowAndSave.PerformWork -= ImageShowAndSave;
+            }
+
+            if (displayUnits != null)
+            {
+                foreach (CamDisplayUnit unit in displayUnits)
+                {
+                    if (unit == null) continue;
+                    if (unit.Main != null) unit.Main.DisposeSimulation();
+                    if (unit.Ea != null) unit.Ea.DisposeSimulation();
+                }
+            }
+        }
+
         public void ImageShowAndSave()
         {
+            if (IsDisposed || Disposing || displayUnits == null) return;
+
+            // 仿真停止产图（Idle/结束清场后）释放最后一张驻留大图；
+            // 暂停/故障暂停时 Is_Run 仍为 true，保留最后一帧供诊断。
+            bool clearSimDisplay = Project.Instance.Is_simulation && !Project.Instance.Is_Run;
+
             foreach (var unit in displayUnits)
             {
+                if (clearSimDisplay)
+                {
+                    if (unit.Main != null) unit.Main.ClearSimulationDisplay();
+                    if (unit.Ea != null) unit.Ea.ClearSimulationDisplay();
+                }
+
                 CamStreamUnit.Handle(unit.RawSaveOnly);
                 CamStreamUnit.Handle(unit.Main);
                 CamStreamUnit.Handle(unit.Ea);
@@ -265,6 +299,37 @@ namespace Mef_VisionFrame
                 Main = CamStreamUnit.ShowAt(DisplayWindowClass6, d.Cam6_SourceImage_ImageShow, d.Cam6_SourceImage_ImageSave, d.Cam6_SourceImage_ImageDispose, d.Cam6_SourceImage_ScreenshotSave, d.Cam6_SourceImage_HighScreenshotQueue),
                 Ng = CamStreamUnit.RotateAt(CombinationHWindowControl_cam6.GetDisplayWindowClass, d.Cam6_NGDefectImage_ImageShow, d.Cam6_NGDefectImage_ImageSave, d.Cam6_NGDefectImage_ImageDispose)
             });
+
+            if (Project.Instance.Is_simulation)
+            {
+                // 仿真主图/EA 只保留最新帧；原图只存不显直接释放；NG 轮播保持 FIFO。
+                foreach (CamDisplayUnit unit in displayUnits)
+                {
+                    if (unit.RawSaveOnly != null) unit.RawSaveOnly.Mode = DisplayMode.Simulation;
+                    if (unit.Main != null)
+                    {
+                        unit.Main.Mode = DisplayMode.Simulation;
+                        unit.Main.SimSlot = CreateSimSlot(unit.Main.FixedWindow);
+                    }
+                    if (unit.Ea != null)
+                    {
+                        unit.Ea.Mode = DisplayMode.Simulation;
+                        unit.Ea.SimSlot = CreateSimSlot(unit.Ea.FixedWindow);
+                    }
+                }
+            }
+        }
+
+        private static LatestWinsSlot<ShowHalconWindow> CreateSimSlot(NewDisplayWindowClass window)
+        {
+            if (window == null) return null;
+
+            return new LatestWinsSlot<ShowHalconWindow>(
+                window.BeginInvokeSim,
+                window.PaintSimFrame,
+                w => w.Dispose(),
+                window.ClearSimFrameReference,
+                ex => MessageNotify.AddDebugLog("仿真显示异常：" + ex.Message));
         }
 
         private void timer_Viewrefresh_Tick(object sender, EventArgs e)
@@ -413,5 +478,6 @@ namespace Mef_VisionFrame
             }
             return null;
         }
+
     }
 }

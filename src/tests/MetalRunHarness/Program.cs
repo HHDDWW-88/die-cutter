@@ -1,7 +1,9 @@
+using Frame_Core;
 using Frame_Core.业务参数类;
 using Frame_Core.业务类;
 using Frame_MetalRun;
 using Frame_Simulation.Capture;
+using Frame_Simulation.Config;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,8 +14,8 @@ namespace MetalRunHarness
 {
     /// <summary>
     /// 五金运行控制器的脱离界面测试。
-    /// 覆盖：状态迁移、暂停不硬停、结束确认、换卷、单步门禁、PLC 发布顺序、暂停帧门控、尺寸手动帧号。
-    /// 不启动 Halcon/相机/主界面。
+    /// 覆盖：状态迁移、暂停不硬停、结束确认、换卷、单步门禁、PLC 发布顺序、暂停帧门控、尺寸手动帧号、
+    /// 帧结果作用域与失败熔断、开始前校验、仿真最新帧槽。不启动 Halcon/相机/主界面。
     /// </summary>
     internal static class Program
     {
@@ -61,6 +63,13 @@ namespace MetalRunHarness
             TestPublisherMonotonicClock();
             TestOrchestratorGrid();
             TestAlertCenterPriority();
+            TestCalibrationMatrixValidator();
+            TestKeyedRateLimiter();
+            TestFrameOutcomeScope();
+            TestFrameFailurePolicy();
+            TestStartPreflight();
+            TestLatestWinsSlot();
+            TestFaultPause();
 
             Console.WriteLine(_failed == 0 ? "ALL PASS" : ("FAILED: " + _failed));
             return _failed == 0 ? 0 : 1;
@@ -1134,6 +1143,318 @@ namespace MetalRunHarness
         }
 
         /// <summary>假宿主：只记录调用，不碰真实流程/队列/PLC。</summary>
+        private static void TestCalibrationMatrixValidator()
+        {
+            List<double> six = Enumerable.Range(0, 6).Select(i => (double)i).ToList();
+            string reason;
+            Check(CalibrationMatrixValidator.Check(six, six, out reason) == MatrixIntegrity.Valid,
+                "矩阵校验：6 个有限值有效");
+
+            Check(CalibrationMatrixValidator.Check(new List<double>(), six, out reason) == MatrixIntegrity.Missing,
+                "矩阵校验：空 List Missing");
+            Check(CalibrationMatrixValidator.Check(null, six, out reason) == MatrixIntegrity.Missing,
+                "矩阵校验：null Missing");
+
+            List<double> nan = new List<double>(six);
+            nan[2] = double.NaN;
+            Check(CalibrationMatrixValidator.Check(six, nan, out reason) == MatrixIntegrity.Invalid,
+                "矩阵校验：NaN Invalid");
+        }
+
+        private static void TestKeyedRateLimiter()
+        {
+            long now = 0;
+            KeyedRateLimiter limiter = new KeyedRateLimiter(() => now, 8);
+            long count;
+
+            Check(limiter.ShouldLog("a", 1000, out count) && count == 1, "限流：首次放行");
+            Check(!limiter.ShouldLog("a", 1000, out count) && count == 2, "限流：间隔内抑制但计数增长");
+            now = 999;
+            Check(!limiter.ShouldLog("a", 1000, out count), "限流：未到间隔仍抑制");
+            now = 1000;
+            Check(limiter.ShouldLog("a", 1000, out count) && count == 4, "限流：跨间隔放行");
+            Check(limiter.ShouldLog("b", 1000, out count), "限流：不同 key 独立");
+            limiter.Reset("a");
+            Check(limiter.ShouldLog("a", 1000, out count) && count == 1, "限流：Reset 后重新放行");
+        }
+
+        private static void TestFrameOutcomeScope()
+        {
+            FrameOutcomeScope.Begin(false);
+            FrameOutcome work = FrameOutcomeScope.End();
+            Check(work.IsNoWork, "帧结果：未 MarkWork 为 NoWork");
+
+            FrameOutcomeScope.Begin(false);
+            FrameOutcomeScope.MarkWork();
+            FrameOutcome success = FrameOutcomeScope.End();
+            Check(success.Worked && !success.IsFailure, "帧结果：取图且无失败为 Success");
+
+            FrameOutcomeScope.Begin(false);
+            FrameOutcomeScope.MarkWork();
+            FrameOutcomeScope.MarkFailure(FrameFailureKind.RequiredModule, "模块A");
+            FrameOutcomeScope.MarkFailure(FrameFailureKind.ConfigInvalid, "矩阵无效");
+            FrameOutcome failure = FrameOutcomeScope.End();
+            Check(failure.Failure == FrameFailureKind.ConfigInvalid, "帧结果：高严重度覆盖根因");
+            Check(failure.Reason != null && failure.Reason.Contains("矩阵无效"), "帧结果：根因可取");
+
+            // End 后作用域失效，MarkFailure 不能污染下一帧
+            FrameOutcomeScope.MarkFailure(FrameFailureKind.FlowException, "泄漏");
+            FrameOutcomeScope.Begin(false);
+            FrameOutcomeScope.MarkWork();
+            FrameOutcome next = FrameOutcomeScope.End();
+            Check(!next.IsFailure, "帧结果：End 后不泄漏");
+        }
+
+        private static void TestFrameFailurePolicy()
+        {
+            FrameFailurePolicyOptions options = new FrameFailurePolicyOptions
+            {
+                ConfigInvalidThreshold = 3,
+                RequiredModuleThreshold = 3,
+                FlowExceptionThreshold = 3,
+                AnyKindSafetyThreshold = 6,
+            };
+            FrameFailurePolicy policy = new FrameFailurePolicy(options);
+            List<FrameFaultSignal> signals = new List<FrameFaultSignal>();
+            policy.FaultDetected += signal => { lock (signals) signals.Add(signal); };
+
+            FakeOutcomeSource size = new FakeOutcomeSource { ProcessId = 7, ProcessName = "尺寸" };
+            FakeOutcomeSource ea = new FakeOutcomeSource { ProcessId = 8, ProcessName = "EA" };
+            policy.RegisterSource(size);
+            policy.RegisterSource(ea);
+
+            FrameOutcome noWork = new FrameOutcome();
+            FrameOutcome success = new FrameOutcome { Worked = true };
+            FrameOutcome config = FailureOutcome(FrameFailureKind.ConfigInvalid, "矩阵无效");
+            FrameOutcome module = FailureOutcome(FrameFailureKind.RequiredModule, "模块失败");
+
+            // 空轮询不能清连续计数
+            policy.OnFrameOutcome(size, config);
+            policy.OnFrameOutcome(size, config);
+            policy.OnFrameOutcome(size, noWork);
+            Check(signals.Count == 0, "失败策略：空轮询不清零");
+            policy.OnFrameOutcome(size, config);
+            Check(signals.Count == 1 && signals[0].Kind == FrameFailureKind.ConfigInvalid,
+                "失败策略：三次配置无效触发");
+
+            // latch 后继续失败不重复发信号
+            policy.OnFrameOutcome(size, config);
+            policy.OnFrameOutcome(size, config);
+            Check(signals.Count == 1, "失败策略：每流程每轮只触发一次");
+
+            // Reset 重新武装
+            policy.Reset();
+            policy.OnFrameOutcome(size, config);
+            policy.OnFrameOutcome(size, config);
+            policy.OnFrameOutcome(size, config);
+            Check(signals.Count == 2, "失败策略：Reset 后重新触发");
+
+            // Success 只清该流程的连续计数
+            policy.Reset();
+            signals.Clear();
+            policy.OnFrameOutcome(ea, module);
+            policy.OnFrameOutcome(ea, module);
+            policy.OnFrameOutcome(ea, success);
+            policy.OnFrameOutcome(ea, module);
+            policy.OnFrameOutcome(ea, module);
+            Check(signals.Count == 0, "失败策略：Success 清零后重新累计");
+            policy.OnFrameOutcome(ea, module);
+            Check(signals.Count == 1 && signals[0].ProcessId == 8,
+                "失败策略：清零后再连续三次触发对应流程");
+
+            // 类别交替时单类阈值不触发，由安全阈值兜底
+            policy.Reset();
+            signals.Clear();
+            policy.OnFrameOutcome(ea, config);
+            policy.OnFrameOutcome(ea, module);
+            policy.OnFrameOutcome(ea, config);
+            policy.OnFrameOutcome(ea, module);
+            policy.OnFrameOutcome(ea, config);
+            Check(signals.Count == 0, "失败策略：类别交替时单类阈值不触发");
+            policy.OnFrameOutcome(ea, module);
+            Check(signals.Count == 1, "失败策略：交替六次由安全阈值触发");
+
+            // 单步只计数不触发整线暂停
+            policy.Reset();
+            signals.Clear();
+            FakeOutcomeSource step = new FakeOutcomeSource { ProcessId = 9, ProcessName = "单步" };
+            policy.RegisterSource(step);
+            for (int i = 0; i < 10; i++)
+            {
+                FrameOutcome stepOutcome = module;
+                stepOutcome.IsStep = true;
+                policy.OnFrameOutcome(step, stepOutcome);
+            }
+            Check(signals.Count == 0, "失败策略：单步失败不触发整线暂停");
+
+            // 不同流程的计数互不影响
+            policy.Reset();
+            signals.Clear();
+            policy.OnFrameOutcome(size, module);
+            policy.OnFrameOutcome(size, module);
+            policy.OnFrameOutcome(ea, config);
+            policy.OnFrameOutcome(ea, config);
+            Check(signals.Count == 0, "失败策略：不同流程计数互不影响");
+        }
+
+        private static FrameOutcome FailureOutcome(FrameFailureKind kind, string reason)
+        {
+            return new FrameOutcome { Worked = true, Failure = kind, Reason = reason };
+        }
+
+        private sealed class FakeOutcomeSource : IFrameOutcomeSource
+        {
+            public int ProcessId { get; set; }
+            public string ProcessName { get; set; }
+        }
+
+        private static void TestStartPreflight()
+        {
+            StartPreflightInput matrixInput = new StartPreflightInput
+            {
+                Matrices = new List<CalibrationMatrixCheckItem>
+                {
+                    new CalibrationMatrixCheckItem
+                    {
+                        ProcessId = 1, ProcessName = "左上", ModuleName = "棋盘格标定",
+                        Enabled = true, Integrity = MatrixCheckIntegrity.Missing, Reason = "矩阵为空",
+                    },
+                },
+                Cameras = null,
+                ForStart = true,
+            };
+            Check(StartPreflightChecker.Check(matrixInput).HasBlocking, "开始校验：启用且空矩阵阻断");
+
+            matrixInput.Matrices[0].Enabled = false;
+            Check(!StartPreflightChecker.Check(matrixInput).HasBlocking, "开始校验：禁用矩阵不阻断");
+
+            string dir = System.IO.Path.GetTempPath();
+            StartPreflightInput imageInput = new StartPreflightInput
+            {
+                Matrices = new List<CalibrationMatrixCheckItem>(),
+                Cameras = new List<SimCameraCheckItem>
+                {
+                    new SimCameraCheckItem
+                    {
+                        Name = "上线扫", ImageDir = dir, ImageCount = 1,
+                        ExpectedWidth = 100, ExpectedHeight = 100,
+                        ActualWidth = 200, ActualHeight = 200,
+                        ProbeAvailable = true, DistinctSizeCount = 1,
+                    },
+                },
+                ForStart = true,
+            };
+            Check(StartPreflightChecker.Check(imageInput).HasBlocking, "开始校验：声明尺寸不符阻断");
+
+            imageInput.ForStart = false;
+            Check(!StartPreflightChecker.Check(imageInput).HasBlocking, "启动体检：尺寸不符只警告");
+
+            imageInput.ForStart = true;
+            imageInput.Cameras[0].ResolutionMismatchAllowed = true;
+            Check(!StartPreflightChecker.Check(imageInput).HasBlocking, "开始校验：显式 override 放行");
+
+            imageInput.Cameras[0].ResolutionMismatchAllowed = false;
+            imageInput.Cameras[0].ActualWidth = 100;
+            imageInput.Cameras[0].ActualHeight = 100;
+            imageInput.Cameras[0].DistinctSizeCount = 2;
+            Check(StartPreflightChecker.Check(imageInput).HasBlocking, "开始校验：目录内尺寸不一致阻断");
+        }
+
+        private sealed class TestDisposable : IDisposable
+        {
+            public int Value;
+            public bool Disposed;
+            public void Dispose() { Disposed = true; }
+        }
+
+        private static void TestLatestWinsSlot()
+        {
+            Action scheduled = null;
+            List<TestDisposable> painted = new List<TestDisposable>();
+            LatestWinsSlot<TestDisposable> slot = new LatestWinsSlot<TestDisposable>(
+                action => { scheduled = action; return true; },
+                item => { painted.Add(item); return true; },
+                item => item.Dispose());
+
+            TestDisposable a = new TestDisposable { Value = 1 };
+            TestDisposable b = new TestDisposable { Value = 2 };
+            TestDisposable c = new TestDisposable { Value = 3 };
+            slot.Post(a);
+            slot.Post(b);
+            slot.Post(c);
+
+            Check(a.Disposed && b.Disposed && !c.Disposed, "最新帧：只保留最新，旧帧释放");
+            Check(slot.RetainedCount == 1, "最新帧：待绘制只驻留 1 张");
+
+            Action pump = scheduled;
+            scheduled = null;
+            Check(pump != null, "最新帧：已调度一次重绘");
+            pump();
+            Check(painted.Count == 1 && ReferenceEquals(painted[0], c), "最新帧：绘制最新帧");
+            Check(!c.Disposed && slot.RetainedCount == 1, "最新帧：绘制后保留 lastPainted");
+
+            TestDisposable d = new TestDisposable { Value = 4 };
+            slot.Post(d);
+            Check(!c.Disposed, "最新帧：新帧未绘制前旧帧不释放");
+            Action pump2 = scheduled;
+            scheduled = null;
+            pump2();
+            Check(c.Disposed && !d.Disposed, "最新帧：新帧绘制成功后才释放旧帧");
+
+            slot.Clear();
+            Check(d.Disposed && slot.RetainedCount == 0, "最新帧：Clear 释放全部");
+
+            // RequestClear：显示线程每 tick 调用也不能堆积闭包
+            TestDisposable e = new TestDisposable { Value = 5 };
+            slot.Post(e);
+            Action paintE = scheduled;
+            scheduled = null;
+            paintE();
+            Check(!e.Disposed && slot.RetainedCount == 1, "最新帧：RequestClear 前保留已绘制帧");
+
+            slot.RequestClear();
+            Action clearPump = scheduled;
+            scheduled = null;
+            Check(clearPump != null, "最新帧：RequestClear 调度一次清理");
+            clearPump();
+            Check(e.Disposed && slot.RetainedCount == 0, "最新帧：RequestClear 释放全部");
+
+            slot.RequestClear();
+            Check(scheduled == null, "最新帧：无驻留时 RequestClear 不调度");
+        }
+
+        private static void TestFaultPause()
+        {
+            FakeHost host = new FakeHost();
+            MetalRunController run = new MetalRunController(host);
+
+            string error;
+            Check(run.StartFilmRoll("ROLL-FAULT", out error), "故障暂停：开始膜卷");
+            Check(run.State == MetalRunState.Running, "故障暂停：初始 Running");
+
+            bool accepted = run.RequestFaultPause(new FaultPauseRequest
+            {
+                Kind = "ConfigInvalid",
+                ProcessId = 1,
+                ProcessName = "左上",
+                Reason = "棋盘格标定矩阵缺失",
+            });
+            Check(accepted, "故障暂停：请求被接受");
+
+            long deadline = Environment.TickCount + 2000;
+            while (host.PauseForFaultCalls == 0 && Environment.TickCount < deadline)
+                Thread.Sleep(10);
+
+            Check(host.PauseForFaultCalls == 1, "故障暂停：宿主收到一次暂停");
+            Check(run.State == MetalRunState.Paused && run.IsFaultPaused, "故障暂停：状态为 Paused+Fault");
+            Check(!run.GetButtons().CanStepPrev, "故障暂停：禁止单步");
+            Check(!run.GetButtons().CanSwitchRoll, "故障暂停：禁止换卷");
+
+            Check(run.Resume(out error), "故障暂停：可人工继续");
+            Check(run.State == MetalRunState.Running && !run.IsFaultPaused, "故障暂停：继续后回到 Running");
+            Check(host.ResetFailureCalls >= 1, "故障暂停：继续时重置失败计数");
+        }
+
         private sealed class FakeHost : IMetalRunHost
         {
             public bool IsSimulation { get; set; }
@@ -1143,6 +1464,9 @@ namespace MetalRunHarness
             public bool ClearOk = true;
             public bool StartOk = true;
             public bool PauseOk = true;
+            public bool PauseForFaultOk = true;
+            public int PauseForFaultCalls = 0;
+            public int ResetFailureCalls = 0;
             public bool ResumeOk = true;
             public bool WaitIdleOk = true;
             public bool StepOk = true;
@@ -1175,6 +1499,15 @@ namespace MetalRunHarness
             public bool ClearBeforeStart(out string reason) { Calls.Add("clear"); reason = null; return ClearOk; }
             public bool StartProduction(out string reason) { Calls.Add("start"); Started = true; reason = null; return StartOk; }
             public bool PauseProduction(out string reason) { Calls.Add("pause"); Paused = true; reason = null; return PauseOk; }
+            public bool PauseProductionForFault(string faultReason, out string reason)
+            {
+                Calls.Add("pauseFault");
+                PauseForFaultCalls++;
+                Paused = true;
+                reason = null;
+                return PauseForFaultOk;
+            }
+            public void ResetFailureState() { Calls.Add("resetFailure"); ResetFailureCalls++; }
             public bool ResumeProduction(out string reason) { Calls.Add("resume"); Paused = false; reason = null; return ResumeOk; }
             public bool CloseFrameTrigger(out string reason) { Calls.Add("closeTrigger"); reason = null; return true; }
             public bool OpenFrameTrigger(bool paused, out string reason)

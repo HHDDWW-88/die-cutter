@@ -134,6 +134,82 @@ namespace Frame_Core
             return executeResult;
         }
 
+        /// <summary>
+        /// 仿真显示用：异步投递一次 UI 操作，不阻塞调用线程。
+        /// 句柄未创建或控件已释放时返回 false，由调用方丢弃待绘制帧。
+        /// </summary>
+        public bool BeginInvokeSim(Action action)
+        {
+            if (action == null) return false;
+
+            HWindowControl control = m_hWindowControl_Cam;
+            if (control == null || control.IsDisposed || !control.IsHandleCreated) return false;
+
+            try
+            {
+                control.BeginInvoke(action);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log4netRecord.ErrorLog.Debug("仿真显示 BeginInvoke 失败：" + source, ex);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 仿真显示用：在 UI 线程绘制一帧。不调用 Control.Invoke，不能从后台线程直接调用。
+        /// 返回 false 表示绘制失败，调用方负责释放该帧。
+        /// </summary>
+        public bool PaintSimFrame(ShowHalconWindow image)
+        {
+            if (image == null) return false;
+
+            try
+            {
+                ShowWindowInfo = image;
+                if (image.m_hImage != null)
+                {
+                    m_hWndCtrl_Display_Cam.addIconicVar(image.m_hImage);
+                }
+
+                RePaint();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log4netRecord.ErrorLog.Debug("仿真显示绘制失败：" + source, ex);
+                ClearSimFrameReference();
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 仿真显示用：断开控件对当前帧的借用引用。必须在 UI 线程调用，
+        /// 且在释放最后一张 HObject 之前调用。
+        /// </summary>
+        public void ClearSimFrameReference()
+        {
+            try
+            {
+                if (m_hWndCtrl_Display_Cam != null)
+                {
+                    // 置 null 而不是未初始化的 HObject：repaint 会跳过绘制，鼠标取灰度也有 null 判断
+                    m_hWndCtrl_Display_Cam.ho_Image_Changed = null;
+                    m_hWndCtrl_Display_Cam.ho_Image = null;
+                }
+
+                ShowWindowInfo = new ShowHalconWindow();
+
+                // 清屏：repaint 内部先 ClearWindow，再按空引用跳过绘制，界面不留上一帧
+                RePaint();
+            }
+            catch
+            {
+                // 清引用/清屏失败不应逃出 UI 消息循环
+            }
+        }
+
         public ExecuteResult ScreenshotImage(out ShowHalconWindow screenshotImage)
         {
             ExecuteResult executeResult = new ExecuteResult();
