@@ -15,6 +15,8 @@ namespace Frame_Core
     public class ShowHalconWindow : IDisposable
     {
         public HObject m_hImage = null;
+        /// <summary>NG 缺陷图的显示用整图预览（带缺陷标注）；为 null 时显示 m_hImage。</summary>
+        public HObject m_hDisplayImage;
         public string WindowName = "DefaultWindow";
         public Image3DClass Image3DClass = null;
         public long m_nProductID = 0;
@@ -27,6 +29,10 @@ namespace Frame_Core
 
 
         public string m_strCamName = "Default";
+        /// <summary>缺陷类别，NG 缺陷图标题用。</summary>
+        public string m_strDefectName;
+        /// <summary>缺陷图生成时间，NG 缺陷图标题用；MinValue 表示未设置。</summary>
+        public DateTime m_dtDefectTime = DateTime.MinValue;
         /// <summary>
         /// 0：原图；1：产品图；2：3D图 3：NG小图
         /// </summary>
@@ -44,13 +50,22 @@ namespace Frame_Core
             m_lineShowInfos = new List<LineInfo>();
         }
 
+        /// <summary>界面显示优先用整图预览；没有预览时退回 m_hImage（缺陷小图）。</summary>
+        public HObject DisplayImage
+        {
+            get { return m_hDisplayImage ?? m_hImage; }
+        }
+
         public ShowHalconWindow Copy()
         {
             ShowHalconWindow info = new ShowHalconWindow();
             this.m_hImage?.CopyImage(out info.m_hImage);
+            this.m_hDisplayImage?.CopyImage(out info.m_hDisplayImage);
             info.m_nProductID = this.m_nProductID;
             info.m_nImageFrameID = this.m_nImageFrameID;
             info.m_strCamName = m_strCamName;
+            info.m_strDefectName = m_strDefectName;
+            info.m_dtDefectTime = m_dtDefectTime;
             info.m_nMode = m_nMode;
             info.bIs3D = this.bIs3D;
             info.m_bIsNG = this.m_bIsNG;
@@ -78,6 +93,10 @@ namespace Frame_Core
             HObject image = m_hImage;
             m_hImage = null;
             image?.DisposeEx();
+
+            HObject displayImage = m_hDisplayImage;
+            m_hDisplayImage = null;
+            displayImage?.DisposeEx();
 
             Image3DClass?.Dispose();
             Image3DClass = null;

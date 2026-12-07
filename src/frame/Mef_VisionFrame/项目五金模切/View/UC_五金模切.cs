@@ -1,6 +1,7 @@
 using EHolly.FormControl;
 using Frame_Core;
 using FrameCommunity;
+using HalconDotNet;
 using ScottPlot;
 using ScottPlot.WinForms;
 using System;
@@ -156,21 +157,25 @@ namespace Mef_VisionFrame
         {
             if (!IsHandleCreated) return;
 
-            for (int cam = 0; cam < 5; cam++)
+            for (int cam = 0; cam < NgStations; cam++)
             {
-                int slotCount = NgSlotCount(cam);
-                for (int slot = 0; slot < slotCount; slot++)
+                for (int slot = 0; slot < NgSlotsPerStation; slot++)
                 {
-                    if (ngDisplayWindows[cam, slot] != null) continue;
-
-                    UC_HalconWindow window = ngWindows[cam, slot];
-                    if (window == null || !ForceHandle(window)) continue;
+                    NgSlot ng = ngSlots[cam, slot];
+                    if (ng == null || ng.Display != null) continue;
+                    if (!ForceHandle(ng.Window)) continue;
 
                     // HWndCtrl 构造时按控件尺寸算缩放因子：尺寸还没排出来就先不建，
                     // 展开/切页会再调一次这里（SyncDataAreaState），幂等
-                    if (window.hWindow.Width <= 0 || window.hWindow.Height <= 0) continue;
+                    if (ng.Window.Width <= 0 || ng.Window.Height <= 0) continue;
 
-                    ngDisplayWindows[cam, slot] = new NewDisplayWindowClass(window);
+                    NewDisplayWindowClass display = new NewDisplayWindowClass(ng.Window)
+                    {
+                        // 缺陷图片页支持点击放大：每格保留一份当前裁剪图的独立副本
+                        KeepDisplayCopy = true,
+                    };
+                    display.Displayed += OnNgDisplayed;
+                    ng.Display = display;
                 }
             }
         }
@@ -179,6 +184,11 @@ namespace Mef_VisionFrame
         private static bool ForceHandle(UC_HalconWindow window)
         {
             return window.hWindow.Handle != IntPtr.Zero;
+        }
+
+        private static bool ForceHandle(HWindowControl window)
+        {
+            return window.Handle != IntPtr.Zero;
         }
 
         #region 布局
@@ -337,6 +347,8 @@ namespace Mef_VisionFrame
 
             // 收起期间一行没刷，展开时立刻补齐一次，否则看到的是折叠前的旧数字
             if (dataExpanded) RefreshView();
+            // 曲线页由隐藏变可见时内容页可能还是空白，主动重画当前参数图
+            if (dataExpanded && IsDataAreaVisible(DataPage.曲线图)) chartBoard?.RepaintCurrent();
         }
 
         /// <summary>
@@ -500,11 +512,30 @@ namespace Mef_VisionFrame
         private DataGridView dg_SizeStatistics;
 
         /// <summary>
-        /// NG 轮播格子：线扫两路各 3 格（一片上常常同时有几处缺陷），尺寸三路各 2 格。
-        /// 与激光模切一致（激光 12 格 = 线扫 3×2 + 尺寸 2×3）。
+        /// NG 缺陷图页：上线/下线各 8 格，新图按轮转写入下一格，屏上始终是最近 8 张。
+        /// 尺寸三路的 NG 图只保存不显示（缺陷图片页只放上下线）。
         /// </summary>
-        private UC_HalconWindow[,] ngWindows = new UC_HalconWindow[5, 3];
-        private NewDisplayWindowClass[,] ngDisplayWindows = new NewDisplayWindowClass[5, 3];
+        private const int NgStations = 2;
+        private const int NgSlotsPerStation = 8;
+        private const int NgColumns = 4;
+
+        /// <summary>缺陷图标题字体：格子窄，必须用小字号才能放全“类别：MM-dd / HH:mm:ss.fff”。</summary>
+        private static readonly Font NgTitleFont = new Font("Microsoft YaHei", 8.5F);
+
+        /// <summary>一个 NG 缺陷图格子：标题、图像窗口、显示对象。</summary>
+        private sealed class NgSlot
+        {
+            public HWindowControl Window;
+            public Label Title;
+            public NewDisplayWindowClass Display;
+        }
+
+        private readonly NgSlot[,] ngSlots = new NgSlot[NgStations, NgSlotsPerStation];
+
+        /// <summary>整图查看层单实例：每次点击都新建 Halcon 窗口会在多次点击后黑屏。</summary>
+        private Form ngOverlayForm;
+        private HWindowControl ngOverlayWindow;
+        private HObject ngOverlayImage;
 
         /// <summary>
         /// 尺寸曲线页：所有机型共用 UC_SizeCurveBoard（两组页签、参数页标签在底部）。
@@ -589,6 +620,8 @@ namespace Mef_VisionFrame
         {
             SyncDataAreaState();
             RefreshView();   // 刚切到的那一页立刻补齐，不用等下一个 500ms 节拍
+            // 曲线页内容懒创建：切过来时主动重画，否则要再点一次底部参数页才出图
+            if (IsDataAreaVisible(DataPage.曲线图)) chartBoard?.RepaintCurrent();
         }
 
 
@@ -723,48 +756,121 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>
-        /// NG 轮播格：与激光模切同一排列方式（激光 12 格 = 3 列 × 4 行，按行填）。
-        /// 五金 = 线扫 2 路 × 3 格 + 尺寸 3 路 × 2 格 = 12 格，正好铺满 3×4。
-        /// 这里只建格子控件并留引用——NewDisplayWindowClass 要等句柄就绪后由
-        /// EnsureNgDisplayWindows 创建，否则它缓存到的是无效窗口，之后一直是黑屏。
+        /// 缺陷图片页：上线/下线各一区、每区 8 格。图是缺陷裁剪小图（CropImage），
+        /// 新图按轮转写入下一格，屏上始终是最近 8 张；标题由显示完成事件即时更新。
         /// </summary>
         private Control BuildNgPanel()
         {
-            const int columns = 3;
-            const int rows = 4;
+            return BuildSectionStack(
+                new[] { "上线扫缺陷图片", "下线扫缺陷图片" },
+                new Control[] { BuildNgRegion(FindLineCam("上线")), BuildNgRegion(FindLineCam("下线")) });
+        }
 
+        /// <summary>
+        /// 按相机名找上线/下线两路：现场配置里 cam0/cam1 的名字与 Profile 工位顺序可能相反，
+        /// 区域必须跟实际相机名走，否则“上线区”会显示下线图。
+        /// </summary>
+        private static int FindLineCam(string keyword)
+        {
+            for (int cam = 0; cam < NgStations; cam++)
+            {
+                if ((Service_Camera.GetCam_Name(cam) ?? "").Contains(keyword)) return cam;
+            }
+            return keyword == "上线" ? 0 : 1;
+        }
+
+        /// <summary>一区的 8 格：4 列 × 2 行。格子控件只建一次，后续只换图不重建。</summary>
+        private Control BuildNgRegion(int camIndex)
+        {
+            int rowCount = NgSlotsPerStation / NgColumns;
             TableLayoutPanel grid = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                ColumnCount = columns,
-                RowCount = rows,
-                AutoScroll = true,
+                ColumnCount = NgColumns,
+                RowCount = rowCount,
                 Margin = new Padding(0),
             };
-            for (int i = 0; i < columns; i++)
+            for (int i = 0; i < NgColumns; i++)
             {
-                grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F / columns));
+                grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F / NgColumns));
             }
-            for (int i = 0; i < rows; i++)
+            for (int i = 0; i < rowCount; i++)
             {
-                grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100F / rows));
-            }
-
-            int index = 0;
-            for (int cam = 0; cam < 5; cam++)
-            {
-                int slotCount = NgSlotCount(cam);
-                for (int slot = 0; slot < slotCount; slot++)
-                {
-                    UC_HalconWindow window = NewWindow(cam, "NG" + (slot + 1));
-                    ngWindows[cam, slot] = window;
-
-                    grid.Controls.Add(window, index % columns, index / columns);
-                    index++;
-                }
+                grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100F / rowCount));
             }
 
+            for (int slot = 0; slot < NgSlotsPerStation; slot++)
+            {
+                grid.Controls.Add(BuildNgTile(camIndex, slot), slot % NgColumns, slot / NgColumns);
+            }
             return grid;
+        }
+
+        /// <summary>
+        /// 单格 = 日期时间标题 + 带边框的图像窗口。不用 UC_HalconWindow：
+        /// 它自带的标题栏会被 RefreshTitles 每 500ms 改写，且占掉小格高度。
+        /// </summary>
+        private Control BuildNgTile(int camIndex, int slot)
+        {
+            TableLayoutPanel tile = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 2,
+                Margin = new Padding(3),
+            };
+            // 必须显式给单列定宽：默认 AutoSize 会让标题按文本首选宽度撑出格子，压到相邻格
+            tile.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tile.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+            tile.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+            Label title = new NgTitleLabel
+            {
+                AutoSize = false,
+                Dock = DockStyle.Fill,
+                Font = NgTitleFont,
+                Text = "—",
+                TextAlign = ContentAlignment.MiddleCenter,
+                Margin = new Padding(0),
+            };
+
+            HWindowControl image = new HWindowControl
+            {
+                Dock = DockStyle.Fill,
+                BackColor = Color.Black,
+                BorderStyle = BorderStyle.FixedSingle,
+                Margin = new Padding(0),
+                Name = "NG_" + camIndex + "_" + slot,
+            };
+
+            // 单击展开：记录按下位置，位移超过阈值视为 Halcon 拖动平移，不弹大图
+            Point down = Point.Empty;
+            image.MouseDown += delegate(object sender, MouseEventArgs e)
+            {
+                if (e.Button == MouseButtons.Left) down = e.Location;
+            };
+            image.MouseUp += delegate(object sender, MouseEventArgs e)
+            {
+                if (e.Button != MouseButtons.Left) return;
+                if (Math.Abs(e.X - down.X) > 4 || Math.Abs(e.Y - down.Y) > 4) return;
+                ShowNgLargeImage(camIndex, slot);
+            };
+
+            tile.Controls.Add(title, 0, 0);
+            tile.Controls.Add(image, 0, 1);
+
+            ngSlots[camIndex, slot] = new NgSlot { Window = image, Title = title };
+            return tile;
+        }
+
+        /// <summary>标题标签双缓冲，避免每张新缺陷图更新标题时闪一下。</summary>
+        private sealed class NgTitleLabel : Label
+        {
+            public NgTitleLabel()
+            {
+                AutoSize = false;
+                DoubleBuffered = true;
+            }
         }
 
         private static AntdUI.TabPage NewTabPage(string title, Control content)
@@ -812,23 +918,137 @@ namespace Mef_VisionFrame
             return VM.Data.Craft?.Get_Station3_SizeCrafts_Runtime();
         }
 
-        /// <summary>按路取一格 NG 显示窗口，每显示一次推进一格（轮播）。</summary>
+        /// <summary>按路取下一格 NG 显示窗口；每显示一张推进一格，8 格循环。</summary>
+        /// <remarks>shortcut: 8 格是轮转集合，不按时间排序；要按时间排序需改成有序环形缓冲并整组重绘。</remarks>
         private Func<NewDisplayWindowClass> NewNgPool(int camIndex)
         {
-            int slotCount = NgSlotCount(camIndex);
             int slotIndex = 0;
             return () =>
             {
-                NewDisplayWindowClass window = ngDisplayWindows[camIndex, slotIndex % slotCount];
+                NgSlot slot = ngSlots[camIndex, slotIndex % NgSlotsPerStation];
                 slotIndex++;
-                return window;
+                return slot.Display;
             };
         }
 
-        /// <summary>线扫两路给 3 格，尺寸三路给 2 格——线扫一片上常有几处缺陷同时出现。</summary>
-        private static int NgSlotCount(int camIndex)
+        /// <summary>显示完成（UI 线程）：把该格标题更新成当前缺陷的类别与时间。</summary>
+        private void OnNgDisplayed(NewDisplayWindowClass display)
         {
-            return camIndex < 2 ? 3 : 2;
+            for (int cam = 0; cam < NgStations; cam++)
+            {
+                for (int slot = 0; slot < NgSlotsPerStation; slot++)
+                {
+                    NgSlot ng = ngSlots[cam, slot];
+                    if (ng == null || !ReferenceEquals(ng.Display, display)) continue;
+                    UpdateNgTitle(ng);
+                    return;
+                }
+            }
+        }
+
+        private static void UpdateNgTitle(NgSlot ng)
+        {
+            ShowHalconWindow info = ng.Display?.ShowWindowInfo;
+            string name = string.IsNullOrWhiteSpace(info?.m_strDefectName) ? "未分类" : info.m_strDefectName;
+            DateTime time = info?.m_dtDefectTime ?? DateTime.MinValue;
+            // 两行标题：第一行“类别：MM-dd”，第二行“HH:mm:ss.fff”；
+            // 格子较窄，单行放不下完整日期时间
+            string text = time == DateTime.MinValue
+                ? name + "：—"
+                : name + "：" + time.ToString("MM-dd") + Environment.NewLine + time.ToString("HH:mm:ss.fff");
+            if (ng.Title.Text != text) ng.Title.Text = text;
+        }
+
+        /// <summary>点击小图：把当前保留的整图预览复制一份，交给单实例覆盖层放大。</summary>
+        private void ShowNgLargeImage(int camIndex, int slot)
+        {
+            NgSlot ng = ngSlots[camIndex, slot];
+            HObject image;
+            if (ng?.Display == null || !ng.Display.TryCopyDisplayImage(out image)) return;
+            ShowNgOverlay(image);
+        }
+
+        /// <summary>
+        /// 无边框黑底覆盖主窗体，按比例居中放大；点图片外的黑色区域隐藏。
+        /// 窗体和 HWindowControl 只建一次：反复新建 Halcon 窗口会在多次点击后黑屏。
+        /// 图片是缺陷整图预览（带缺陷标注），不是缺陷小图。
+        /// </summary>
+        private void ShowNgOverlay(HObject image)
+        {
+            if (image == null || !image.IsInitialized())
+            {
+                image?.Dispose();
+                return;
+            }
+
+            if (ngOverlayForm == null || ngOverlayForm.IsDisposed)
+            {
+                ngOverlayWindow = new HWindowControl { BackColor = Color.Black };
+                ngOverlayForm = new Form
+                {
+                    FormBorderStyle = FormBorderStyle.None,
+                    StartPosition = FormStartPosition.Manual,
+                    ShowInTaskbar = false,
+                    BackColor = Color.Black,
+                };
+                ngOverlayForm.Controls.Add(ngOverlayWindow);
+                ngOverlayForm.MouseClick += delegate { ngOverlayForm.Hide(); };
+            }
+
+            Form owner = FindForm();
+            Rectangle area = owner != null
+                ? owner.RectangleToScreen(owner.ClientRectangle)
+                : Screen.PrimaryScreen.Bounds;
+            ngOverlayForm.Bounds = area;
+
+            HOperatorSet.GetImageSize(image, out HTuple imageWidth, out HTuple imageHeight);
+            int imgWidth = imageWidth.I;
+            int imgHeight = imageHeight.I;
+            if (imgWidth <= 0 || imgHeight <= 0)
+            {
+                image.Dispose();
+                return;
+            }
+
+            double scale = Math.Min(area.Width * 0.8 / imgWidth, area.Height * 0.8 / imgHeight);
+            int dispWidth = Math.Max(1, (int)(imgWidth * scale));
+            int dispHeight = Math.Max(1, (int)(imgHeight * scale));
+            ngOverlayWindow.Bounds = new Rectangle(
+                (area.Width - dispWidth) / 2,
+                (area.Height - dispHeight) / 2,
+                dispWidth,
+                dispHeight);
+
+            HObject oldImage = ngOverlayImage;
+            ngOverlayImage = image;
+            oldImage?.Dispose();
+
+            if (!ngOverlayForm.Visible)
+            {
+                if (owner != null) ngOverlayForm.Show(owner);
+                else ngOverlayForm.Show();
+            }
+            else
+            {
+                ngOverlayForm.BringToFront();
+            }
+
+            // 延迟到窗体消息处理后再画：首次 Show 时 HWindowControl 的 Halcon 窗口刚建好。
+            ngOverlayWindow.BeginInvoke((MethodInvoker)(() =>
+            {
+                if (ngOverlayForm == null || ngOverlayForm.IsDisposed) return;
+                if (ngOverlayImage == null || !ngOverlayImage.IsInitialized()) return;
+                try
+                {
+                    HOperatorSet.GetImageSize(ngOverlayImage, out HTuple w, out HTuple h);
+                    HOperatorSet.SetPart(ngOverlayWindow.HalconWindow, 0, 0, h.I - 1, w.I - 1);
+                    HOperatorSet.DispObj(ngOverlayImage, ngOverlayWindow.HalconWindow);
+                }
+                catch
+                {
+                    // 窗体/窗口已销毁时忽略
+                }
+            }));
         }
 
         /// <summary>
@@ -940,8 +1160,11 @@ namespace Mef_VisionFrame
                     queues.EaScreenshotSave, queues.EaHighScreenshot);
             }
 
-            // NG 轮播：每路两格轮流显示缺陷小图，池不参与截图（截图会二次取格导致串位）
-            unit.Ng = CamStreamUnit.RotateAt(NewNgPool(camIndex), queues.NgShow, queues.NgSave, queues.NgDispose);
+            // NG 缺陷图：上下线各 8 格轮转；尺寸三路只保存不显示，但仍要消费 NgShow 避免队列堆积。
+            // 池不参与截图（截图会二次取格导致串位）
+            unit.Ng = camIndex < NgStations
+                ? CamStreamUnit.RotateAt(NewNgPool(camIndex), queues.NgShow, queues.NgSave, queues.NgDispose)
+                : CamStreamUnit.RotateAt(() => null, queues.NgShow, queues.NgSave, queues.NgDispose);
 
             if (Project.Instance.Is_simulation)
             {
@@ -1009,6 +1232,28 @@ namespace Mef_VisionFrame
             chartBoard?.Reset();          // 换卷：清掉上一轮的波形，页签按新配方重建
             chartBoard?.Sync(SizeItems());
             SyncDataAreaState();
+            ClearNgSlots();               // 换卷：清掉上一卷的缺陷图和标题
+        }
+
+        /// <summary>换卷清空 16 格；事件可能从后台线程进来，控件操作先回 UI 线程。</summary>
+        private void ClearNgSlots()
+        {
+            if (InvokeRequired)
+            {
+                if (IsHandleCreated) BeginInvoke((MethodInvoker)(() => ClearNgSlots()));
+                return;
+            }
+
+            for (int cam = 0; cam < NgStations; cam++)
+            {
+                for (int slot = 0; slot < NgSlotsPerStation; slot++)
+                {
+                    NgSlot ng = ngSlots[cam, slot];
+                    if (ng == null) continue;
+                    ng.Display?.ClearDisplay();
+                    ng.Title.Text = "—";
+                }
+            }
         }
 
 
@@ -1074,7 +1319,14 @@ namespace Mef_VisionFrame
             // 每个区域各自过闸门：收起或不在该页时只排空队列，不往界面上写
             if (IsDataAreaVisible(DataPage.良率统计)) RefreshStatistics();
             // 曲线页收起时不建图、不刷标线；点开那一刻签名对不上就一次建好
-            if (IsDataAreaVisible(DataPage.曲线图)) chartBoard?.Sync(SizeItems());
+            if (IsDataAreaVisible(DataPage.曲线图))
+            {
+                chartBoard?.Sync(SizeItems());
+                // 内容页懒创建，只靠数据到达的脏标记可能一直黑屏；可见时每拍补一次重绘
+                chartBoard?.RepaintCurrent();
+            }
+            // 缺陷图片页：句柄/尺寸晚就绪时补建显示对象；标题由 Displayed 事件即时更新，不轮询
+            if (IsDataAreaVisible(DataPage.缺陷图片)) EnsureNgDisplayWindows();
 
             ConsumeDetailPanels();
         }
@@ -1139,6 +1391,30 @@ namespace Mef_VisionFrame
                         if (unit.Main != null) unit.Main.DisposeSimulation();
                         if (unit.Ea != null) unit.Ea.DisposeSimulation();
                     }
+                }
+
+                // NG 显示对象不属于本类（ShowWindowInfo 归流水线），这里只退订并释放保留副本
+                for (int cam = 0; cam < NgStations; cam++)
+                {
+                    for (int slot = 0; slot < NgSlotsPerStation; slot++)
+                    {
+                        NgSlot ng = ngSlots[cam, slot];
+                        if (ng?.Display == null) continue;
+                        ng.Display.Displayed -= OnNgDisplayed;
+                        ng.Display.ReleaseDisplayCopy();
+                    }
+                }
+
+                if (ngOverlayImage != null)
+                {
+                    ngOverlayImage.Dispose();
+                    ngOverlayImage = null;
+                }
+                if (ngOverlayForm != null)
+                {
+                    ngOverlayForm.Dispose();
+                    ngOverlayForm = null;
+                    ngOverlayWindow = null;
                 }
             }
 

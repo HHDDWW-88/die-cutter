@@ -42,6 +42,13 @@ namespace Frame_Core
 
         public ShowHalconWindow ShowWindowInfo = new ShowHalconWindow();
 
+        /// <summary>保留当前显示图的独立副本，供点击放大；默认关闭，只在 UI 线程读写。</summary>
+        public bool KeepDisplayCopy;
+        private HObject m_hDisplayCopy;
+
+        /// <summary>一次显示完成后触发（UI 线程）；没有订阅者时无开销。</summary>
+        public event Action<NewDisplayWindowClass> Displayed;
+
         public string source;
         TextBox textBox = null;
         PictureBox pictureBox = null;
@@ -108,13 +115,29 @@ namespace Frame_Core
                     try
                     {
                         ShowWindowInfo = imageInfo;
-                        if (ShowWindowInfo.m_hImage != null)
+                        HObject displayImage = ShowWindowInfo.DisplayImage;
+                        if (displayImage != null && displayImage.IsInitialized())
                         {
-                            m_hWndCtrl_Display_Cam.addIconicVar(ShowWindowInfo.m_hImage);
+                            m_hWndCtrl_Display_Cam.addIconicVar(displayImage);
                         }
 
                         //显示图片区域文本信息
                         RePaint();
+
+                        // 点击放大用：保留一份当前图的独立副本（真拷贝，不依赖流水线生命周期）
+                        if (KeepDisplayCopy)
+                        {
+                            HObject oldCopy = m_hDisplayCopy;
+                            m_hDisplayCopy = null;
+                            oldCopy?.Dispose();
+                            HObject copySource = ShowWindowInfo.DisplayImage;
+                            if (copySource != null && copySource.IsInitialized())
+                            {
+                                m_hDisplayCopy = copySource.CopyObj(1, -1);
+                            }
+                        }
+
+                        Displayed?.Invoke(this);
                     }
                     catch (Exception ex)
                     {
@@ -168,9 +191,10 @@ namespace Frame_Core
             try
             {
                 ShowWindowInfo = image;
-                if (image.m_hImage != null)
+                HObject displayImage = image.DisplayImage;
+                if (displayImage != null && displayImage.IsInitialized())
                 {
-                    m_hWndCtrl_Display_Cam.addIconicVar(image.m_hImage);
+                    m_hWndCtrl_Display_Cam.addIconicVar(displayImage);
                 }
 
                 RePaint();
@@ -190,6 +214,14 @@ namespace Frame_Core
         /// </summary>
         public void ClearSimFrameReference()
         {
+            ClearDisplay();
+        }
+
+        /// <summary>
+        /// 清空画面与保留副本；不释放流水线持有的 ShowWindowInfo。只在 UI 线程调用。
+        /// </summary>
+        public void ClearDisplay()
+        {
             try
             {
                 if (m_hWndCtrl_Display_Cam != null)
@@ -200,6 +232,7 @@ namespace Frame_Core
                 }
 
                 ShowWindowInfo = new ShowHalconWindow();
+                ReleaseDisplayCopy();
 
                 // 清屏：repaint 内部先 ClearWindow，再按空引用跳过绘制，界面不留上一帧
                 RePaint();
@@ -208,6 +241,23 @@ namespace Frame_Core
             {
                 // 清引用/清屏失败不应逃出 UI 消息循环
             }
+        }
+
+        /// <summary>点击放大用：复制当前保留的图，调用方负责 Dispose；无副本返回 false。只在 UI 线程调用。</summary>
+        public bool TryCopyDisplayImage(out HObject image)
+        {
+            image = null;
+            if (m_hDisplayCopy == null || !m_hDisplayCopy.IsInitialized()) return false;
+            image = m_hDisplayCopy.CopyObj(1, -1);
+            return image != null;
+        }
+
+        /// <summary>释放保留的显示副本。只在 UI 线程调用。</summary>
+        public void ReleaseDisplayCopy()
+        {
+            HObject copy = m_hDisplayCopy;
+            m_hDisplayCopy = null;
+            copy?.Dispose();
         }
 
         public ExecuteResult ScreenshotImage(out ShowHalconWindow screenshotImage)
@@ -679,6 +729,7 @@ namespace Frame_Core
 
         public void Dispose()
         {
+            ReleaseDisplayCopy();
             ShowWindowInfo?.Dispose();
         }
     }

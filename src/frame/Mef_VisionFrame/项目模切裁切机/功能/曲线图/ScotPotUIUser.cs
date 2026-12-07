@@ -134,6 +134,9 @@ namespace Mef_VisionFrame
             signalPlot.LineWidth = 1.5f;
             signalPlot.MarkerColor = Color.AntiqueWhite;
             signalPlot.MarkerShape = MarkerShape.openCircle;
+            // 缓冲区预填的是标准值；只渲染已写入的区间，否则启动后未写入的 0
+            // 会显示成一条掉到 0 的尾巴，看起来像深 V。
+            signalPlot.MaxRenderIndex = 0;
             dicSignalIndexs[LineName] = -1;
             RefreshUI();
         }
@@ -173,6 +176,8 @@ namespace Mef_VisionFrame
             }
 
             tempPlot.Ys = ys;
+            // 只画已经写入的点，未写入的预填标准值不参与渲染
+            tempPlot.MaxRenderIndex = Math.Min(index, windowLen - 1);
             // 逐点全量重绘会让 UI 线程被曲线占满（实测 1.2ms/点）。
             // 这里只标脏，由共享的 30fps 定时器合并刷新。
             MarkDirty(this);
@@ -206,6 +211,14 @@ namespace Mef_VisionFrame
             _fixedXMax = limits.XMax;
 
             _plotView.Plot.SetAxisLimits(yMin: yMin, yMax: yMax);
+            RefreshUI();
+        }
+
+        /// <summary>锁定 X 轴显示区间。曲线缓冲区固定 0..nMaxCount-1，与已写入点数无关。</summary>
+        public void SetXAxisRange(double xMin, double xMax)
+        {
+            _fixedXMin = xMin;
+            _fixedXMax = xMax;
             RefreshUI();
         }
 
@@ -345,8 +358,33 @@ namespace Mef_VisionFrame
 
             if (_isAxisFixed)
             {
+                double yMin = _fixedYMin;
+                double yMax = _fixedYMax;
+                // 标准/公差配成 0 时固定窗口只有 ±0.5，实测值会被画到视野外、看起来像没刷新；
+                // 这里把本次量程扩到包含当前有效数据。-999 是计算失败哨兵，不参与量程。
+                foreach (SignalPlot signal in plt.GetPlottables().OfType<SignalPlot>())
+                {
+                    double[] ys = signal.Ys;
+                    if (ys == null) continue;
+                    for (int i = 0; i < ys.Length; i++)
+                    {
+                        double value = ys[i];
+                        if (double.IsNaN(value) || value <= -900) continue;
+                        if (value < yMin) yMin = value;
+                        if (value > yMax) yMax = value;
+                    }
+                }
+
+                // 数据在固定窗口内时保持原窗口；超出才加 5% 边距，避免超量程数据被裁掉
+                if (yMin < _fixedYMin || yMax > _fixedYMax)
+                {
+                    double margin = Math.Max((yMax - yMin) * 0.05, 0.5);
+                    yMin -= margin;
+                    yMax += margin;
+                }
+
                 // 固定坐标轴强制重设边界，不会被自适应覆盖
-                plt.SetAxisLimits(_fixedXMin, _fixedXMax, _fixedYMin, _fixedYMax);
+                plt.SetAxisLimits(_fixedXMin, _fixedXMax, yMin, yMax);
             }
             else
             {

@@ -2,6 +2,7 @@ using DefectRuleClassifier.Core.Models;
 using Frame_Core;
 using Frame_Core.流程汇总文件.产品类;
 using Frame_Core.业务参数类;
+using HalconDotNet;
 using LogTool;
 using System;
 using System.Collections.Concurrent;
@@ -31,6 +32,9 @@ namespace Mef_VisionFrame
         /// </summary>
         private static readonly KeyedRateLimiter 无工艺日志限流 =
             new KeyedRateLimiter(MonotonicClock.NowMs, 256);
+
+        /// <summary>NG 缩略图/放大图用的整图预览最大边长（像素）。</summary>
+        private const double NgPreviewMaxSize = 1600;
 
         /// <summary>一帧图的缺陷结论。</summary>
         private struct DefectFrameResult
@@ -281,6 +285,9 @@ namespace Mef_VisionFrame
 
                     HalconColor color = isReview ? HalconColor.yellow : DieCutJudge.GetHalconColor(isOverspec, isNg);
 
+                    // 转成 NG 显示对象时 item.Region 会被置空，先记下引用给整图预览用
+                    HObject defectRegion = item.Region;
+
                     if (window != null)
                     {
                         window.m_bIsNG |= isNg;
@@ -295,13 +302,16 @@ namespace Mef_VisionFrame
                     }
 
                     // 缺陷小图落到对应目录（小图所有权随 ShowHalconWindow 转移）。
-                    // 待检图直接进保存队列、不进 NG 轮播：轮播格只放 NG/OK 缺陷，待检由人工到“待检”目录查看。
+                    // 待检图、整帧占位项直接进保存队列、不进 NG 轮播：
+                    // 轮播格只放带缺陷位置的裁剪图，待检由人工到“待检”目录查看。
                     ShowHalconWindow ngWindow = DieCutJudge.NgDefectResultToShowHalconWindow(item, camName);
                     if (ngWindow != null)
                     {
                         ngWindow.m_bIsNG = isNg;
                         ngWindow.m_bIsReview = isReview;
                         ngWindow.m_strCamName = camName;
+                        ngWindow.m_strDefectName = name;
+                        ngWindow.m_dtDefectTime = now;
                         ngWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = camName });
                         ngWindow.m_messageShowInfos.Add(new MessageShowInfo()
                         {
@@ -317,9 +327,34 @@ namespace Mef_VisionFrame
                         // 待检图始终保存，否则人工复检时找不到图
                         ngWindow.m_imageSavePathInfo.IsSave = isReview || saveParam.NGImageSaveParamer.IsSave;
 
+                        // 缩略图/放大图显示“整图 + 缺陷标注”；保存仍是 m_hImage 的缺陷小图。
+                        // shortcut: 每个缺陷缩放一次整图；单帧缺陷很多时再改为每帧共享一份预览。
+                        if (isAppearanceStation && window?.m_hImage != null && window.m_hImage.IsInitialized()
+                            && defectRegion != null && defectRegion.IsInitialized())
+                        {
+                            HOperatorSet.GetImageSize(window.m_hImage, out HTuple fullWidth, out HTuple fullHeight);
+                            double previewScale = Math.Min(1.0, NgPreviewMaxSize / Math.Max(fullWidth.D, fullHeight.D));
+                            if (previewScale > 0)
+                            {
+                                HOperatorSet.ZoomImageFactor(window.m_hImage, out HObject previewImage, previewScale, previewScale, "bilinear");
+                                ngWindow.m_hDisplayImage = previewImage;
+                                HOperatorSet.ZoomRegion(defectRegion, out HObject previewRegion, previewScale, previewScale);
+                                ngWindow.m_regionShowInfos.Add(new RegionShowInfo()
+                                {
+                                    m_hRegion = previewRegion,
+                                    m_stuGetColor = color,
+                                });
+                            }
+                        }
+
                         if (camIndex >= 0 && camIndex < Data.Cams.Length)
                         {
-                            if (isReview)
+                            // 裁图异常/首片NG 没有缺陷位置，CropImage 是整帧 EA 图：
+                            // 只保存不轮播，保证“缺陷图片”页只出现缺陷裁剪图。
+                            // shortcut: 以类名识别整帧占位项；新增整帧占位类名需同步这里。
+                            bool isFullFramePlaceholder = name == DieCutDefectCatalog.裁图异常
+                                                       || name == DieCutDefectCatalog.首片NG;
+                            if (isReview || isFullFramePlaceholder)
                                 Data.Cams[camIndex].NgSave.DataQueue.Enqueue(ngWindow);
                             else
                                 Data.Cams[camIndex].NgShow.DataQueue.Enqueue(ngWindow);
