@@ -100,9 +100,6 @@
     <Compile Include="..\..\frame\Frame_Simulation\Config\StartPreflightChecker.cs">
       <Link>Linked\StartPreflightChecker.cs</Link>
     </Compile>
-    <Compile Include="..\..\frame\Frame_Simulation\Config\SimImageSizeProbe.cs">
-      <Link>Linked\SimImageSizeProbe.cs</Link>
-    </Compile>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\frame\Frame_MetalRun\Frame_MetalRun.csproj">

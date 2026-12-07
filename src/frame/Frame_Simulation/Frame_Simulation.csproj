@@ -65,7 +65,6 @@
     <Compile Include="Config\SimCheckTypes.cs" />
     <Compile Include="Config\StartupChecker.cs" />
     <Compile Include="Config\StartPreflightChecker.cs" />
-    <Compile Include="Config\SimImageSizeProbe.cs" />
     <Compile Include="Capture\FramePacer.cs" />
     <Compile Include="Capture\SimCamera.cs" />
     <Compile Include="Capture\SimTriggerOrchestrator.cs" />

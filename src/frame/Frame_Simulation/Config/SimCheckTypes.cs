@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -36,24 +35,6 @@ namespace Frame_Simulation.Config
         public string Name { get; set; }
         public string ImageDir { get; set; }
         public int ImageCount { get; set; }
-
-        /// <summary>相机配置声明的宽高；<=0 表示未配置。</summary>
-        public int ExpectedWidth { get; set; }
-        public int ExpectedHeight { get; set; }
-
-        /// <summary>目录抽样得到的实际宽高；探针失败时为 0。</summary>
-        public int ActualWidth { get; set; }
-        public int ActualHeight { get; set; }
-
-        /// <summary>是否成功探测图片头；失败只警告，不阻断。</summary>
-        public bool ProbeAvailable { get; set; } = true;
-        public string ProbeError { get; set; }
-
-        /// <summary>同一目录内采样到的不同尺寸数量。</summary>
-        public int DistinctSizeCount { get; set; }
-
-        /// <summary>已通过 ImageSizeOverrides 显式声明“仿真分辨率与真机不同”。</summary>
-        public bool ResolutionMismatchAllowed { get; set; }
     }
 
     /// <summary>启动体检的输入。全部是纯数据，检查器不引用 Frame_Core / DevMgmt.Cameras。</summary>
@@ -105,7 +86,7 @@ namespace Frame_Simulation.Config
     }
 
     /// <summary>
-    /// 仿真图片目录/尺寸规则。启动体检与开始前校验共用同一份，避免两处规则漂移：
+    /// 仿真图片目录规则。启动体检与开始前校验共用同一份，避免两处规则漂移：
     /// 启动阶段缺目录只警告（入口在主界面里），开始生产阶段则阻断。
     /// </summary>
     internal static class SimImageRules
@@ -144,44 +125,7 @@ namespace Frame_Simulation.Config
                         "仿真图片目录里没有可用图片：" + cam.ImageDir + "。" + howTo);
                     continue;
                 }
-
-                if (!cam.ProbeAvailable)
-                {
-                    result.Add(SimCheckLevel.Warning, "相机 " + name,
-                        "图片尺寸无法探测，已跳过尺寸一致性检查：" +
-                        (string.IsNullOrEmpty(cam.ProbeError) ? cam.ImageDir : cam.ProbeError));
-                    continue;
-                }
-
-                if (cam.DistinctSizeCount > 1)
-                {
-                    result.Add(forStart ? SimCheckLevel.Blocking : SimCheckLevel.Warning, "相机 " + name,
-                        string.Format("同一目录内图片尺寸不一致（采样到 {0} 种）。目录：{1}",
-                            cam.DistinctSizeCount, cam.ImageDir));
-                    continue;
-                }
-
-                if (cam.ExpectedWidth > 0 && cam.ExpectedHeight > 0 &&
-                    cam.ActualWidth > 0 && cam.ActualHeight > 0 &&
-                    !SizeMatches(cam.ExpectedWidth, cam.ExpectedHeight, cam.ActualWidth, cam.ActualHeight))
-                {
-                    SimCheckLevel level = (!forStart || cam.ResolutionMismatchAllowed)
-                        ? SimCheckLevel.Warning
-                        : SimCheckLevel.Blocking;
-                    result.Add(level, "相机 " + name,
-                        string.Format("仿真图片尺寸 {0}×{1} 与相机配置 {2}×{3} 不符。目录：{4}。" +
-                                      "请在相机设置中修正分辨率，或在 SimulationParam.json 的 ImageSizeOverrides 中声明该相机期望尺寸。",
-                            cam.ActualWidth, cam.ActualHeight, cam.ExpectedWidth, cam.ExpectedHeight, cam.ImageDir));
-                }
             }
-        }
-
-        private static bool SizeMatches(int expectedW, int expectedH, int actualW, int actualH)
-        {
-            // 允许宽高互换与 ±1px 误差：不同编码/裁剪工具可能差一行。
-            bool same = Math.Abs(expectedW - actualW) <= 1 && Math.Abs(expectedH - actualH) <= 1;
-            bool swapped = Math.Abs(expectedW - actualH) <= 1 && Math.Abs(expectedH - actualW) <= 1;
-            return same || swapped;
         }
     }
 }

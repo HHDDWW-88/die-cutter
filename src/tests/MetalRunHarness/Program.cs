@@ -1328,7 +1328,6 @@ namespace MetalRunHarness
             matrixInput.Matrices[0].Enabled = false;
             Check(!StartPreflightChecker.Check(matrixInput).HasBlocking, "开始校验：禁用矩阵不阻断");
 
-            string dir = System.IO.Path.GetTempPath();
             StartPreflightInput imageInput = new StartPreflightInput
             {
                 Matrices = new List<CalibrationMatrixCheckItem>(),
@@ -1336,28 +1335,17 @@ namespace MetalRunHarness
                 {
                     new SimCameraCheckItem
                     {
-                        Name = "上线扫", ImageDir = dir, ImageCount = 1,
-                        ExpectedWidth = 100, ExpectedHeight = 100,
-                        ActualWidth = 200, ActualHeight = 200,
-                        ProbeAvailable = true, DistinctSizeCount = 1,
+                        Name = "上线扫",
+                        ImageDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "不存在的仿真目录"),
+                        ImageCount = 1,
                     },
                 },
                 ForStart = true,
             };
-            Check(StartPreflightChecker.Check(imageInput).HasBlocking, "开始校验：声明尺寸不符阻断");
+            Check(StartPreflightChecker.Check(imageInput).HasBlocking, "开始校验：图片目录不存在阻断");
 
             imageInput.ForStart = false;
-            Check(!StartPreflightChecker.Check(imageInput).HasBlocking, "启动体检：尺寸不符只警告");
-
-            imageInput.ForStart = true;
-            imageInput.Cameras[0].ResolutionMismatchAllowed = true;
-            Check(!StartPreflightChecker.Check(imageInput).HasBlocking, "开始校验：显式 override 放行");
-
-            imageInput.Cameras[0].ResolutionMismatchAllowed = false;
-            imageInput.Cameras[0].ActualWidth = 100;
-            imageInput.Cameras[0].ActualHeight = 100;
-            imageInput.Cameras[0].DistinctSizeCount = 2;
-            Check(StartPreflightChecker.Check(imageInput).HasBlocking, "开始校验：目录内尺寸不一致阻断");
+            Check(!StartPreflightChecker.Check(imageInput).HasBlocking, "启动体检：目录问题只警告");
         }
 
         private sealed class TestDisposable : IDisposable
