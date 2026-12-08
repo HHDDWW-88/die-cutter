@@ -1,9 +1,0 @@
-Windows Registry Editor Version 5.00
-
-; 主程序崩溃转储。DumpFolder 请按现场路径修改；DumpType=2 为完整转储。
-; 目录需要 SYSTEM/当前用户可写，并预留足够磁盘空间（单个转储可能数百 MB）。
-
-[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Mef_VisionFrameSlave.exe]
-"DumpFolder"="C:\\MefVisionDumps"
-"DumpType"=dword:00000002
-"DumpCount"=dword:00000005
