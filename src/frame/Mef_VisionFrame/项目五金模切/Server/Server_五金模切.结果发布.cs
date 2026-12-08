@@ -16,24 +16,160 @@ namespace Mef_VisionFrame
     {
         private PlcResultPublisher _resultPublisher;
 
-        private bool TryWriteResult(PlcResultChannel channel, PlcResultItem item)
+        private PlcWriteOutcome TryWriteResult(PlcResultChannel channel, PlcResultItem item)
         {
             var point = ReferenceEquals(channel, UpResultChannel) ? Addr?.UpLineScanResult
                       : ReferenceEquals(channel, DownResultChannel) ? Addr?.DownLineScanResult
                       : Addr?.SizeResult;
-            if (point == null) return false;
+            if (point == null)
+            {
+                long nowMs = Frame_Core.业务参数类.MonotonicClock.NowMs();
+                RecordResultFailed(channel, item, "结果点位未配置", nowMs, nowMs, false);
+                return PlcWriteOutcome.Failed;
+            }
 
             // 用局部快照：Plc 可能在判断与使用之间被重连置空
             var plc = Plc;
-            if (plc == null || !plc.InitState) return false;
+            if (plc == null || !plc.InitState)
+            {
+                long nowMs = Frame_Core.业务参数类.MonotonicClock.NowMs();
+                RecordResultFailed(channel, item, "PLC 未连接", nowMs, nowMs, false);
+                return PlcWriteOutcome.Failed;
+            }
 
-            // 与心跳共用同一把锁：单次写已被限到 300ms，不会跨过 1s 的心跳周期，
-            // 因此不需要把心跳也搬进这里
+            // 心跳已判定断链：结果写直接丢弃，不再逐条等 HSL 的连接超时；心跳恢复后自动续发。
+            if (Frame_Core.业务参数类.PLC心跳状态.IsTimedOut)
+            {
+                long nowMs = Frame_Core.业务参数类.MonotonicClock.NowMs();
+                RecordResultFailed(channel, item, "心跳判定断链", nowMs, nowMs, false);
+                return PlcWriteOutcome.Failed;
+            }
+
+            // 与心跳共用同一把锁：预算计算、改设备超时、单次写都在锁内完成。
             lock (PlcWriteLock)
             {
+                int timeoutMs = ReadEndToEndTimeoutMs();
+                PlcResultTiming timing = item.Timing;
+                bool measured = timing != null && timing.Measured && timing.TriggerAtMs > 0;
+                long writeStartMs = Frame_Core.业务参数类.MonotonicClock.NowMs();
+                long elapsedMs = measured ? Math.Max(0, writeStartMs - timing.TriggerAtMs) : 0;
+
+                // 已过 PLC 截止时间的结果不再发送：发送也只会变成下一片的错位数据。
+                if (measured && elapsedMs >= timeoutMs)
+                {
+                    RecordResultExpired(channel, item, writeStartMs, timeoutMs);
+                    return PlcWriteOutcome.Expired;
+                }
+
+                int budgetMs = measured ? (int)Math.Max(1, timeoutMs - elapsedMs) : timeoutMs;
                 point.Value = (short)item.Value;
-                return plc.TryWriteWithoutAlarm(point, plc.CommunicationLog);
+                if (!plc.TryWriteOnce(point, budgetMs, plc.CommunicationLog))
+                {
+                    long writeEndMs = Frame_Core.业务参数类.MonotonicClock.NowMs();
+                    RecordResultFailed(channel, item, "单次写失败", writeStartMs, writeEndMs, true);
+                    return PlcWriteOutcome.Failed;
+                }
+
+                long sentEndMs = Frame_Core.业务参数类.MonotonicClock.NowMs();
+                RecordResultSent(channel, item, measured, writeStartMs, sentEndMs, timeoutMs);
+                return PlcWriteOutcome.Sent;
             }
+        }
+
+        private long _plcResultSent;
+        private long _plcResultFailed;
+        private long _plcResultExpired;
+        private long _plcResultOverBudget;
+        private long _plcResultUntimed;
+        private int _plcResultConsecutiveFailures;
+
+        /// <summary>结果发送计数：供日志/诊断读取，不接告警、不停机。</summary>
+        public long PlcResultSentCount { get { return Interlocked.Read(ref _plcResultSent); } }
+        public long PlcResultFailedCount { get { return Interlocked.Read(ref _plcResultFailed); } }
+        public long PlcResultExpiredCount { get { return Interlocked.Read(ref _plcResultExpired); } }
+        public long PlcResultOverBudgetCount { get { return Interlocked.Read(ref _plcResultOverBudget); } }
+        public long PlcResultUntimedCount { get { return Interlocked.Read(ref _plcResultUntimed); } }
+
+        /// <summary>端到端超时取五金参数；旧配置缺字段或值非法时按默认 250ms。</summary>
+        private static int ReadEndToEndTimeoutMs()
+        {
+            PLCDevParam_五金 p = Project.Instance.M_PLCDevParam_五金;
+            int value = p == null ? 0 : p.EndToEndTimeoutMs;
+            return value > 0 ? value : 250;
+        }
+
+        private void RecordResultSent(PlcResultChannel channel, PlcResultItem item,
+            bool measured, long writeStartMs, long writeEndMs, int timeoutMs)
+        {
+            Interlocked.Increment(ref _plcResultSent);
+
+            if (Interlocked.Exchange(ref _plcResultConsecutiveFailures, 0) > 0)
+            {
+                AppLog.Info($"[五金PLC结果] {channel.Name} 帧 {item.FrameId} 发送恢复");
+            }
+
+            if (!measured)
+            {
+                long untimed = Interlocked.Increment(ref _plcResultUntimed);
+                if (untimed == 1 || untimed % 20 == 0)
+                {
+                    AppLog.Warn($"[五金PLC结果] {channel.Name} 帧 {item.FrameId} 无触发时戳，按上限 {timeoutMs}ms 单次发送（累计 {untimed} 条）");
+                }
+                return;
+            }
+
+            if (writeEndMs - item.Timing.TriggerAtMs > timeoutMs)
+            {
+                long over = Interlocked.Increment(ref _plcResultOverBudget);
+                if (over == 1 || over % 20 == 0)
+                {
+                    AppLog.Warn($"[五金PLC结果] {channel.Name} 帧 {item.FrameId} {FormatResultStages(item, writeStartMs, writeEndMs, true, timeoutMs)}（累计 {over} 条）");
+                }
+            }
+        }
+
+        private void RecordResultFailed(PlcResultChannel channel, PlcResultItem item,
+            string reason, long decisionMs, long writeEndMs, bool wrote)
+        {
+            Interlocked.Increment(ref _plcResultFailed);
+            int consecutive = Interlocked.Increment(ref _plcResultConsecutiveFailures);
+            if (consecutive == 1 || consecutive % 20 == 0)
+            {
+                AppLog.Error($"[五金PLC结果] {channel.Name} 帧 {item.FrameId} {FormatResultStages(item, decisionMs, writeEndMs, wrote, 0)}，发送失败（{reason}），连续 {consecutive} 次，已丢弃");
+            }
+        }
+
+        private void RecordResultExpired(PlcResultChannel channel, PlcResultItem item,
+            long decisionMs, int timeoutMs)
+        {
+            long expired = Interlocked.Increment(ref _plcResultExpired);
+            if (expired == 1 || expired % 20 == 0)
+            {
+                AppLog.Warn($"[五金PLC结果] {channel.Name} 帧 {item.FrameId} {FormatResultStages(item, decisionMs, decisionMs, false, timeoutMs)}，丢弃不发（累计 {expired} 条）");
+            }
+        }
+
+        /// <summary>把六段耗时拼成一行：端到端 = 排队 + 视觉 + 结算 + 入队 + 发布等待 + PLC 写。</summary>
+        private static string FormatResultStages(PlcResultItem item,
+            long decisionMs, long writeEndMs, bool wrote, int limitMs)
+        {
+            PlcResultTiming timing = item.Timing;
+            if (timing == null || !timing.Measured || timing.TriggerAtMs <= 0)
+            {
+                return "端到端未测量（计时未启用/无起点）";
+            }
+
+            long totalMs = Math.Max(0, (wrote ? writeEndMs : decisionMs) - timing.TriggerAtMs);
+            string enqueueText = timing.VerdictAtMs > 0 && timing.EnqueuedAtMs > 0
+                ? Math.Max(0, timing.EnqueuedAtMs - timing.VerdictAtMs) + "ms"
+                : "未测量";
+            string publishText = timing.EnqueuedAtMs > 0
+                ? Math.Max(0, decisionMs - timing.EnqueuedAtMs) + "ms"
+                : "未测量";
+            string writeText = wrote ? Math.Max(0, writeEndMs - decisionMs) + "ms" : "未写";
+            string limitText = limitMs > 0 ? " > " + limitMs + "ms" : "";
+
+            return $"端到端 {totalMs}ms{limitText}：排队 {timing.QueueWaitMs}ms | 视觉 {timing.VisionMs}ms | 结算 {timing.SettleMs}ms | 入队 {enqueueText} | 发布等待 {publishText} | PLC写 {writeText}";
         }
 
         private readonly object _publisherSync = new object();
@@ -56,16 +192,14 @@ namespace Mef_VisionFrame
                 _resultPublisher = new PlcResultPublisher(
                     AllResultChannels,
                     TryWriteResult,
-                    (key, title, message) => 五金模切告警.Raise(key, title, message,
-                        Frame_Core.业务类.AlertPriority.Error, BuildRetryAction(key)),
                     message => AppLog.Error(message));
                 return _resultPublisher.Start();
             }
         }
 
         /// <summary>
-        /// 仿真链路恢复：把因 3 次写失败而暂停的结果通道拉回，通知发布器重新发送，
-        /// 并撤掉暂停告警。发布器本身不重建，队列原样保留。
+        /// 仿真链路恢复：撤掉暂停告警并唤醒发布器继续发送。
+        /// 发布器本身不重建，队列原样保留；失败的结果已按单次策略丢弃。
         /// </summary>
         public void ResumeResultPublisherAfterPlcLinkRestored()
         {
@@ -151,16 +285,17 @@ namespace Mef_VisionFrame
                 return false;
             }
 
-            // 判定结果已经出现：视觉耗时到此为止。后面的结果入队/PLC 发送不计入。
+            // 判定结果已经出现：视觉耗时到此为止；返回值同时用于结果发布的端到端分段日志。
             // verdict 随样本保存，图表据此逐点着色（OK/NG/待检）。
-            Frame_Core.业务参数类.五金模切帧计时.End(frameId, station, verdict);
+            Frame_Core.业务参数类.FrameTimingResult frameTiming =
+                Frame_Core.业务参数类.五金模切帧计时.End(frameId, station, verdict);
 
             PlcResultChannel channel =
                 station == Frame_Core.业务参数类.五金模切帧序号.FrameStation.上线扫 ? UpResultChannel :
                 station == Frame_Core.业务参数类.五金模切帧序号.FrameStation.下线扫 ? DownResultChannel :
                 SizeResultChannel;
 
-            if (!EnqueueResult(channel, frameId, ToPlcResult(verdict)))
+            if (!EnqueueResult(channel, frameId, ToPlcResult(verdict), frameTiming))
             {
                 // 队列满时回滚认领，否则守卫认为已结算、PLC 永远停在等待
                 Frame_Core.业务参数类.FrameSettlement.Reopen(frameId, station);
@@ -195,9 +330,23 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>结论入队后唤醒发布器。入队失败说明队列满了，必须告警而不是静默丢弃。</summary>
-        public bool EnqueueResult(PlcResultChannel channel, int frameId, PlcResult value)
+        public bool EnqueueResult(PlcResultChannel channel, int frameId, PlcResult value,
+            Frame_Core.业务参数类.FrameTimingResult frameTiming = default(Frame_Core.业务参数类.FrameTimingResult))
         {
-            if (!channel.Enqueue(frameId, value))
+            long enqueuedAtMs = Frame_Core.业务参数类.MonotonicClock.NowMs();
+            var timing = new PlcResultTiming
+            {
+                Measured = frameTiming.Measured,
+                // 取不到 Register 起点（计时暂停/旧代际/队列满重试）：用入队时刻兜底，只影响本帧预算精度。
+                TriggerAtMs = frameTiming.Measured ? frameTiming.StartMs : enqueuedAtMs,
+                VerdictAtMs = frameTiming.Measured ? frameTiming.VerdictMs : 0,
+                QueueWaitMs = frameTiming.QueueWaitMs,
+                VisionMs = frameTiming.VisionMs,
+                SettleMs = frameTiming.SettleMs,
+                EnqueuedAtMs = enqueuedAtMs,
+            };
+
+            if (!channel.Enqueue(frameId, value, timing))
             {
                 bool first;
                 lock (_overflowAlertSync) { first = _overflowAlerted.Add(channel.Name); }

@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 
 namespace Frame_Core
 {
@@ -14,6 +15,13 @@ namespace Frame_Core
     /// </summary>
     public class PLCDevParam_五金 : PLCDevParam
     {
+        /// <summary>
+        /// 单个产品从帧触发登记到结果写入 PLC 的端到端超时（ms）。
+        /// 必须与 PLC 侧设定值一致；结果发布据此判断是否还值得发送。
+        /// </summary>
+        [Description("单产品端到端超时(ms)")]
+        public int EndToEndTimeoutMs { get; set; } = 250;
+
         public PLCDevParam_五金()
         {
             ComType = (int)CommunicationProtocolEnum.CIP;

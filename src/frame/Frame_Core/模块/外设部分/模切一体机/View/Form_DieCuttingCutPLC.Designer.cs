@@ -43,7 +43,10 @@
             this.groupBox1 = new System.Windows.Forms.GroupBox();
             this.cbx_ComType = new System.Windows.Forms.ComboBox();
             this.btn_Save = new System.Windows.Forms.Button();
+            this.num_EndToEndTimeout = new System.Windows.Forms.NumericUpDown();
+            this.label_EndToEndTimeout = new System.Windows.Forms.Label();
             ((System.ComponentModel.ISupportInitialize)(this.num_DevPort)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.num_EndToEndTimeout)).BeginInit();
             this.groupBox1.SuspendLayout();
             this.SuspendLayout();
             // 
@@ -89,6 +92,38 @@
             this.num_DevPort.Name = "num_DevPort";
             this.num_DevPort.Size = new System.Drawing.Size(151, 21);
             this.num_DevPort.TabIndex = 112;
+            //
+            // num_EndToEndTimeout
+            //
+            this.num_EndToEndTimeout.Location = new System.Drawing.Point(171, 282);
+            this.num_EndToEndTimeout.Maximum = new decimal(new int[] {
+            5000,
+            0,
+            0,
+            0});
+            this.num_EndToEndTimeout.Minimum = new decimal(new int[] {
+            50,
+            0,
+            0,
+            0});
+            this.num_EndToEndTimeout.Name = "num_EndToEndTimeout";
+            this.num_EndToEndTimeout.Size = new System.Drawing.Size(151, 21);
+            this.num_EndToEndTimeout.TabIndex = 116;
+            this.num_EndToEndTimeout.Value = new decimal(new int[] {
+            250,
+            0,
+            0,
+            0});
+            //
+            // label_EndToEndTimeout
+            //
+            this.label_EndToEndTimeout.AutoSize = true;
+            this.label_EndToEndTimeout.Font = new System.Drawing.Font("宋体", 10.5F);
+            this.label_EndToEndTimeout.Location = new System.Drawing.Point(36, 285);
+            this.label_EndToEndTimeout.Name = "label_EndToEndTimeout";
+            this.label_EndToEndTimeout.Size = new System.Drawing.Size(133, 14);
+            this.label_EndToEndTimeout.TabIndex = 117;
+            this.label_EndToEndTimeout.Text = "单产品端到端超时(ms)：";
             // 
             // label58
             // 
@@ -178,6 +213,8 @@
             this.groupBox1.Controls.Add(this.cbx_ByteSelect);
             this.groupBox1.Controls.Add(this.label4);
             this.groupBox1.Controls.Add(this.num_DevPort);
+            this.groupBox1.Controls.Add(this.num_EndToEndTimeout);
+            this.groupBox1.Controls.Add(this.label_EndToEndTimeout);
             this.groupBox1.Controls.Add(this.label58);
             this.groupBox1.Controls.Add(this.label1);
             this.groupBox1.Controls.Add(this.label5);
@@ -226,6 +263,7 @@
             this.Text = "Form_DieCuttingCutPLC";
             this.Load += new System.EventHandler(this.Form_DieCuttingCutPLC_Load);
             ((System.ComponentModel.ISupportInitialize)(this.num_DevPort)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.num_EndToEndTimeout)).EndInit();
             this.groupBox1.ResumeLayout(false);
             this.groupBox1.PerformLayout();
             this.ResumeLayout(false);
@@ -249,5 +287,7 @@
         private System.Windows.Forms.GroupBox groupBox1;
         private System.Windows.Forms.ComboBox cbx_ComType;
         private System.Windows.Forms.Button btn_Save;
+        private System.Windows.Forms.NumericUpDown num_EndToEndTimeout;
+        private System.Windows.Forms.Label label_EndToEndTimeout;
     }
 }

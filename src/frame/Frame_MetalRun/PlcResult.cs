@@ -12,4 +12,12 @@ namespace Frame_MetalRun
         /// </summary>
         Review = 3,
     }
+
+    /// <summary>结果写 PLC 的结局。Expired 表示已过端到端截止时间，未发送。</summary>
+    public enum PlcWriteOutcome
+    {
+        Sent = 0,
+        Failed = 1,
+        Expired = 2,
+    }
 }

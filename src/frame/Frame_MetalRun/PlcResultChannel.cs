@@ -3,13 +3,31 @@ using System.Collections.Generic;
 
 namespace Frame_MetalRun
 {
-    /// <summary>一条待发布的结论。Attempts 由发布器累加，队列本身不改它。</summary>
+    /// <summary>
+    /// 一帧结果从 Register 到结果入队的耗时快照。
+    /// 发布侧再补发布等待与 PLC 写；Measured=false 时分段不可信，只做兜底预算。
+    /// </summary>
+    public sealed class PlcResultTiming
+    {
+        public bool Measured;
+        public long TriggerAtMs;
+        public long VerdictAtMs;
+        public long QueueWaitMs;
+        public long VisionMs;
+        public long SettleMs;
+        public long EnqueuedAtMs;
+    }
+
+    /// <summary>一条待发布的结论。Attempts 由发布器在发送前置 1，仅用于仿真显示。</summary>
     public sealed class PlcResultItem
     {
         public int FrameId;
         public PlcResult Value;
         public int Attempts;
         public DateTime CreatedAt;
+
+        /// <summary>帧分段耗时；测试/旧路径可能为 null，表示未测量。</summary>
+        public PlcResultTiming Timing;
     }
 
     /// <summary>
@@ -30,7 +48,7 @@ namespace Frame_MetalRun
         public string Name { get; private set; }
         public int Capacity { get; private set; }
 
-        /// <summary>PLC 发布通道故障暂停；与运行暂停（MetalRunState.Paused）无关。</summary>
+        /// <summary>PLC 发布通道暂停标记；发布器已不主动暂停，保留给仿真状态显示。</summary>
         public bool IsPaused { get; private set; }
 
         public int RejectedCount { get; private set; }
@@ -42,7 +60,7 @@ namespace Frame_MetalRun
 
         public int LastCompletedFrameId { get; private set; }
 
-        public bool Enqueue(int frameId, PlcResult value)
+        public bool Enqueue(int frameId, PlcResult value, PlcResultTiming timing = null)
         {
             lock (_sync)
             {
@@ -57,6 +75,7 @@ namespace Frame_MetalRun
                     FrameId = frameId,
                     Value = value,
                     CreatedAt = DateTime.Now,
+                    Timing = timing,
                 });
                 return true;
             }
@@ -95,16 +114,6 @@ namespace Frame_MetalRun
                 LastCompletedFrameId = expected.FrameId;
                 _items.RemoveFirst();
                 return true;
-            }
-        }
-
-        public int RecordFailure()
-        {
-            lock (_sync)
-            {
-                if (_items.Count == 0) return 0;
-                _items.First.Value.Attempts++;
-                return _items.First.Value.Attempts;
             }
         }
 

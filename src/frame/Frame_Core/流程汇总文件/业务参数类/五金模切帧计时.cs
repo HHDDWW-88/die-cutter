@@ -35,11 +35,34 @@ namespace Frame_Core.业务参数类
         public double MaxMs;
     }
 
+    /// <summary>一帧的分段耗时：Register → 视觉 → 结算。结果发布侧再补入队、发布等待与 PLC 写。</summary>
+    public struct FrameTimingResult
+    {
+        /// <summary>是否取到起点；false 时其余字段无意义。</summary>
+        public bool Measured;
+
+        /// <summary>Register 起点（单调毫秒）。</summary>
+        public long StartMs;
+
+        /// <summary>结论认领时刻（单调毫秒）。</summary>
+        public long VerdictMs;
+
+        /// <summary>Register → 视觉线程取图（图像队列等待）。</summary>
+        public long QueueWaitMs;
+
+        /// <summary>纯视觉耗时（裁图 + EA / Halcon）。</summary>
+        public long VisionMs;
+
+        /// <summary>视觉结束 → 结论认领（判定/结算）。</summary>
+        public long SettleMs;
+    }
+
     /// <summary>
     /// 五金三工位的耗时：端到端 = 帧号分配（入队）→ 结论认领；处理 = 视觉线程取图 → 结论认领。
     ///
     /// 处理耗时不含 alreadyDealGrabImage 的排队等待，端到端减处理就是排队时间。
-    /// 两者都不包含结果入队与 PLC 发送。真机 Enabled=false，所有入口首行返回，零分配。
+    /// 两者都不包含结果入队与 PLC 发送；结果发布只用 TryGetStartMs 取 Register 起点判端到端。
+    /// 真机与仿真都在 StartRun 时启用。
     ///
     /// 键必须带工位：上下线独立计数后同号是常态，只按帧号会把两路混成一个样本。
     /// </summary>
@@ -158,7 +181,7 @@ namespace Frame_Core.业务参数类
         private static volatile bool _suspended;
         private static int _generation = -1;
 
-        /// <summary>仅五金仿真置 true；真机保持 false。开关切换时清空旧数据。</summary>
+        /// <summary>五金真机与仿真都在 StartRun 时置 true。开关切换时清空旧数据。</summary>
         public static bool Enabled
         {
             get { return _enabled; }
@@ -208,6 +231,22 @@ namespace Frame_Core.业务参数类
                 if (!buffer.Begun.TryAdd(frameId, true)) return;
 
                 buffer.Open.TryAdd(frameId, MonotonicClock.NowMs());
+            }
+        }
+
+        /// <summary>
+        /// 取一帧的起点时刻（Register 时记录），供 PLC 结果发布按端到端预算判定。
+        /// 与 End 共用 Open 窗口；必须在 End 之前调用，End 之后返回 false。
+        /// </summary>
+        public static bool TryGetStartMs(int frameId, 五金模切帧序号.FrameStation station, out long startMs)
+        {
+            startMs = 0;
+            if (!_enabled || frameId <= 0 || _suspended) return false;
+
+            lock (_sync)
+            {
+                if (!_enabled) return false;
+                return BufferOf(station).Open.TryGetValue(frameId, out startMs);
             }
         }
 
@@ -309,19 +348,20 @@ namespace Frame_Core.业务参数类
         /// <summary>
         /// 结论认领成功后调用。verdict 用于折线图逐点着色（OK/NG/待检）；
         /// 取不到起点（未 Begin、跨暂停、旧代际）直接忽略；同帧重复 End 不会产生第二条样本。
+        /// 返回本帧的分段耗时，供结果发布日志定位瓶颈。
         /// </summary>
-        public static void End(int frameId, 五金模切帧序号.FrameStation station, FrameSettlementState verdict)
+        public static FrameTimingResult End(int frameId, 五金模切帧序号.FrameStation station, FrameSettlementState verdict)
         {
-            if (!_enabled || frameId <= 0 || _suspended) return;
+            if (!_enabled || frameId <= 0 || _suspended) return default(FrameTimingResult);
 
             lock (_sync)
             {
-                if (!_enabled) return;
+                if (!_enabled) return default(FrameTimingResult);
 
                 StationBuffer buffer = BufferOf(station);
 
                 long startMs;
-                if (!buffer.Open.TryGetValue(frameId, out startMs)) return;
+                if (!buffer.Open.TryGetValue(frameId, out startMs)) return default(FrameTimingResult);
                 buffer.Open.Remove(frameId);
 
                 long endMs = MonotonicClock.NowMs();
@@ -364,6 +404,17 @@ namespace Frame_Core.业务参数类
                 if (buffer.FirstCompletedStartMs == 0) buffer.FirstCompletedStartMs = startMs;
                 buffer.PushCompletion(endMs);
                 buffer.Push(frameId, elapsed, processElapsed, visionElapsed, verdict);
+
+                long processMs = (long)processElapsed;
+                return new FrameTimingResult
+                {
+                    Measured = true,
+                    StartMs = startMs,
+                    VerdictMs = endMs,
+                    QueueWaitMs = Math.Max(0, elapsed - processMs),
+                    VisionMs = visionElapsed,
+                    SettleMs = Math.Max(0, processMs - visionElapsed),
+                };
             }
         }
 

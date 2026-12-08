@@ -149,27 +149,6 @@ namespace Mef_VisionFrame
                 Frame_Core.业务类.AlertPriority.Error);
         }
 
-        /// <summary>
-        /// 只有"通道暂停"类告警提供重试：尺寸重复帧这类靠下一帧自动恢复，
-        /// 给它们挂重试按钮会让人以为必须手动干预。
-        /// </summary>
-        private static Action BuildRetryAction(string key)
-        {
-            const string prefix = "PLC发布暂停_";
-            if (key == null || !key.StartsWith(prefix)) return null;
-
-            string name = key.Substring(prefix.Length);
-            return delegate
-            {
-                foreach (PlcResultChannel channel in AllResultChannels)
-                {
-                    if (channel.Name != name) continue;
-                    channel.Resume();
-                    return;
-                }
-            };
-        }
-
         #endregion
 
         #region 回传日志

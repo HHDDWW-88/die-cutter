@@ -148,7 +148,7 @@ namespace Frame_Simulation.View
             return "深度      " + s.QueueDepth + " / " + s.QueueCapacity + Environment.NewLine +
                    "状态      " + (string.IsNullOrEmpty(s.QueueState) ? "—" : s.QueueState) + Environment.NewLine +
                    "队首帧号  " + (s.QueueHeadFrameId == 0 ? "—" : s.QueueHeadFrameId.ToString()) + Environment.NewLine +
-                   "重试次数  " + s.QueueHeadAttempts + Environment.NewLine +
+                   "发送尝试  " + s.QueueHeadAttempts + Environment.NewLine +
                    "最近发出  " + (s.LastSentFrameId == 0 ? "—" : s.LastSentFrameId.ToString());
         }
 

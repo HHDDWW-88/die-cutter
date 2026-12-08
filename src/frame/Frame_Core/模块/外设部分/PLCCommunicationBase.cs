@@ -341,51 +341,92 @@ namespace Frame_Core
             }
         }
 
+        /// <summary>结果写失败后的重连冷却：同一条故障链路每秒只尝试一次。</summary>
+        private const int ResultWriteRetryCooldownMs = 1000;
         private volatile bool _resultWriteTimedOut;
+        private long _resultWriteRetryAfterMs;
 
         /// <summary>
-        /// 结果专用写入：返回真实成败，且**不参与**"写失败次数过多"停机报警。
+        /// 结果专用单次写入：返回真实成败，且不参与"写失败次数过多"停机报警。
+        /// 必须在 PlcWriteLock 内调用；budgetMs 是本次写允许消耗的剩余端到端预算。
         ///
-        /// 为什么必须另开一个入口：现有 Write 是同步 void，把 OperateResult 吞掉了，
-        /// 调用方拿不到成败，无法做"失败重试 3 次"。而它的失败计数一旦累加，
-        /// 第 3 次就会触发停机报警——与"3 次失败只提示、不停机"的业务决策直接冲突。
+        /// 连接与收包各分一半预算，避免 HSL 的 ConnectTimeOut 与 ReceiveTimeOut
+        /// 叠加后超过 PLC 截止时间；写完在 finally 恢复设备原超时。
         ///
-        /// 停机报警的语义是"通讯链路坏了"，结果重试是业务层策略，两者不能共用一个计数。
-        ///
-        /// 失败后下次调用会先断开连接再写：超时的那次写即使已返回，
+        /// 失败后下次调用会先断开再显式重连：超时的那次写即使已返回，
         /// 底层连接也可能处于半死状态，继续在同一个 socket 上发下一条会让报文穿插。
-        /// 断开后由库在下一次写时自动重连，代价是一次 TCP 握手，远小于错配风险。
+        /// 重连每秒最多一次，其余结果直接丢弃，避免逐条等待 HSL 的连接超时。
         /// </summary>
-        public bool TryWriteWithoutAlarm(CommunicationData<short> data, log4net.ILog log)
+        public bool TryWriteOnce(CommunicationData<short> data, int budgetMs, log4net.ILog log)
         {
-            if (!InitState || data == null) return false;
-            // 仿真断链：结果写直接返回失败，发布器连续 3 次后暂停通道，队列只增不减。
+            if (!InitState || data == null || budgetMs <= 0) return false;
+            // 仿真断链：结果写直接返回失败，发布器会丢弃当前结果并继续下一条。
             if (SimulationLinkDown) return false;
 
-            // 上一次写失败过：先断开，让本次写在干净连接上发生
-            if (_resultWriteTimedOut)
+            long nowMs = Frame_Core.业务参数类.MonotonicClock.NowMs();
+            if (_resultWriteTimedOut && nowMs < _resultWriteRetryAfterMs)
             {
-                _resultWriteTimedOut = false;
-                try { networkDeviceBase.ConnectClose(); }
-                catch (Exception ex) { Log4netRecord.ErrorLog.Debug("结果写重连前断开失败", ex); }
+                // 链路故障冷却期：同一条故障链路每秒只尝试一次重连，
+                // 避免每条结果都等 HSL 的连接超时（实测会额外多出 300-500ms）。
+                return false;
             }
 
+            int oldReceiveTimeout = networkDeviceBase.ReceiveTimeOut;
+            int oldConnectTimeout = networkDeviceBase.ConnectTimeOut;
             try
             {
+                // 预算对半：连接阶段与收包阶段各占一半，单次写的总耗时不超过 budgetMs。
+                int connectBudgetMs = Math.Max(1, budgetMs / 2);
+                networkDeviceBase.ConnectTimeOut = connectBudgetMs;
+                networkDeviceBase.ReceiveTimeOut = Math.Max(1, budgetMs - connectBudgetMs);
+
+                if (_resultWriteTimedOut)
+                {
+                    // 上一次失败后连接可能半死：先断开并显式重连，
+                    // 避免 Write 内部重连把连接与收包两段超时叠加到预算之外。
+                    _resultWriteTimedOut = false;
+                    try { networkDeviceBase.ConnectClose(); }
+                    catch (Exception ex) { Log4netRecord.ErrorLog.Debug("结果写重连前断开失败", ex); }
+
+                    OperateResult connect = networkDeviceBase.ConnectServer();
+                    if (!connect.IsSuccess)
+                    {
+                        MarkResultWriteFailed();
+                        Log4netRecord.ErrorLog.Debug($"结果写重连失败：{connect.Message}");
+                        return false;
+                    }
+                }
+
                 OperateResult result = networkDeviceBase.Write(data.Address, data.Value);
                 if (!result.IsSuccess)
                 {
-                    _resultWriteTimedOut = true;
+                    MarkResultWriteFailed();
                     Log4netRecord.ErrorLog.Debug($"{data.Name} 写入失败：{result.Message}");
+                }
+                else
+                {
+                    _resultWriteTimedOut = false;
+                    _resultWriteRetryAfterMs = 0;
                 }
                 return result.IsSuccess;
             }
             catch (Exception ex)
             {
-                _resultWriteTimedOut = true;
+                MarkResultWriteFailed();
                 Log4netRecord.ErrorLog.Debug(data.Name, ex);
                 return false;
             }
+            finally
+            {
+                networkDeviceBase.ReceiveTimeOut = oldReceiveTimeout;
+                networkDeviceBase.ConnectTimeOut = oldConnectTimeout;
+            }
+        }
+
+        private void MarkResultWriteFailed()
+        {
+            _resultWriteTimedOut = true;
+            _resultWriteRetryAfterMs = Frame_Core.业务参数类.MonotonicClock.NowMs() + ResultWriteRetryCooldownMs;
         }
 
         public void Write(CommunicationData<short[]> data, bool isSaveLog, log4net.ILog log)

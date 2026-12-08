@@ -55,7 +55,17 @@ namespace Frame_Core
                 tbx_Dev_IP.Text = Server.m_pLCDevParam.PLC_IP;
                 num_DevPort.Value = Server.m_pLCDevParam.DevPort;
 
-
+                // 端到端超时只对五金有意义：激光通道不显示也不保存。
+                PLCDevParam_五金 five = Server.m_pLCDevParam as PLCDevParam_五金;
+                bool isFive = five != null;
+                label_EndToEndTimeout.Visible = isFive;
+                num_EndToEndTimeout.Visible = isFive;
+                if (isFive)
+                {
+                    int timeout = Math.Max((int)num_EndToEndTimeout.Minimum,
+                        Math.Min((int)num_EndToEndTimeout.Maximum, five.EndToEndTimeoutMs));
+                    num_EndToEndTimeout.Value = timeout;
+                }
             }
             catch (Exception ex)
             {
@@ -73,6 +83,9 @@ namespace Frame_Core
                 Server.m_pLCDevParam.LocalPC_IP = tbx_Local_IP.Text.Replace(" ", "");
                 Server.m_pLCDevParam.PLC_IP = tbx_Dev_IP.Text.Replace(" ", "");
                 Server.m_pLCDevParam.DevPort = (int)num_DevPort.Value;
+
+                PLCDevParam_五金 five = Server.m_pLCDevParam as PLCDevParam_五金;
+                if (five != null) five.EndToEndTimeoutMs = (int)num_EndToEndTimeout.Value;
             }
             catch (Exception ex)
             {
@@ -86,13 +99,17 @@ namespace Frame_Core
             Server.m_pLCDevParam.Save();
         }
 
-  
+
         private void btn_connectPLC_Click(object sender, EventArgs e)
         {
+            // 手动连接也要带上五金端到端超时，否则会退回 HSL 默认的 5000/10000ms。
+            PLCDevParam_五金 five = Server.m_pLCDevParam as PLCDevParam_五金;
+            int timeoutMs = five == null ? 0 : Math.Max(50, five.EndToEndTimeoutMs);
             Server.Connect(Server.m_pLCDevParam.IsConnect, Server.m_pLCDevParam.GetPLCType(), (CommunicationProtocolEnum)Server.m_pLCDevParam.ComType,
-                     Server.m_pLCDevParam.PLC_IP,  Server.m_pLCDevParam.DevPort, (emDataFormat) Server.m_pLCDevParam.nByteTrans);
+                     Server.m_pLCDevParam.PLC_IP,  Server.m_pLCDevParam.DevPort, (emDataFormat) Server.m_pLCDevParam.nByteTrans,
+                     resultWriteTimeoutMs: timeoutMs);
         }
-  
+
         private void btn_closePLC_Click(object sender, EventArgs e)
         {
             Server.Disconnect();

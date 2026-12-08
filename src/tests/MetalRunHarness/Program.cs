@@ -60,7 +60,10 @@ namespace MetalRunHarness
             TestFrameWindow();
             TestSettlementWindowBounded();
             TestFrameTimingBounded();
-            TestPublisherMonotonicClock();
+            TestPublisherSingleAttempt();
+            TestPublisherOutcomes();
+            TestTryGetStartMs();
+            TestFrameTimingBreakdown();
             TestOrchestratorGrid();
             TestAlertCenterPriority();
             TestCalibrationMatrixValidator();
@@ -148,37 +151,95 @@ namespace MetalRunHarness
             五金模切帧计时.Enabled = false;
         }
 
-        private static void TestPublisherMonotonicClock()
+        private static void TestPublisherSingleAttempt()
         {
-            PlcResultChannel channel = new PlcResultChannel("clock", 4);
-            long now = 1000;
+            PlcResultChannel channel = new PlcResultChannel("single", 4);
+            int writes = 0;
             PlcResultPublisher publisher = new PlcResultPublisher(
                 new[] { channel },
-                (ch, item) => false,
-                null, null,
-                () => now);
+                (ch, item) =>
+                {
+                    writes++;
+                    return PlcWriteOutcome.Failed;
+                });
 
             channel.Enqueue(1, PlcResult.Ok);
             publisher.Start();
-            Thread.Sleep(120);
-
-            PlcResultItem head;
-            Check(channel.TryPeek(out head) && head.Attempts == 1, "发布器首次失败计一次");
-
-            now += 299;
-            Thread.Sleep(100);
-            Check(channel.TryPeek(out head) && head.Attempts == 1, "未到 300ms 不重试");
-
-            now += 1;
-            Thread.Sleep(100);
-            Check(channel.TryPeek(out head) && head.Attempts == 2, "到 300ms 重试一次");
-
-            // 单调时钟超过 int.MaxValue：不能像 TickCount 那样回绕后永久跳过
-            now = (long)int.MaxValue + 5000;
-            Thread.Sleep(120);
-            Check(channel.TryPeek(out head) && head.Attempts >= 3, "时钟跨过 int.MaxValue 后仍能重试");
-
+            Thread.Sleep(300);
             publisher.Dispose();
+
+            Check(writes == 1, "写失败只尝试一次");
+            Check(channel.Count == 0, "写失败丢弃当前结果");
+            Check(!channel.IsPaused, "写失败不暂停通道");
+        }
+
+        private static void TestPublisherOutcomes()
+        {
+            PlcResultChannel channel = new PlcResultChannel("outcomes", 4);
+            PlcWriteOutcome[] outcomes =
+            {
+                PlcWriteOutcome.Failed,
+                PlcWriteOutcome.Expired,
+                PlcWriteOutcome.Sent,
+            };
+            int index = 0;
+            PlcResultPublisher publisher = new PlcResultPublisher(
+                new[] { channel },
+                (ch, item) =>
+                {
+                    PlcWriteOutcome outcome = outcomes[index < outcomes.Length ? index : outcomes.Length - 1];
+                    index++;
+                    return outcome;
+                });
+
+            channel.Enqueue(1, PlcResult.Ok);
+            channel.Enqueue(2, PlcResult.Ng);
+            channel.Enqueue(3, PlcResult.Review);
+            publisher.Start();
+            Thread.Sleep(300);
+            publisher.Dispose();
+
+            Check(index == 3, "每条结果各尝试一次");
+            Check(channel.Count == 0, "失败/过期后继续消费后续结果");
+        }
+
+        private static void TestTryGetStartMs()
+        {
+            五金模切帧计时.Enabled = true;
+            五金模切帧计时.NewGeneration(1);
+            五金模切帧计时.Begin(21, 五金模切帧序号.FrameStation.上线扫, 1);
+
+            long startMs;
+            Check(五金模切帧计时.TryGetStartMs(21, 五金模切帧序号.FrameStation.上线扫, out startMs)
+                && startMs > 0, "Register 后能取到起点");
+
+            五金模切帧计时.End(21, 五金模切帧序号.FrameStation.上线扫, FrameSettlementState.Ok);
+            Check(!五金模切帧计时.TryGetStartMs(21, 五金模切帧序号.FrameStation.上线扫, out startMs),
+                "End 后起点已移除");
+
+            五金模切帧计时.Enabled = false;
+        }
+
+        private static void TestFrameTimingBreakdown()
+        {
+            五金模切帧计时.Enabled = true;
+            五金模切帧计时.NewGeneration(1);
+            五金模切帧计时.Begin(31, 五金模切帧序号.FrameStation.上线扫, 1);
+            五金模切帧计时.ProcessBegin(31, 五金模切帧序号.FrameStation.上线扫);
+            五金模切帧计时.VisionBegin(31, 五金模切帧序号.FrameStation.上线扫);
+            Thread.Sleep(5);
+            五金模切帧计时.VisionEnd(31, 五金模切帧序号.FrameStation.上线扫);
+
+            FrameTimingResult result = 五金模切帧计时.End(
+                31, 五金模切帧序号.FrameStation.上线扫, FrameSettlementState.Ok);
+
+            Check(result.Measured, "End 返回已测量分段");
+            Check(result.VerdictMs >= result.StartMs, "结论时刻不早于起点");
+            Check(result.QueueWaitMs >= 0 && result.VisionMs >= 0 && result.SettleMs >= 0, "分段耗时非负");
+            Check(result.QueueWaitMs + result.VisionMs + result.SettleMs
+                <= result.VerdictMs - result.StartMs, "分段之和不超端到端");
+
+            五金模切帧计时.Enabled = false;
         }
 
         private static void TestOrchestratorGrid()
@@ -640,7 +701,7 @@ namespace MetalRunHarness
                 (ch, item) =>
                 {
                     lock (writes) { writes.Add((int)item.Value); }
-                    return true;
+                    return PlcWriteOutcome.Sent;
                 });
 
             channel.Enqueue(7, PlcResult.Review);
@@ -656,33 +717,29 @@ namespace MetalRunHarness
         private static void TestPublisherDrainMode()
         {
             PlcResultChannel channel = new PlcResultChannel("drain", 4);
-            List<string> alerts = new List<string>();
             PlcResultPublisher publisher = new PlcResultPublisher(
                 new[] { channel },
-                (ch, item) => false,
-                (key, title, message) => { lock (alerts) alerts.Add(key); });
+                (ch, item) => PlcWriteOutcome.Failed);
 
             channel.Enqueue(7, PlcResult.Review);
             channel.Enqueue(7, PlcResult.Ok);
-            channel.Pause();                 // 模拟结束前通道已因 3 次失败暂停
-            publisher.EnterDrainMode();      // 排空模式必须解除暂停并丢弃
+            publisher.EnterDrainMode();      // 排空模式：失败即丢弃，不保留队首
             publisher.Start();
             Thread.Sleep(300);
             publisher.Dispose();
 
-            Check(channel.Count == 0, "排空模式清空已暂停通道");
-            Check(!channel.IsPaused, "排空模式解除通道暂停");
-            Check(alerts.Count == 0, "排空模式不弹 PLC 重试告警");
+            Check(channel.Count == 0, "排空模式丢弃剩余结果");
+            Check(!channel.IsPaused, "排空模式不暂停通道");
 
             PlcResultChannel normal = new PlcResultChannel("normal", 4);
             PlcResultPublisher normalPublisher = new PlcResultPublisher(
-                new[] { normal }, (ch, item) => false);
+                new[] { normal }, (ch, item) => PlcWriteOutcome.Failed);
             normal.Enqueue(8, PlcResult.Ok);
             normalPublisher.Start();
-            Thread.Sleep(1200);
+            Thread.Sleep(300);
             normalPublisher.Dispose();
 
-            Check(normal.IsPaused && normal.Count == 1, "正常模式 3 次失败仍暂停并保留队首");
+            Check(!normal.IsPaused && normal.Count == 0, "正常模式失败即丢弃、不暂停、不保留队首");
         }
 
         private static void TestFrameGate()
@@ -1069,7 +1126,7 @@ namespace MetalRunHarness
                     (ch, item) =>
                     {
                         lock (writes) { writes.Add((int)item.Value); }
-                        return true;
+                        return PlcWriteOutcome.Sent;
                     });
                 publisher.Start();
                 Thread.Sleep(300);

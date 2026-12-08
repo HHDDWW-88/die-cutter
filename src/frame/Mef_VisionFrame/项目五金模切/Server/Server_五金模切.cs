@@ -175,6 +175,9 @@ namespace Mef_VisionFrame
                     return false;
                 }
 
+                // 结果发布要按 Register 起点判端到端超时：真机也启用计时（每帧只多一次窗口写入）。
+                Frame_Core.业务参数类.五金模切帧计时.Enabled = true;
+
                 foreach (ProcessServices item in Project.Instance.m_ProcessList)
                 {
                     Project.Instance.StartRun(item.process.processInfo.ProcessID);
