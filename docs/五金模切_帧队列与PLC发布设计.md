@@ -316,7 +316,7 @@ _sizePendingGroups: 帧号 → SizeStationGroup {
 | `SizeResultChannel` | 尺寸三路合并（OK/NG/待检） | `Size` |
 
 - 每条通道一个独立队列与独立状态机，不是各开一条 socket：三条通道共用同一个 PLC 实例与同一条连接。
-- 队列只取队首、写成功才移除；后一帧不能越过前一帧尚未发出的结论，否则 PLC 会把两片的结论错位。
+- 队列按队首顺序处理；每条结果只尝试一次，成功、通讯失败或已过端到端截止时间都会出队。后一帧不能越过前一帧尚未处理的结论，否则 PLC 会把两片的结论错位。
 - 队列满了拒绝新入队（不丢最老的一条，丢最老等于静默丢结论），并升 `PLC结果队列溢出_<通道名>` 告警。
 
 ### 5.3 发布器
@@ -325,42 +325,64 @@ _sizePendingGroups: 帧号 → SizeStationGroup {
 
 | 项 | 取值 |
 |---|---|
-| 单次判定上限 `MaxAttempts` | 3 |
-| 失败后重试间隔 `RetryIntervalMs` | 300ms |
+| 每条结果发送次数 | 1 次，不重试 |
+| 写结果类型 | `PlcWriteOutcome { Sent, Failed, Expired }` |
 | 通道轮转 | 每轮把起点后移一位（`_cursor`），避免总某条通道抢先 |
-| 3 次失败 | 该通道 `Pause()`，队首保留，升 `PLC发布暂停_<通道名>` 告警 |
-| 恢复 | 告警窗的「重试」按钮 → `Resume()`，队首尝试次数归零，从队首继续 |
+| 通讯失败 | 丢弃当前结果并继续后续；连续失败只记日志/计数，不暂停通道、不弹重试 |
+| 已过截止时间 | 直接丢弃，不写 PLC；只记日志/计数 |
+| 结束排空模式 | `EnterDrainMode()` 解除通道暂停；首次写失败置 `_plcUnavailable`，后续快速丢弃，保证结束能收敛 |
+| 队首移除 | `Complete(expectedItem)` 引用相等校验，期间换队首也不会误删 |
 
-- 暂停只影响这一条通道，另外两条继续发。
-- 最坏耗时：3 次写 × 300ms + 2 次间隔 × 300ms ≈ 1.5s。默认产能下会跨拍积压，
-  这是通讯异常时的预期现象；恢复后发布器按队首顺序继续发送。
-- 发布器不重放历史：失败只重试队首这一条。
-- **结束排空模式**：`EnterDrainMode()` 先解除所有通道暂停；写失败不再 `RecordFailure/Pause/Alert`，
-  首次失败即置 `_plcUnavailable`，后续快速丢弃队首（不再逐条等 300ms），保证 PLC 掉线时队列能归零。
-  正常运行时仍保持上面的 3 次失败暂停与重试窗。
-- 移除队首使用 `Complete(expectedItem)` 引用相等校验；即使期间通道被清空并换了新队首，也不会误删新项。
+- 失败/过期不再保留队首，也不再重放历史；PLC 已经等待超时的结论没有补发价值。
+- 发布器不再使用 `MaxAttempts`、`RetryIntervalMs`、`Pause()`、`RecordFailure()` 和 `PLC发布暂停_*` 告警。
+- 队列溢出告警与结束排空规则保持不变；三条通道仍共用一条 PLC 连接。
 - `Stop()` 返回线程是否退出；停止超时后禁止启动第二条发布线程。
 
-### 5.4 单次写入与超时
+### 5.4 单次写入、端到端预算与超时
 
-- 结果写走 `TryWriteWithoutAlarm`：返回真实成败，**不计入** `WriteFailCount`。停机报警的口径是"通讯链路坏了"，
-  结果重试是业务策略，两者不共用计数。
-- 失败后下一次写之前先 `ConnectClose()` 再写，让本次写在干净连接上发生（库会在写入时自动重连）。
-- 连接时通过 `Connect(..., resultWriteTimeoutMs: 300)` 收紧两个库属性：
+结果写走 `TryWriteOnce`：返回真实成败，**不计入** `WriteFailCount`；停机报警的口径是"通讯链路坏了"，
+结果写失败只是业务层丢弃，两者不共用计数。
+
+- 五金 PLC 参数新增 `EndToEndTimeoutMs`（仅五金，默认 250ms，必须与 PLC 侧设定值一致；旧配置缺字段时按 250 处理）。设置窗可改，手动“连接”也会带上该值。
+- 每次写前在 `PlcWriteLock` 内计算剩余预算：
 
 ```text
-ReceiveTimeOut = 300ms
-ConnectTimeOut = max(300, 1000) = 1000ms
+remaining = EndToEndTimeoutMs - (now - 该帧 Register 时刻)
 ```
 
-- 写入在 `PlcWriteLock` 内执行，与心跳、多次NG、复位写共用同一把锁，因此同一条连接上的报文不会交错。
-- 一次结果写阻塞时，心跳最多被推迟这一次写的时长；心跳周期 1s，300ms 的写不会跨过两个心跳周期。
-  但失败后的重连可能占锁约 1s（`ConnectTimeOut`），这一刻心跳会被推迟一拍。
+  - `remaining <= 0`：返回 `Expired`，不写 PLC，只计数/记日志。
+  - `remaining > 0`：把 HSL 的 `ConnectTimeOut` 与 `ReceiveTimeOut` 按剩余预算拆半，只写一次，写完恢复原值。
+- 上一次写失败后，本次会先 `ConnectClose()` 再显式 `ConnectServer()`，避免库内部重连把连接与收包两段超时叠加到预算之外。
+- 实测 HSL 的连接失败耗时不严格等于配置值（配置 125ms 实际约 500ms），因此失败后每秒最多尝试一次重连；心跳已判定断链（约 3s 无成功心跳）时，结果写直接 0ms 丢弃，等心跳恢复后自动续发。
+- 写入仍在 `PlcWriteLock` 内执行，与心跳、多次NG、复位写共用同一把锁。
+- 正常已连接且响应正常时，单次写通常远小于预算；失败时最坏阻塞一次连接尝试，不会出现 3 次重发。
+
+#### 5.4.1 端到端分段日志
+
+超时/超预算/发送失败时，日志输出六段耗时：
+
+```text
+[五金PLC结果] 下线扫结果 帧 2 端到端 264ms > 250ms：排队 12ms | 视觉 225ms | 结算 18ms | 入队 0ms | 发布等待 9ms | PLC写 未写，丢弃不发（累计 1 条）
+```
+
+| 分段 | 含义 |
+|---|---|
+| 排队 | Register → 视觉线程取图（图像队列等待） |
+| 视觉 | 裁图 + EA / Halcon |
+| 结算 | 视觉结束 → 结论认领 |
+| 入队 | 结论 → 结果队列 |
+| 发布等待 | 结果队列 → 开始写 PLC（含等写锁） |
+| PLC写 | HSL 单次写，含重连；Expired 显示“未写” |
+
+- 起点是 `五金模切帧序号.Register`，触发→Register 的几毫秒没有计入。
+- 视觉是总耗时；如需拆 EA/裁图/Halcon，需要再扩 `FrameTimingResult`。
+- 日志节流：首条 + 每 20 条；正常成功不逐条打印。
+- 计数：`PlcResultSentCount` / `PlcResultFailedCount` / `PlcResultExpiredCount` / `PlcResultOverBudgetCount` / `PlcResultUntimedCount`。
 
 ### 5.5 "发送成功"的定义
 
-PLC 协议没有消费回执。"成功"仅表示写入调用成功返回；"超时"表示写入在 300ms 内未返回。
-"写入成功"不等于"PLC 已使用该结果"。
+PLC 协议没有消费回执。"成功"仅表示写入调用成功返回；"失败"表示通讯层失败；
+"过期"表示已超过 PLC 端到端截止时间，软件主动不发送。"写入成功"不等于"PLC 已使用该结果"。
 
 ### 5.6 待检值 3（人工复检）
 
@@ -395,7 +417,7 @@ PLC 协议没有消费回执。"成功"仅表示写入调用成功返回；"超�
 | 全部中断 | `Stopping` 下置取消位，后台循环退出后直接 `StopAndClear`，剩余队列随清场丢弃 |
 | 低层 `StopRun` | 停流程 → 停发布器 → 写 0 → `INIProduct` → 清结果队列/尺寸组；只由结束膜卷/回滚调用 |
 
-- 暂停期间发布器继续工作：队列里的结论按 FIFO 发出，PLC 不需要知道视觉已暂停。
+- 暂停期间发布器继续工作：队列里的结论按 FIFO 处理，过期结论直接丢弃；PLC 不需要知道视觉已暂停。
 - 结束膜卷先关帧入口，再排空；排空阶段发布器切到排空模式，PLC 掉线也不会卡住结束。
 - 结束膜卷先停发布器再写 0；未发布结论清空，避免 0 之后补出旧值。
 - 心跳不随暂停/结束停止：它只表达"通讯是活的"。
@@ -417,9 +439,9 @@ PLC 协议没有消费回执。"成功"仅表示写入调用成功返回；"超�
 ### 5.10 与视觉的时序关系
 
 - 硬约束只有一条：`发布(帧N)` 必然晚于 `判定结束(帧N)`。
-- 实际时延 = 该结论在队列里的排队时间，由"视觉产出速率 vs 发布速率"决定。
+- 每条结论只发一次；在结果队列里等到超过 `EndToEndTimeoutMs - 已耗时` 的结论直接丢弃，不会迟到发送给 PLC。
 - 稳态下发布只是一次短整型写入，通常远小于一个产品节拍；观感上"落后一拍"，但不是固定值。
-- 真正的约束是**顺序**和**不覆盖**，不是固定延迟。
+- 真正的约束是**顺序**、**不覆盖**，以及**不把过期结论错配给下一片**。
 
 ## 6. 状态归属与并发
 
@@ -482,13 +504,15 @@ PLC 协议没有消费回执。"成功"仅表示写入调用成功返回；"超�
 
 仿真界面读 `Runtime.StationStateProvider`（`SimBootstrap.Build五金StationStates`）：三行 = 上线扫 / 下线扫 / 尺寸工位，
 每行给帧号、上下线各自帧队列的当前排队数（alreadyDealGrabImage；尺寸工位无帧队列显示“—”）、
-阶段说明（上下线各自自增 / 上组缺帧）、结果队列深度与容量、队列状态（空闲/发送中/已暂停）、
-队首帧号与尝试次数、最近完成帧号。只读快照，不做处置。
+阶段说明（上下线各自自增 / 上组缺帧）、结果队列深度与容量、队列状态（空闲/发送中）、
+队首帧号与发送尝试（固定 1 次）、最近完成帧号。只读快照，不做处置。
+发布器不再主动暂停通道，因此状态栏不会出现“发布暂停”。
 
 仿真界面另读 `Runtime.TimingProvider`（`SimBootstrap.Build五金TimingStates`）：同样三行顺序，
 给每工位最近 100 帧的视觉耗时（帧号 + 毫秒、当前/平均/最大/样本数、产能片/秒）。计时起点是
 `五金模切帧序号.Register`，终点是 `SettleAndEnqueue` 认领成功，不含结果入队与 PLC 发送。
-真机 `五金模切帧计时.Enabled=false`，不采样。
+真机在 `StartRun` 时启用 `五金模切帧计时`，用于结果发布的端到端预算与分段日志；
+`TimingProvider` 目前只在仿真注入，真机不显示耗时曲线。
 
 仿真窗体布局：左列三行依次是上线扫 / 下线扫 / 尺寸工位的耗时折线图；右列同样三行，
 每行一个工位及其 PLC 发送队列（工位在左、PLC 在右），与左列逐行对应；底部保留运行记录状态行。
@@ -506,8 +530,9 @@ PLC 协议没有消费回执。"成功"仅表示写入调用成功返回；"超�
 - 五金自动模式**不再在 `Shown` 自动开跑**：进入主界面为 Idle，操作员必须先点【开始膜卷】。
 - 暂停冻结仿真编排器（不读本地图片、不送达在途产品）；继续时顺延在途送达并重排节拍。
 - 顶部“PLC断开连接”切换 `PLCCommunicationBase.SimulationLinkDown`：断开后心跳点立即置灰、
-  服务端不再收到客户端报文；结果写连续 3 次失败，发布器暂停通道，结果队列只增不减。
-  再次点击“重新连接”清除断链位、恢复结果通道并唤醒发布器、关闭暂停告警。
+  服务端不再收到客户端报文；结果写按单次策略逐条丢弃，队列不积压。
+  心跳判定断链（约 3s 无成功心跳）后，结果写直接丢弃，不再逐条等连接超时；恢复后自动续发。
+  再次点击“重新连接”清除断链位、恢复心跳并唤醒发布器，后续新结果继续发送。
   开始膜卷、换卷在运行宿主入口显式恢复仿真 PLC 链路（回滚沿用换卷入口的恢复），
   不依赖结果发布器是否重启；只有暂停/继续不会自动恢复。
   断链位只在仿真中由按钮设置，真机始终为 false。
@@ -529,7 +554,7 @@ PLC 协议没有消费回执。"成功"仅表示写入调用成功返回；"超�
 
 - 非模态、不置顶，同一 key 同时只开一个窗；重复触发把已有窗口提到前面。
   不置顶是为了让告警不挡住主界面的“结束膜卷”等操作。
-- 「知道了」只是关闭；只有「重试」会执行恢复动作（发布通道的 `Resume()`），两者语义不同。
+- 发布失败不再提供「重试」按钮：结果已按单次策略丢弃，补发没有意义。告警窗只保留「知道了」关闭。
   按钮用流式布局，DPI 缩放或窗口变窄时不会被裁掉。
 - 结果队列溢出按通道只提示一次，成功入队、换卷、结束排空、重新连接时清除并关闭窗口，
   避免队列满时每帧弹窗刷屏。
@@ -561,11 +586,16 @@ sequenceDiagram
     V->>V: 裁图 → EA → 缺陷判定
     V->>R: Result(N, OK/NG/待检)
     P->>R: 取队首(不移除)
-    P->>PLC: 写点位(≤300ms)
-    alt 写成功
-        P->>R: 移除队首
-    else 失败
-        P->>P: 300ms 后重试(最多 3 次)
+    P->>P: remaining = 超时 - (now - Register)
+    alt remaining <= 0
+        P->>R: 丢弃队首（Expired）
+    else remaining > 0
+        P->>PLC: 写点位一次（≤剩余预算）
+        alt 写成功
+            P->>R: 移除队首（Sent）
+        else 通讯失败
+            P->>R: 丢弃队首（Failed）
+        end
     end
 ```
 
@@ -634,7 +664,7 @@ sequenceDiagram
     P->>PLC: 写 Size 点位
 ```
 
-### 9.5 发布重试与暂停
+### 9.5 发布单次发送与丢弃
 
 ```mermaid
 sequenceDiagram
@@ -643,23 +673,22 @@ sequenceDiagram
     participant Q as 结果队列
     participant S as 发布器线程
     participant PLC as PLC
-    participant UI as 告警窗
 
-    V->>Q: 入队{帧号, 值}
-    loop 第 1..3 次
-        S->>Q: TryPeek(不移除)
-        S->>PLC: 写入(≤300ms)
+    V->>Q: 入队{帧号, 值, 分段耗时}
+    S->>Q: TryPeek(不移除)
+    Note over S: remaining = 超时参数 - (now - Register)
+    alt remaining <= 0
+        S->>Q: Complete() 丢弃（Expired）
+        Note over S: 不写 PLC，只记日志/计数
+    else remaining > 0
+        S->>PLC: 写入一次（≤剩余预算）
         alt 成功
-            S->>Q: Complete() 移除队首
-        else 失败
-            S->>Q: RecordFailure()
-            Note over S: 等 300ms 再试
+            S->>Q: Complete() 移除（Sent）
+        else 通讯失败
+            S->>Q: Complete() 丢弃（Failed）
+            Note over S: 不重试、不暂停；连续失败只记日志
         end
     end
-    S->>Q: 第 3 次失败 → Pause()（队首保留）
-    S->>UI: 非模态告警（带「重试」）
-    Note over V,Q: 视觉继续入队，另外两条通道继续发
-    UI->>Q: 点「重试」→ Resume()，尝试次数归零
 ```
 
 ### 9.6 仿真节拍
@@ -690,7 +719,7 @@ gantt
 |---|---|
 | 图像回调与帧队列 | `src/frame/Frame_Core/流程汇总文件/业务参数类/BaseProParam.cs` |
 | 线扫/尺寸序号器、去抖、代际、Abandon | `src/frame/Frame_Core/流程汇总文件/业务参数类/五金模切帧序号.cs`、`五金模切帧序号_线扫.cs` |
-| 三工位视觉耗时统计 | `src/frame/Frame_Core/流程汇总文件/业务参数类/五金模切帧计时.cs` |
+| 三工位视觉耗时统计、`FrameTimingResult` | `src/frame/Frame_Core/流程汇总文件/业务参数类/五金模切帧计时.cs` |
 | 仿真耗时折线图 | `src/frame/Frame_Simulation/View/SimTimingChart.cs`、`Form_Simulation.cs` |
 | EA 抓边失败置 NG | `src/frame/Frame_Core/流程汇总文件/业务类/五金模切ProDevice.流程内容.cs`（`RunEaProcess`） |
 | 五金相机参数（取号入口） | `src/frame/Frame_Core/流程汇总文件/业务参数类/五金模切参数.cs` |
@@ -700,13 +729,14 @@ gantt
 | 五态状态栏 chip（含停止进度） | `src/frame/Mef_VisionFrame/项目工厂/View/RunStateChip.cs`、`UC_StateView.cs`、`Form_Main.cs` |
 | 暂停/单步原语 | `src/frame/Frame_Core/Process/ProcessServices.cs`、`src/frame/Frame_Simulation/Capture/SimCamera.cs` |
 | 帧准入/暂停上限 | `src/frame/Frame_Core/流程汇总文件/业务参数类/五金模切帧序号.cs`（`五金模切帧门控`）、`BaseProParam.cs` |
-| 结果队列与三条通道 | `src/frame/Frame_MetalRun/PlcResultChannel.cs`；`Server_五金模切.结果队列.cs` 保留三通道实例 |
-| 发布器 | `src/frame/Frame_MetalRun/PlcResultPublisher.cs`；`Server_五金模切.结果发布.cs` 负责接线 |
+| 结果队列、三条通道、`PlcResultTiming` | `src/frame/Frame_MetalRun/PlcResultChannel.cs`；`Server_五金模切.结果队列.cs` 保留三通道实例 |
+| 发布器（单次发送/丢弃） | `src/frame/Frame_MetalRun/PlcResultPublisher.cs`；`Server_五金模切.结果发布.cs` 负责接线与分段日志 |
 | 待检、放弃补值、告警转投 | `src/frame/Mef_VisionFrame/项目五金模切/Server/Server_五金模切.PLC结果.cs` |
 | 结果值、心跳、多次NG、写锁 | `src/frame/Mef_VisionFrame/项目五金模切/Server/Server_五金模切.工位信号.cs` |
 | 尺寸工位合并与判定 | `src/frame/Mef_VisionFrame/项目五金模切/Server/Server_五金模切.尺寸工位.cs` |
 | 合片与统计 | `src/frame/Mef_VisionFrame/项目五金模切/Server/Server_五金模切.cs` |
-| PLC 连接、写入、超时 | `src/frame/Frame_Core/模块/外设部分/PLCCommunicationBase.cs`、`PlcChannel.cs` |
+| PLC 连接、单次预算写、超时 | `src/frame/Frame_Core/模块/外设部分/PLCCommunicationBase.cs`（`TryWriteOnce`）、`PlcChannel.cs` |
+| 五金端到端超时参数 | `src/frame/Frame_Core/模块/外设部分/五金模切/Model/PLCDevParam_五金.cs`；设置窗 `Form_DieCuttingCutPLC` |
 | 五金点位表 | `src/frame/Frame_Core/模块/外设部分/五金模切/Model/PLCAddress_五金模切.cs` |
 | 仿真编排、令牌、配置 | `src/frame/Frame_Simulation/Capture/SimTriggerOrchestrator.cs`、`Config/SimulationConfig.cs` |
 | 仿真接入与状态上报 | `src/frame/Mef_VisionFrame/Simulation/SimBootstrap.cs` |
