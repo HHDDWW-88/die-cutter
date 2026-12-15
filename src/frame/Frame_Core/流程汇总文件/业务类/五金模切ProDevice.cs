@@ -31,6 +31,12 @@ namespace Frame_Core.业务类
         /// </summary>
         private CraftParam_DieCutBase m_craft => Project.Instance.craftBase as CraftParam_DieCutBase;
 
+        /// <summary>配方保存后立即同步 V角插件启用位，不依赖下一帧兜底。</summary>
+        public override void ApplyRecipeChange()
+        {
+            SyncV角插件启用();
+        }
+
         /// <summary>模块失败/流程异常的去重上报：每 key 每卷只入队/告警一次。</summary>
         private readonly FailureSignalReporter _failureReporter = new FailureSignalReporter();
 

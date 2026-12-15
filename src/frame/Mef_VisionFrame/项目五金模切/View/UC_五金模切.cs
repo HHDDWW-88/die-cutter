@@ -557,6 +557,7 @@ namespace Mef_VisionFrame
         /// 本类只负责把它挂进右栏、把配方项喂进去，不再自己建图。
         /// </summary>
         private UC_SizeCurveBoard chartBoard;
+        private string _sizeResultTitleSignature;
 
         private readonly List<Tuple<UC_HalconWindow, int, string>> titledWindows = new List<Tuple<UC_HalconWindow, int, string>>();
 
@@ -1257,6 +1258,31 @@ namespace Mef_VisionFrame
             ClearNgSlots();               // 换卷：清掉上一卷的缺陷图和标题
         }
 
+        /// <summary>工艺配方保存后刷新配方派生显示：保留本卷累计统计，不清曲线与 NG 格。</summary>
+        public override void OnRecipeChanged()
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired)
+            {
+                if (IsHandleCreated) BeginInvoke(new Action(OnRecipeChanged));
+                return;
+            }
+
+            VM.Data.RefreshStationStatisticsForRecipeChange();
+            RefreshStatistics();
+
+            List<string> sizeTitles = VM.Data.Station3_Title_Size;
+            string currentSignature = string.Join("|", sizeTitles);
+            if (!string.Equals(currentSignature, _sizeResultTitleSignature, StringComparison.Ordinal))
+            {
+                NDataPanelViewModel.Init(dpSizeResult, sizeTitles.ToArray(), 15);
+                _sizeResultTitleSignature = currentSignature;
+            }
+
+            chartBoard?.Sync(SizeItems());
+            SyncDataAreaState();
+        }
+
         /// <summary>换卷清空 16 格；事件可能从后台线程进来，控件操作先回 UI 线程。</summary>
         private void ClearNgSlots()
         {
@@ -1289,7 +1315,9 @@ namespace Mef_VisionFrame
             NDataPanelViewModel.Init(dpUpEaDefect, VM.Data.Station1_DefectTitle.ToArray(), 15);
             NDataPanelViewModel.Init(dpDownEaDefect, VM.Data.Station1_DefectTitle.ToArray(), 15);
             NDataPanelViewModel.Init(dpDefectSend, VM.Data.Station1_CamSendTitle.ToArray(), 15);
-            NDataPanelViewModel.Init(dpSizeResult, VM.Data.Station3_Title_Size.ToArray(), 15);
+            List<string> sizeTitles = VM.Data.Station3_Title_Size;
+            NDataPanelViewModel.Init(dpSizeResult, sizeTitles.ToArray(), 15);
+            _sizeResultTitleSignature = string.Join("|", sizeTitles);
             NDataPanelViewModel.Init(dpSizeDefect, VM.Data.Station3_DefectTitle.ToArray(), 15);
             NDataPanelViewModel.Init(dpSizeSend, VM.Data.Station3_CamSendTitle.ToArray(), 15);
 

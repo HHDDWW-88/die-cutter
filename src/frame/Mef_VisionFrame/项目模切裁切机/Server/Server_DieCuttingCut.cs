@@ -40,6 +40,22 @@ namespace Mef_VisionFrame
     public delegate ExecuteResult<double> SizeStationComputationalLogicDelegate(SizeCraftStation_DieCuttingCut sizeCraftStation, SizeDectectProduct sizeDectectProduct4, SizeDectectProduct sizeDectectProduct5, SizeDectectProduct sizeDectectProduct6);
     public class Server_DieCuttingCut : ServerBase
     {
+        /// <summary>按快照取激光配方；无快照时退回当前发布快照（帧内即当帧快照）。</summary>
+        private static CraftParam_DieCuttingCut ResolveLaserCraft(RecipeSnapshot snapshot)
+        {
+            CraftParam_DieCuttingCut snapCraft = snapshot == null ? null : snapshot.Craft as CraftParam_DieCuttingCut;
+            if (snapCraft != null) return snapCraft;
+            return Project.Instance == null ? null : Project.Instance.craftBase as CraftParam_DieCuttingCut;
+        }
+
+        /// <summary>尺寸结果表头必须与判定用的快照同源，在途组不能按新配方出版头。</summary>
+        private static string[] BuildStation3SizeTitles(CraftParam_DieCuttingCut craft)
+        {
+            List<string> titles = new List<string> { "时间", "帧号" };
+            if (craft != null) titles.AddRange(craft.Get_Station3_SizeNames_Runtime());
+            return titles.ToArray();
+        }
+
         UC_DieCuttingCut View => ProjectFactory.F_View.ProjectView as UC_DieCuttingCut;
         public Model_DieCuttingCut Data;
         private Frame_Core.业务参数类.PLC心跳驱动 _heartbeat;
@@ -344,6 +360,7 @@ namespace Mef_VisionFrame
 
 
                 //【】图像结果存队列
+                dieCutEAProduct.productDataResult.RecipeSnapshot = dieCutEAProduct.RecipeSnapshot;
                 dieCutEAProduct.productDataResult.m_nImageFrameID = showHalconWindow.m_nImageFrameID;
                 dieCutEAProduct.productDataResult.m_nProductID = showHalconWindow.m_nProductID;
                 dieCutEAProduct.productDataResult.IsNG = showHalconWindow.m_bIsNG;
@@ -411,6 +428,7 @@ namespace Mef_VisionFrame
 
 
                 //【】图像结果存队列
+                dieCutEAProduct.productDataResult.RecipeSnapshot = dieCutEAProduct.RecipeSnapshot;
                 dieCutEAProduct.productDataResult.m_nImageFrameID = showHalconWindow.m_nImageFrameID;
                 dieCutEAProduct.productDataResult.m_nProductID = showHalconWindow.m_nProductID;
                 dieCutEAProduct.productDataResult.IsNG = showHalconWindow.m_bIsNG;
@@ -463,9 +481,11 @@ namespace Mef_VisionFrame
 
 
                 //【】数据处理
-                bool sizeResult = Station3_SizeJudgment(camIndex, sizeDectectProduct, DieCutJudge.SizeCam_SizeComputationalLogic, Data, Data.Craft, camTempData, out List<MessageShowInfo> messageShowInfo);
+                sizeDectectProduct.productDataResult.RecipeSnapshot = sizeDectectProduct.RecipeSnapshot;
+                CraftParam_DieCuttingCut frameCraft = ResolveLaserCraft(sizeDectectProduct.RecipeSnapshot);
+                bool sizeResult = Station3_SizeJudgment(camIndex, sizeDectectProduct, DieCutJudge.SizeCam_SizeComputationalLogic, Data, frameCraft, camTempData, out List<MessageShowInfo> messageShowInfo);
                 showHalconWindow.m_messageShowInfos.AddRange(messageShowInfo);
-                bool defectResult = Station3_DefectJudgment(camIndex, sizeDectectProduct, Data.Craft, camTempData, showHalconWindow, Data.Cam4_NGDefectImage_ImageShow);
+                bool defectResult = Station3_DefectJudgment(camIndex, sizeDectectProduct, frameCraft, camTempData, showHalconWindow, Data.Cam4_NGDefectImage_ImageShow);
 
                 //【】数据保存与显示
                 FileOperationCSV.WriteData_CSV(Data.Station3_Path_Defect, Data.Station3_Title_Defect.ToArray(), sizeDectectProduct.productDataResult.DefectData, camName);
@@ -473,8 +493,15 @@ namespace Mef_VisionFrame
 
                 //【】数据汇总
                 Submit(camIndex, sizeDectectProduct, Data);
-                int SizeStationTimeout = Data.Craft.Get_GlobalVariableItem("SizeStationTimeout").Value.ToInt();
+                int SizeStationTimeout = frameCraft.Get_GlobalVariableItem("SizeStationTimeout").Value.ToInt();
                 ProcessExecutionResult result = WaitAndTake(sizeDectectProduct.SN, SizeStationTimeout, Data, out Station3Product station3Product);
+                // 在途组按组内最旧快照收尾，避免新旧参数拼出同一片的结论
+                RecipeSnapshot groupSnapshot = RecipeSnapshot.PickOldest(
+                    sizeDectectProduct.RecipeSnapshot,
+                    station3Product.Cam4_Product?.RecipeSnapshot,
+                    station3Product.Cam5_Product?.RecipeSnapshot,
+                    station3Product.Cam6_Product?.RecipeSnapshot);
+                CraftParam_DieCuttingCut groupCraft = ResolveLaserCraft(groupSnapshot);
 
                 if (station3Product.Cam4_Product == null && station3Product.Cam5_Product == null && station3Product.Cam6_Product == null)
                 {
@@ -483,7 +510,7 @@ namespace Mef_VisionFrame
 
                 if (result == ProcessExecutionResult.Success)
                 {
-                    bool sizeStationResult = Station3_SizeJudgment(sizeDectectProduct, station3Product.Cam5_Product, station3Product.Cam6_Product, Station3_SizeComputationalLogic, Data, Data.Craft, Data.tempData_DieCuttingCut, out List<MessageShowInfo> messageShowInfo1);
+                    bool sizeStationResult = Station3_SizeJudgment(sizeDectectProduct, station3Product.Cam5_Product, station3Product.Cam6_Product, Station3_SizeComputationalLogic, Data, groupCraft, Data.tempData_DieCuttingCut, out List<MessageShowInfo> messageShowInfo1);
                     showHalconWindow.m_messageShowInfos.AddRange(messageShowInfo1);
 
                     bool isNG = !(sizeResult && defectResult && sizeStationResult);
@@ -513,7 +540,7 @@ namespace Mef_VisionFrame
 
                 //【】数据显示与保存
                 Station3SizeData_ShowAndSave(showHalconWindow.m_nImageFrameID, showHalconWindow.m_bIsNG, sizeDectectProduct, station3Product.Cam5_Product, station3Product.Cam6_Product,
-                                             Data.Craft, Data.Station3_Path_Size, Data.Station3_Title_Size.ToArray(), View.Dp_PoleSize);
+                                             groupCraft, Data.Station3_Path_Size, BuildStation3SizeTitles(groupCraft), View.Dp_PoleSize);
 
 
                 //缺陷
@@ -541,7 +568,8 @@ namespace Mef_VisionFrame
                 Station3_StatisticalData((int)showHalconWindow.m_nProductID, station3Product.IsNG, Data, station3Product, Data.tempData_DieCuttingCut);
 
                 //【】添加产品,发送结果至PLC
-                Data.Station3_LastResult.SetValue(station3Product.SN, station3Product.IsNG, station3Product.Frame_Cam4, station3Product.Frame_Cam5, station3Product.Frame_Cam6);
+                station3Product.RecipeSnapshot = groupSnapshot;
+                Data.Station3_LastResult.SetValue(station3Product.SN, station3Product.IsNG, station3Product.Frame_Cam4, station3Product.Frame_Cam5, station3Product.Frame_Cam6, groupSnapshot);
 
 
                 HOperatorSet.CountSeconds(out sizeDectectProduct.detectionTime.Data_EndTime);
@@ -583,10 +611,12 @@ namespace Mef_VisionFrame
                 showHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"帧号：{showHalconWindow.m_nImageFrameID}" });
 
                 //【】数据处理
-                bool sizeResult = Station3_SizeJudgment(camIndex, sizeDectectProduct, DieCutJudge.SizeCam_SizeComputationalLogic, Data, Data.Craft, camTempData, out List<MessageShowInfo> messageShowInfo);
+                sizeDectectProduct.productDataResult.RecipeSnapshot = sizeDectectProduct.RecipeSnapshot;
+                CraftParam_DieCuttingCut frameCraft = ResolveLaserCraft(sizeDectectProduct.RecipeSnapshot);
+                bool sizeResult = Station3_SizeJudgment(camIndex, sizeDectectProduct, DieCutJudge.SizeCam_SizeComputationalLogic, Data, frameCraft, camTempData, out List<MessageShowInfo> messageShowInfo);
                 showHalconWindow.m_messageShowInfos.AddRange(messageShowInfo);
 
-                bool defectResult = Station3_DefectJudgment(camIndex, sizeDectectProduct, Data.Craft, camTempData, showHalconWindow, Data.Cam5_NGDefectImage_ImageShow);
+                bool defectResult = Station3_DefectJudgment(camIndex, sizeDectectProduct, frameCraft, camTempData, showHalconWindow, Data.Cam5_NGDefectImage_ImageShow);
                 showHalconWindow.m_bIsNG = !(sizeResult && defectResult);
 
                 //【】数据显示与保存
@@ -649,10 +679,12 @@ namespace Mef_VisionFrame
                 showHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"帧号：{showHalconWindow.m_nImageFrameID}" });
 
                 //【】数据处理
-                bool sizeResult = Station3_SizeJudgment(camIndex, sizeDectectProduct, DieCutJudge.SizeCam_SizeComputationalLogic, Data, Data.Craft, camTempData, out List<MessageShowInfo> messageShowInfo);
+                sizeDectectProduct.productDataResult.RecipeSnapshot = sizeDectectProduct.RecipeSnapshot;
+                CraftParam_DieCuttingCut frameCraft = ResolveLaserCraft(sizeDectectProduct.RecipeSnapshot);
+                bool sizeResult = Station3_SizeJudgment(camIndex, sizeDectectProduct, DieCutJudge.SizeCam_SizeComputationalLogic, Data, frameCraft, camTempData, out List<MessageShowInfo> messageShowInfo);
                 showHalconWindow.m_messageShowInfos.AddRange(messageShowInfo);
 
-                bool defectResult = Station3_DefectJudgment(camIndex, sizeDectectProduct, Data.Craft, camTempData, showHalconWindow, Data.Cam6_NGDefectImage_ImageShow);
+                bool defectResult = Station3_DefectJudgment(camIndex, sizeDectectProduct, frameCraft, camTempData, showHalconWindow, Data.Cam6_NGDefectImage_ImageShow);
                 showHalconWindow.m_bIsNG = !(sizeResult && defectResult);
 
                 //【】数据显示与保存
@@ -950,6 +982,10 @@ namespace Mef_VisionFrame
             {
                 ProductDataResult productDataResultA = station1Product.ALine_DieCutEAProduct;
                 ProductDataResult productDataResultB = station1Product.BLine_DieCutEAProduct;
+                CraftParam_DieCuttingCut craft = ResolveLaserCraft(RecipeSnapshot.PickOldest(
+                    station1Product?.RecipeSnapshot,
+                    productDataResultA?.RecipeSnapshot,
+                    productDataResultB?.RecipeSnapshot));
 
                 if (isNG) data.DefectStation_ContinuousCount++;
                 else data.DefectStation_ContinuousCount = 0;
@@ -988,7 +1024,7 @@ namespace Mef_VisionFrame
                     }
 
 
-                    List<string> displayDefects = data.Craft.Get_Station1_DefectNames_Runtime();
+                    List<string> displayDefects = craft == null ? new List<string>() : craft.Get_Station1_DefectNames_Runtime();
 
                     // 字典有、工艺没有的缺陷，追加到最后。
                     foreach (var defectName in data.Station1_StatisticalDistribution.Keys)
@@ -1029,11 +1065,11 @@ namespace Mef_VisionFrame
                 }
 
                 // 累计 NG（按片）：A/B 两面同一类缺陷只算一次
-                if (data.Craft != null && tempData != null)
+                if (craft != null && tempData != null)
                 {
                     foreach (string name in CollectNgDefectNames(productDataResultA, productDataResultB))
                     {
-                        DefectCraft_DieCuttingCut item = data.Craft.Get_Station1_DefectCrafts(name);
+                        DefectCraft_DieCuttingCut item = craft.Get_Station1_DefectCrafts(name);
                         if (item == null) continue;
 
                         CheckCumulativeNgTrigger(tempData, CumulativeNgTable.Station1Defect, "外观工位",
@@ -1048,6 +1084,11 @@ namespace Mef_VisionFrame
         {
             ExecuteMethodClass.ExecuteMethod(() =>
             {
+                CraftParam_DieCuttingCut craft = ResolveLaserCraft(RecipeSnapshot.PickOldest(
+                    station3Product?.Cam4_Product?.RecipeSnapshot,
+                    station3Product?.Cam5_Product?.RecipeSnapshot,
+                    station3Product?.Cam6_Product?.RecipeSnapshot));
+
                 if (isNG) data.SizeStation_ContinuousCount++;
                 else data.SizeStation_ContinuousCount = 0;
                 //数据统计
@@ -1107,8 +1148,11 @@ namespace Mef_VisionFrame
 
 
                     List<string> displayDefects = new List<string>();
-                    displayDefects.AddRange(data.Craft.Get_Station3_SizeNames_Runtime());
-                    displayDefects.AddRange(data.Craft.Get_Station3_DefectNames_Runtime());
+                    if (craft != null)
+                    {
+                        displayDefects.AddRange(craft.Get_Station3_SizeNames_Runtime());
+                        displayDefects.AddRange(craft.Get_Station3_DefectNames_Runtime());
+                    }
 
 
                     // 字典有、工艺没有的缺陷，追加到最后。
@@ -1152,7 +1196,7 @@ namespace Mef_VisionFrame
                 }
 
                 // 累计 NG（按片）：三路里同一检测项只算一次
-                if (data.Craft != null && tempData != null)
+                if (craft != null && tempData != null)
                 {
                     ProductDataResult p4 = station3Product.Cam4_Product?.productDataResult;
                     ProductDataResult p5 = station3Product.Cam5_Product?.productDataResult;
@@ -1160,7 +1204,7 @@ namespace Mef_VisionFrame
 
                     foreach (string name in CollectNgSizeNames(p4, p5, p6))
                     {
-                        SizeCraftStation_DieCuttingCut item = data.Craft.Get_Station3_SizeCraft(name);
+                        SizeCraftStation_DieCuttingCut item = craft.Get_Station3_SizeCraft(name);
                         if (item == null) continue;
 
                         CheckCumulativeNgTrigger(tempData, CumulativeNgTable.Station3Size, "尺寸工位",
@@ -1169,7 +1213,7 @@ namespace Mef_VisionFrame
 
                     foreach (string name in CollectNgDefectNames(p4, p5, p6))
                     {
-                        DefectCraft_DieCuttingCut item = data.Craft.Get_Station3_DefectCrafts(name);
+                        DefectCraft_DieCuttingCut item = craft.Get_Station3_DefectCrafts(name);
                         if (item == null) continue;
 
                         CheckCumulativeNgTrigger(tempData, CumulativeNgTable.Station3Defect, "尺寸工位",
@@ -2154,8 +2198,14 @@ namespace Mef_VisionFrame
                 DateTime startTime = DateTime.Now;
                 double time = startTime.Subtract(Data.DefectStation_UpdateTime).TotalMilliseconds;
 
-                int FrontSideCount = Data.Craft.Get_GlobalVariableItem("FrontSideCount").Value.ToInt();
-                int BackSideCount = Data.Craft.Get_GlobalVariableItem("BackSideCount").Value.ToInt();
+                RecipeSnapshot sendSnapshot = RecipeSnapshot.PickOldest(
+                    Data.ALine_DieCutEAProduct.Count > 0 ? Data.ALine_DieCutEAProduct.Peek()?.RecipeSnapshot : null,
+                    Data.BLine_DieCutEAProduct.Count > 0 ? Data.BLine_DieCutEAProduct.Peek()?.RecipeSnapshot : null);
+                CraftParam_DieCuttingCut sendCraft = ResolveLaserCraft(sendSnapshot);
+                GlobalVariableItem frontItem = sendCraft.Get_GlobalVariableItem("FrontSideCount");
+                GlobalVariableItem backItem = sendCraft.Get_GlobalVariableItem("BackSideCount");
+                int FrontSideCount = frontItem == null ? 0 : frontItem.Value.ToInt();
+                int BackSideCount = backItem == null ? 0 : backItem.Value.ToInt();
                 long resultID = Data.DefectStation_CurrentFrame - BackSideCount;
                 MessageNotify.AddCommLog($"缺陷工位——请求结果ID{resultID}=={Data.DefectStation_CurrentFrame}-{BackSideCount}");
 
@@ -2210,7 +2260,7 @@ namespace Mef_VisionFrame
 
                 }
 
-                GlobalVariableItem globalVariableItem = Data.Craft.Get_GlobalVariableItem("DefectStation_ContinuousCount");
+                GlobalVariableItem globalVariableItem = sendCraft.Get_GlobalVariableItem("DefectStation_ContinuousCount");
                 if (globalVariableItem == null) { MessageNotify.AddErrorLog("缺陷工位——获取参数 DefectStation_ContinuousCount 失败"); }
                 if (globalVariableItem != null)
                 {
@@ -2260,6 +2310,7 @@ namespace Mef_VisionFrame
             {
                 DateTime startTime = DateTime.Now;
                 Station3Result product = Data.Station3_LastResult.GetValue();
+                CraftParam_DieCuttingCut sendCraft = ResolveLaserCraft(product.RecipeSnapshot);
                 MessageNotify.AddCommLog($"尺寸工位——请求结果：帧号{currentFrame},目标帧号{currentFrame - 1}");
 
                 long cam4Frame = product.Frame_Cam4;
@@ -2292,7 +2343,7 @@ namespace Mef_VisionFrame
                     }
                 }
 
-                GlobalVariableItem globalVariableItem = Data.Craft.Get_GlobalVariableItem("SizeStation_ContinuousCount");
+                GlobalVariableItem globalVariableItem = sendCraft.Get_GlobalVariableItem("SizeStation_ContinuousCount");
                 if (globalVariableItem != null)
                 {
                     if (Data.SizeStation_ContinuousCount >= globalVariableItem.Value.ToInt())
@@ -2879,9 +2930,15 @@ namespace Mef_VisionFrame
             {
                 for (int i = 0; i < 5; i++)
                 {
-                    //合片
-                    GlobalVariableItem FrontSideCount = Data.Craft.Get_GlobalVariableItem("FrontSideCount");
-                    GlobalVariableItem BackSideCount = Data.Craft.Get_GlobalVariableItem("BackSideCount");
+                    //合片：在途片按进入时的旧快照收尾，取队首产品最旧版本
+                    RecipeSnapshot headSnapshot = RecipeSnapshot.PickOldest(
+                        Data.ALine_DieCutEAProduct.Count > 0 ? Data.ALine_DieCutEAProduct.Peek()?.RecipeSnapshot : null,
+                        Data.BLine_DieCutEAProduct.Count > 0 ? Data.BLine_DieCutEAProduct.Peek()?.RecipeSnapshot : null);
+                    CraftParam_DieCuttingCut pairCraft = ResolveLaserCraft(headSnapshot);
+                    if (pairCraft == null) break;
+                    GlobalVariableItem FrontSideCount = pairCraft.Get_GlobalVariableItem("FrontSideCount");
+                    GlobalVariableItem BackSideCount = pairCraft.Get_GlobalVariableItem("BackSideCount");
+                    if (FrontSideCount == null || BackSideCount == null) break;
 
                     int slice = BackSideCount.Value.ToInt() - FrontSideCount.Value.ToInt();
 
@@ -2906,6 +2963,9 @@ namespace Mef_VisionFrame
                             station1Product.ALine_DieCutEAProduct = Data.ALine_DieCutEAProduct.Dequeue();
                             station1Product.BLine_DieCutEAProduct = Data.BLine_DieCutEAProduct.Dequeue();
                             station1Product.IsNG = station1Product.ALine_DieCutEAProduct.IsNG || station1Product.BLine_DieCutEAProduct.IsNG;
+                            station1Product.RecipeSnapshot = RecipeSnapshot.PickOldest(
+                                station1Product.ALine_DieCutEAProduct?.RecipeSnapshot,
+                                station1Product.BLine_DieCutEAProduct?.RecipeSnapshot);
 
                             //【】处理完成入队列
                             Data.Station1_Product.Enqueue(station1Product, 100);
@@ -3021,6 +3081,25 @@ namespace Mef_VisionFrame
             TJBJInfo.AlarmResetAll();
             Data.Reset_CutStation(isSendPLC);
 
+        }
+
+        public override void ApplyRecipeChange()
+        {
+            Udpate();
+            UpdateCutCorrectionRecipeParams();
+        }
+
+        /// <summary>把配方里的纠偏片数与单片宽度同步到运行中的纠偏队列，不重置在途项。</summary>
+        private void UpdateCutCorrectionRecipeParams()
+        {
+            CraftParam_DieCuttingCut craft = Data.Craft;
+            if (craft == null) return;
+            GlobalVariableItem cutterItem = craft.Get_GlobalVariableItem(2, "CameraToCutterDistanceNum");
+            GlobalVariableItem vCutterItem = craft.Get_GlobalVariableItem(2, "CameraToVCutterDistanceNum");
+            SizeCraftStation_DieCuttingCut widthItem = craft.Get_Station3_SizeCraft("单片宽度");
+            if (cutterItem == null || vCutterItem == null || widthItem == null) return;
+            Data.Cut_CorrectPosDeal.UpdateRecipeParams(cutterItem.Value.ToInt(), widthItem.StandardValue);
+            Data.V_CorrectPosDeal.UpdateRecipeParams(vCutterItem.Value.ToInt(), widthItem.StandardValue);
         }
 
         public override void Udpate()

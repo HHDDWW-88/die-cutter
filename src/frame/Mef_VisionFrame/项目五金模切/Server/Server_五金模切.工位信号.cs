@@ -381,5 +381,16 @@ namespace Mef_VisionFrame
                 InitSignalChannels();
             });
         }
+
+        /// <summary>配方保存后即时同步派生运行参数；运行态与在途队列保持不动。</summary>
+        public override void ApplyRecipeChange()
+        {
+            CraftParam_五金模切 craft = Data.Craft;
+            if (craft == null) return;
+
+            Frame_Core.业务参数类.五金模切帧序号.Size.WindowMilliseconds = ReadSizeWaitMs(craft);
+            Frame_Core.业务参数类.五金模切帧序号.Size.MaxJoinIdleMilliseconds = ReadSizeMaxJoinIdleMs(craft);
+            Udpate();
+        }
     }
 }

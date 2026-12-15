@@ -333,15 +333,6 @@ namespace Frame_Core
             targetGlobalVariableList.AddVariableByOrder(Crafts[i].M_GlobalVariable.l_GlobalVariableItems, "CamBaseRow", "极片尺寸右侧相机定位基准点Row(px)", DataTypeEnum.Double, "0");
         }
 
-        /// <summary>
-        /// 保存后必须重启才能生效的全局变量：`带AT` 已不再决定插件装配（AT 插件常驻），
-        /// 但尺寸项装配和右侧表/曲线仍按加载时配方构建。
-        /// </summary>
-        public override IReadOnlyList<string> GetRestartRequiredGlobalVariableNames()
-        {
-            return new[] { "带AT" };
-        }
-
         /// <summary>读配方里保存的"极耳在左侧"；新配方（没有该项）按默认左侧处理。</summary>
         private bool ReadTabIsLeft()
         {

@@ -394,6 +394,7 @@
       <DependentUpon>UC_BaseSetting.cs</DependentUpon>
     </Compile>
     <Compile Include="业务类\业务切换\BIZ_Switchover.cs" />
+    <Compile Include="业务类\业务切换\RecipeHotApply.cs" />
     <Compile Include="业务类\工位\业务变量\BIZ_Variable_WidthLaser.cs" />
     <Compile Include="加载进度界面\Form_LoadProgressBar.cs">
       <SubType>Form</SubType>

@@ -19,6 +19,8 @@ namespace Mef_VisionFrame
 {
     public partial class UC_DieCuttingCut : UCViewBase
     {
+        private string _poleSizeTitleSignature;
+
         public NewDisplayWindowClass DisplayWindowClass1_EAImage;
         public NewDisplayWindowClass DisplayWindowClass1_BigImage;
         public NewDisplayWindowClass DisplayWindowClass2_EAImage;
@@ -177,7 +179,9 @@ namespace Mef_VisionFrame
                     NDataPanelViewModel.Init(Dp_Cut, VM.Data.Station2_CutCamTitle.ToArray(), 25);
                     NDataPanelViewModel.Init(Dp_CutSend, VM.Data.Station2_CutCamSendTitle.ToArray(), 25);
 
-                    NDataPanelViewModel.Init(Dp_PoleSize, VM.Data.Station3_Title_Size.ToArray(), 15);
+                    List<string> sizeTitles = VM.Data.Station3_Title_Size;
+                    NDataPanelViewModel.Init(Dp_PoleSize, sizeTitles.ToArray(), 15);
+                    _poleSizeTitleSignature = string.Join("|", sizeTitles);
                     NDataPanelViewModel.Init(Dp_PoleDeleft, VM.Data.Station3_Title_Defect.ToArray(), 15);
                     NDataPanelViewModel.Init(DP_SizeSendData, VM.Data.Station3_CamSendTitle_Size.ToArray(), 15);
 
@@ -190,6 +194,25 @@ namespace Mef_VisionFrame
                 });
                 RefreshView();
             });
+        }
+
+        /// <summary>工艺配方保存后刷新配方派生显示：表头按新尺寸项重建，统计行由新帧按新快照刷新。</summary>
+        public override void OnRecipeChanged()
+        {
+            ExecuteMethodClass.ExecuteMethod(() =>
+            {
+                this.Invoke((EventHandler)delegate
+                {
+                    List<string> sizeTitles = VM.Data.Station3_Title_Size;
+                    string currentSignature = string.Join("|", sizeTitles);
+                    if (!string.Equals(currentSignature, _poleSizeTitleSignature, StringComparison.Ordinal))
+                    {
+                        NDataPanelViewModel.Init(Dp_PoleSize, sizeTitles.ToArray(), 15);
+                        _poleSizeTitleSignature = currentSignature;
+                    }
+                });
+            });
+            RefreshView();
         }
 
         private void OnControlDisposed(object sender, EventArgs e)

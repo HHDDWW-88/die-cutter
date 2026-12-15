@@ -37,6 +37,9 @@ namespace Mef_VisionFrame
 
         public abstract void Udpate();
 
+        /// <summary>配方发布后同步服务端从配方派生的运行参数；默认无操作，由机型覆盖。</summary>
+        public virtual void ApplyRecipeChange() { }
+
 
         /// <summary>
         /// 报警复位

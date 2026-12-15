@@ -26,6 +26,13 @@ namespace Mef_VisionFrame
     /// </summary>
     public partial class Server_五金模切
     {
+        /// <summary>按快照取五金配方；无快照时退回当前发布快照（帧内即当帧快照）。</summary>
+        private CraftParam_五金模切 ResolveCraft(RecipeSnapshot snapshot)
+        {
+            CraftParam_五金模切 snapCraft = snapshot == null ? null : snapshot.Craft as CraftParam_五金模切;
+            return snapCraft ?? Data.Craft;
+        }
+
         /// <summary>
         /// “未找到工艺类型”的日志限流。裁图异常/首片NG 是流程系统类名，
         /// 每次都会走无工艺兜底，不写文件日志；其它未知类名 10 秒一条。
@@ -65,7 +72,7 @@ namespace Mef_VisionFrame
 
         private DefectFrameResult JudgeAppearanceDefects(int camIndex, DieCutEAProduct product, ShowHalconWindow window)
         {
-            CraftParam_五金模切 craft = Data.Craft;
+            CraftParam_五金模切 craft = ResolveCraft(product?.RecipeSnapshot);
             if (craft == null)
             {
                 // 没有工艺规则就不能证明产品合格：判 NG 并告警，不能静默给 OK
@@ -94,7 +101,7 @@ namespace Mef_VisionFrame
 
         private DefectFrameResult JudgeSizeDefects(int camIndex, SizeDectectProduct product, ShowHalconWindow window)
         {
-            CraftParam_五金模切 craft = Data.Craft;
+            CraftParam_五金模切 craft = ResolveCraft(product?.RecipeSnapshot);
             if (craft == null)
             {
                 Frame_Core.业务类.五金模切告警.RaiseOnce(

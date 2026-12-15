@@ -407,6 +407,7 @@ namespace Frame_Core
 
             bool track = OutcomeSink != null;
             if (track) FrameOutcomeScope.Begin(isStep);
+            RecipeContext.BeginFrame(Project.Instance != null ? Project.Instance.CurrentRecipeSnapshot : null);
 
             try
             {
@@ -445,7 +446,14 @@ namespace Frame_Core
             }
             finally
             {
-                if (track) NotifyOutcome(FrameOutcomeScope.End());
+                try
+                {
+                    if (track) NotifyOutcome(FrameOutcomeScope.End());
+                }
+                finally
+                {
+                    RecipeContext.EndFrame();
+                }
             }
         }
 

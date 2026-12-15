@@ -241,10 +241,7 @@ namespace Mef_VisionFrame
             VM.M_CraftParam.Electrode = (ElectrodeEnum)ElectrodeText.SelectedIndex;
             VM.M_CraftParam.MachineNumber = MachineNumber.Text;
 
-            // 极性是配方的属性，缺陷检测模块的 com_Cathode 由它派生，
-            // 保存工艺参数时立刻同步，避免要等下次启动才生效。
-            Project.Instance.Process流程插件管理者.SyncDefectPolarity();
-
+            // 配方发布的副作用（极性同步、运行期应用）统一由发布管线处理，不在界面下发时顺手改运行状态
             ParamAndView_Select(false);
         }
         #endregion
@@ -2016,9 +2013,19 @@ namespace Mef_VisionFrame
         private void ApplyATParameterVisibility(bool? isAT = null)
         {
             bool showAT = isAT ?? (VM.M_CraftParam != null && VM.M_CraftParam.IsAT);
+            bool lockTopology = RecipeHotApply.IsRollActive();
             foreach (DataGridViewRow row in dataGridView_GlobalVariable.Rows)
             {
                 string name = Convert.ToString(row.Cells[1].Value);
+                if (name == "极耳在左侧")
+                {
+                    // 极耳在左侧决定流程结构，运行/暂停期间禁止在界面改动
+                    DataGridViewCell valueCell = row.Cells["Value"];
+                    valueCell.ReadOnly = lockTopology;
+                    valueCell.ToolTipText = lockTopology
+                        ? "极耳在左侧决定流程结构，运行中或暂停期间禁止修改，请先结束当前膜卷。"
+                        : string.Empty;
+                }
                 if (!AT参数名.Contains(name)) continue;
                 row.Visible = showAT;
             }

@@ -128,6 +128,9 @@ namespace Frame_Core
         /// <summary>流程模块重建后重注入运行时绑定信息；默认无操作，由机型覆盖。</summary>
         public virtual void RefreshFollowSources() { }
 
+        /// <summary>配方发布后同步本设备从配方派生的运行状态（如模块启用位）；默认无操作。</summary>
+        public virtual void ApplyRecipeChange() { }
+
         public virtual void INIPro()
         {
 

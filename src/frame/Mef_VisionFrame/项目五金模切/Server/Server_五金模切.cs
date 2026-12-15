@@ -541,6 +541,7 @@ namespace Mef_VisionFrame
                 }
 
                 // 结果入 A/B 队列，由合片线程按到达顺序配对；统计在合片后按“一片”计，不在这里算
+                product.productDataResult.RecipeSnapshot = product.RecipeSnapshot;
                 product.productDataResult.m_nImageFrameID = frameId;
                 product.productDataResult.m_nProductID = window.m_nProductID;
                 product.productDataResult.IsNG = isNG;
@@ -879,6 +880,8 @@ namespace Mef_VisionFrame
             // 调用方持有 _mergeLock，Count→Dequeue 之间不会被清场线程插队。
             ProductDataResult aLine = Data.ALine_DieCutEAProduct.Dequeue();
             ProductDataResult bLine = Data.BLine_DieCutEAProduct.Dequeue();
+            // 在途片按进入时的旧快照收尾：A/B 两面取最旧版本
+            CraftParam_五金模切 craft = ResolveCraft(RecipeSnapshot.PickOldest(aLine?.RecipeSnapshot, bLine?.RecipeSnapshot));
             // 合片三态：任一面 NG 即 NG；否则任一面待检即待检；两面都 OK 才是 OK
             Frame_Core.业务参数类.FrameSettlementState verdict =
                 Frame_Core.业务参数类.FrameSettlementRules.Combine(aLine.Verdict, bLine.Verdict);
@@ -901,14 +904,14 @@ namespace Mef_VisionFrame
                 List<string> reviewNames = new List<string>();
                 if (aLine?.reviewDefectNames != null) reviewNames.AddRange(aLine.reviewDefectNames);
                 if (bLine?.reviewDefectNames != null) reviewNames.AddRange(bLine.reviewDefectNames);
-                CountCumulativeReviewForDefect(reviewNames, "外观工位");
+                CountCumulativeReviewForDefect(reviewNames, "外观工位", craft);
             }
 
             // 累计 NG 按"片"计：A/B 两面同一类缺陷只算一次
             List<string> ngDefectNames = new List<string>();
             CollectNgDefectNames(aLine?.defectSummaries, ngDefectNames);
             CollectNgDefectNames(bLine?.defectSummaries, ngDefectNames);
-            CountCumulativeNgForDefect(_station1DefectCumulativeNgCounts, ngDefectNames, true, "外观工位");
+            CountCumulativeNgForDefect(_station1DefectCumulativeNgCounts, ngDefectNames, true, "外观工位", craft);
 
             Data.DefectStation_BindingDatasSave.Enqueue(
                 Data.Snapshot(Data.DefectCounts, Data.Station1_StatisticalData, false), 1);

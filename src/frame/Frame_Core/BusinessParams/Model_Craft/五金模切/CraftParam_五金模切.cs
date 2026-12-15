@@ -514,27 +514,6 @@ namespace Frame_Core
 
         #endregion
 
-        #region 保存后需重启
-
-        /// <summary>
-        /// 保存后必须重启软件才能生效的全局变量：
-        ///   极耳在左侧：决定 Init 时的尺寸槽位装配，之后不再重算；
-        ///   带AT / 是否启用V角检测：插件已常驻且运行期门禁即时，但尺寸项装配和右侧表/曲线仍按加载时配方构建。
-        /// </summary>
-        public static readonly string[] 需重启全局变量名 =
-        {
-            "极耳在左侧",
-            "带AT",
-            V角检测开关名,
-        };
-
-        public override IReadOnlyList<string> GetRestartRequiredGlobalVariableNames()
-        {
-            return 需重启全局变量名;
-        }
-
-        #endregion
-
         #region 工具
 
         /// <summary>配方结构版本：2 = 尺寸项按"带极耳/plain 角色"装配（此前按第几路装）。</summary>

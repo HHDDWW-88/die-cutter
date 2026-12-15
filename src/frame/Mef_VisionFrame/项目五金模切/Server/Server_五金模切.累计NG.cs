@@ -44,9 +44,8 @@ namespace Mef_VisionFrame
         /// station1 = true 取工位1的缺陷工艺，false 取工位3的缺陷工艺。
         /// </summary>
         private void CountCumulativeNgForDefect(Dictionary<string, int> counts,
-            List<string> ngNames, bool station1, string source)
+            List<string> ngNames, bool station1, string source, CraftParam_五金模切 craft)
         {
-            CraftParam_五金模切 craft = Data.Craft;
             if (craft == null || counts == null || ngNames == null) return;
 
             lock (_cumulativeNgLock)
@@ -65,9 +64,8 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>尺寸工位按片累计：调用方传入这一片全部 NG 的尺寸项名。</summary>
-        private void CountCumulativeNgForSize(List<string> ngNames, string source)
+        private void CountCumulativeNgForSize(List<string> ngNames, string source, CraftParam_五金模切 craft)
         {
-            CraftParam_五金模切 craft = Data.Craft;
             if (craft == null || ngNames == null) return;
 
             List<SizeCraftStation_DieCuttingCut> items = craft.Get_Station3_SizeCrafts_Runtime();
@@ -143,9 +141,8 @@ namespace Mef_VisionFrame
         /// 外观按片累计待检：只在合片结论为待检（A/B 都无 NG）时调用，
         /// 传入 A/B 两面去重后的待检类名；每片每类最多 +1。
         /// </summary>
-        private void CountCumulativeReviewForDefect(List<string> reviewNames, string source)
+        private void CountCumulativeReviewForDefect(List<string> reviewNames, string source, CraftParam_五金模切 craft)
         {
-            CraftParam_五金模切 craft = Data.Craft;
             if (craft == null || reviewNames == null) return;
 
             lock (_cumulativeNgLock)

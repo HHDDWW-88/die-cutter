@@ -437,6 +437,40 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>
+        /// 运行中配方变更后刷新统计表行：按名称保留本卷累计计数；
+        /// 新项从 0 起，新配方删掉的旧项保留到本卷结束（下次换卷 Reset 时清掉）。
+        /// </summary>
+        public void RefreshStationStatisticsForRecipeChange()
+        {
+            List<string> defectNames = new List<string>();
+            if (Craft != null) defectNames.AddRange(Craft.Get_Station1_DefectNames_Runtime());
+            foreach (QualityData row in DefectStation_BindingDatas)
+            {
+                if (row == null || string.IsNullOrEmpty(row.Name)) continue;
+                if (!IsFixedStatRowName(row.Name, false) && !defectNames.Contains(row.Name)) defectNames.Add(row.Name);
+            }
+            BuildStatisticsRows(DefectStation_BindingDatas, defectNames, false);
+
+            List<string> sizeNames = new List<string>();
+            if (Craft != null)
+            {
+                sizeNames.AddRange(Craft.Get_Station3_SizeNames_Runtime());
+                foreach (string name in Craft.Get_Station3_DefectNames_Runtime())
+                {
+                    if (!sizeNames.Contains(name)) sizeNames.Add(name);
+                }
+            }
+            foreach (QualityData row in SizeStation_BindingDatas)
+            {
+                if (row == null || string.IsNullOrEmpty(row.Name)) continue;
+                if (!IsFixedStatRowName(row.Name, true) && !sizeNames.Contains(row.Name)) sizeNames.Add(row.Name);
+            }
+            BuildStatisticsRows(SizeStation_BindingDatas, sizeNames, true);
+
+            ApplyCounts();
+        }
+
+        /// <summary>
         /// 按"总数/OK数/NG数 + 三个待检事件行 + 检测项"重建一张统计表。
         /// 尺寸工位的总数由结算出口显式累计（生产总片数 = OK+NG+待检）；外观工位仍用帧号。
         /// </summary>

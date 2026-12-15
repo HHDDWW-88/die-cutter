@@ -42,6 +42,9 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="..\..\frame\Frame_Core\BusinessService\Service_Craft\RecipeSnapshot.cs">
+      <Link>Linked\RecipeSnapshot.cs</Link>
+    </Compile>
     <!-- 只链接帧号/门控源码，避免把 Halcon/相机/界面拉进测试 -->
     <Compile Include="..\..\frame\Frame_Core\流程汇总文件\业务参数类\五金模切帧序号.cs">
       <Link>Linked\五金模切帧序号.cs</Link>

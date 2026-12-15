@@ -44,5 +44,11 @@ namespace Mef_VisionFrame
         {
 
         }
+
+        /// <summary>工艺配方已发布：重建配方派生显示，但保留当前卷累计数据。默认无操作。</summary>
+        public virtual void OnRecipeChanged()
+        {
+
+        }
     }
 }

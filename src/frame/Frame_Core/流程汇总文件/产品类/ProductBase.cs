@@ -30,6 +30,9 @@ namespace Frame_Core
         /// </summary>
         public ProductDataResult productDataResult { get; set; } = new ProductDataResult();
 
+        /// <summary>本产品进入流程时的配方快照；判定/统计按它收尾。</summary>
+        public RecipeSnapshot RecipeSnapshot { get; set; }
+
         /// <summary>
         /// 尺寸监控信息
         /// </summary>
@@ -53,6 +56,8 @@ namespace Frame_Core
 
         public ProductBase()
         {
+            RecipeSnapshot = RecipeContext.CurrentFrameSnapshot
+                ?? (Project.Instance == null ? null : Project.Instance.CurrentRecipeSnapshot);
             showHalconWindow = new ShowHalconWindow();
             lineInfos = new List<LineInfo>();
             NgTypeInfos = new List<NgTypeInfo>();

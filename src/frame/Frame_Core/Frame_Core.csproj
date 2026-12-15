@@ -211,6 +211,7 @@
     <Compile Include="BusinessService\Service_Camera.cs" />
     <Compile Include="BusinessService\Service_Craft\CheckInputDataType.cs" />
     <Compile Include="BusinessService\Service_Craft\CraftExtension.cs" />
+    <Compile Include="BusinessService\Service_Craft\RecipeSnapshot.cs" />
     <Compile Include="BusinessService\Service_Craft\Craft_ModelService.cs" />
     <Compile Include="Craft\PFTCleanCraft.cs" />
     <Compile Include="DataOperation\Json\JsonSerialization.cs" />

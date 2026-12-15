@@ -11,6 +11,9 @@ namespace Frame_Core
     /// </summary>
     public class ProductDataResult
     {
+        /// <summary>生成这份结果时使用的配方快照；在途结算按它收尾，避免跨版本混用。</summary>
+        public RecipeSnapshot RecipeSnapshot { get; set; }
+
         public bool IsNG = true;
 
         /// <summary>是否待检：既不是 OK 也不是 NG，需要人工复检。NG 优先，两标志同时为真时按 NG 处理。</summary>

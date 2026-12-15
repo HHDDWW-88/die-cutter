@@ -501,6 +501,7 @@ namespace Mef_VisionFrame
 
     public class Station1Product : IDisposable
     {
+        public RecipeSnapshot RecipeSnapshot;
         public bool IsNG = true;
         public long Frame = -1;
         public long ProductID = -1;
@@ -583,6 +584,8 @@ namespace Mef_VisionFrame
         public long Frame_Cam4 = -1;
         public long Frame_Cam5 = -1;
         public long Frame_Cam6 = -1;
+        /// <summary>本片结算时的配方快照，发送结果按它取连续 NG 阈值。</summary>
+        public RecipeSnapshot RecipeSnapshot;
         //public DateTime CreateTime = DateTime.Now;
         public void Reset()
         {
@@ -593,9 +596,10 @@ namespace Mef_VisionFrame
                 Frame_Cam4 = -1;
                 Frame_Cam5 = -1;
                 Frame_Cam6 = -1;
+                RecipeSnapshot = null;
             }
         }
-        public void SetValue(string sn, bool isNG, long frame_Cam4, long frame_Cam5, long frame_Cam6)
+        public void SetValue(string sn, bool isNG, long frame_Cam4, long frame_Cam5, long frame_Cam6, RecipeSnapshot recipeSnapshot = null)
         {
             lock (_lock)
             {
@@ -604,6 +608,7 @@ namespace Mef_VisionFrame
                 Frame_Cam4 = frame_Cam4;
                 Frame_Cam5 = frame_Cam5;
                 Frame_Cam6 = frame_Cam6;
+                RecipeSnapshot = recipeSnapshot;
             }
         }
 
@@ -617,6 +622,7 @@ namespace Mef_VisionFrame
                 station3Result.Frame_Cam4 = Frame_Cam4;
                 station3Result.Frame_Cam5 = Frame_Cam5;
                 station3Result.Frame_Cam6 = Frame_Cam6;
+                station3Result.RecipeSnapshot = RecipeSnapshot;
                 return station3Result;
             }
         }

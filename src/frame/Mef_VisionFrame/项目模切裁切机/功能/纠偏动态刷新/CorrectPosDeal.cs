@@ -222,6 +222,20 @@ namespace Mef_VisionFrame
             ResetValues();
         }
 
+        /// <summary>
+        /// 运行中配方保存后更新工艺参数；不清队列、不动当前运行长度，
+        /// 已在途的纠偏项仍按入队时的值收尾。
+        /// shortcut: 单片宽度变小期间在途项仍按旧片宽预计算，在途清空后自然统一，无需单独重建队列。
+        /// </summary>
+        public void UpdateRecipeParams(int _nPieNum, double _fPieWidth)
+        {
+            lock (objLock)
+            {
+                nPieNum = _nPieNum;
+                fPieWidth = _fPieWidth;
+            }
+        }
+
 
         public CorrecInfo Update(int frameId, double value)
         {

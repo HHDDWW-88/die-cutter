@@ -75,9 +75,36 @@ namespace MetalRunHarness
             TestStartPreflight();
             TestLatestWinsSlot();
             TestFaultPause();
+            TestRecipeSnapshot();
 
             Console.WriteLine(_failed == 0 ? "ALL PASS" : ("FAILED: " + _failed));
             return _failed == 0 ? 0 : 1;
+        }
+
+        /// <summary>配方快照：版本取最旧与帧级上下文锁定/释放。</summary>
+        private static void TestRecipeSnapshot()
+        {
+            CraftBase c1 = new CraftBase();
+            CraftBase c2 = new CraftBase();
+            CraftBase c3 = new CraftBase();
+            RecipeSnapshot s1 = new RecipeSnapshot(1, c1);
+            RecipeSnapshot s2 = new RecipeSnapshot(2, c2);
+            RecipeSnapshot s3 = new RecipeSnapshot(3, c3);
+
+            Check(ReferenceEquals(RecipeSnapshot.PickOldest(null, s3, s1, s2), s1),
+                "PickOldest 取版本最旧快照");
+            Check(RecipeSnapshot.PickOldest(null, null) == null,
+                "PickOldest 无快照返回 null");
+
+            RecipeContext.BeginFrame(s2);
+            Check(ReferenceEquals(RecipeContext.CurrentFrameSnapshot, s2)
+                  && ReferenceEquals(RecipeContext.CurrentCraft, c2),
+                "帧上下文内读取当帧快照");
+            RecipeContext.EndFrame();
+            Check(RecipeContext.CurrentFrameSnapshot == null,
+                "结束帧后清空帧快照");
+            Check(ReferenceEquals(RecipeContext.CurrentCraft, Project.Instance.craftBase),
+                "帧外回退到已发布快照");
         }
 
         private static void Check(bool condition, string name)
@@ -1754,5 +1781,18 @@ namespace MetalRunHarness
             }
             public void RollbackStart() { Calls.Add("rollback"); Started = false; }
         }
+    }
+}
+
+namespace Frame_Core
+{
+    // 测试替身：RecipeSnapshot.cs 只依赖 CraftBase 与 Project 的快照发布接口
+    public class CraftBase { }
+
+    public class Project
+    {
+        public static readonly Project Instance = new Project();
+        public RecipeSnapshot CurrentRecipeSnapshot = new RecipeSnapshot(0, new CraftBase());
+        public CraftBase craftBase { get { return CurrentRecipeSnapshot.Craft; } }
     }
 }

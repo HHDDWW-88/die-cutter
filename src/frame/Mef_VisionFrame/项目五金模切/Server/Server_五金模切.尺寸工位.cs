@@ -77,6 +77,9 @@ namespace Mef_VisionFrame
 
             public readonly Dictionary<int, SizeDectectProduct> Products = new Dictionary<int, SizeDectectProduct>();
 
+            /// <summary>本组建组时锁定的配方快照（取组内最旧版本），在途组按它收尾。</summary>
+            public RecipeSnapshot RecipeSnapshot;
+
             /// <summary>三路里任何一路检出缺陷，这一片就是缺陷 NG（与尺寸超规一起决定工位结论）。</summary>
             public bool IsDefectNG;
 
@@ -117,6 +120,7 @@ namespace Mef_VisionFrame
                 AppLog.Error("尺寸工位收到非尺寸产品，无法结算，请检查流程回调绑定");
                 return;
             }
+            product.productDataResult.RecipeSnapshot = product.RecipeSnapshot;
 
             // 帧号先取出来：早返回与异常路径都要靠它补结算
             int frameId = product.FrameId;
@@ -192,12 +196,13 @@ namespace Mef_VisionFrame
                 if (occurrence != 0) return;
 
                 SizeStationGroup group;
-                ProcessExecutionResult result = WaitForSizeGroup(frameId, ReadSizeWaitMs(), out group);
+                ProcessExecutionResult result = WaitForSizeGroup(frameId, ReadSizeWaitMs(ResolveCraft(product.RecipeSnapshot)), out group);
 
                 if (result == ProcessExecutionResult.Success)
                 {
                     List<string> ngSizeNames = new List<string>();
                     List<SizeCraftStation_DieCuttingCut> reviewItems;
+                    CraftParam_五金模切 groupCraft = ResolveCraft(RecipeSnapshot.PickOldest(group?.RecipeSnapshot, product.RecipeSnapshot));
                     bool sizeOk = JudgeStationSize(group, window, ngSizeNames, out reviewItems);
                     // 三路里任何一路在流程层失败都会置 ForceNg：数据不完整不能算合格
                     bool forceNg = GroupForceNg(group);
@@ -254,8 +259,8 @@ namespace Mef_VisionFrame
                             if (item?.productDataResult == null) continue;
                             CollectNgDefectNames(item.productDataResult.defectSummaries, ngDefectNames);
                         }
-                        CountCumulativeNgForSize(ngSizeNames, "尺寸工位");
-                        CountCumulativeNgForDefect(_station3DefectCumulativeNgCounts, ngDefectNames, false, "尺寸工位");
+                        CountCumulativeNgForSize(ngSizeNames, "尺寸工位", groupCraft);
+                        CountCumulativeNgForDefect(_station3DefectCumulativeNgCounts, ngDefectNames, false, "尺寸工位", groupCraft);
 
                         Data.SizeStation_BindingDatasSave.Enqueue(
                             Data.Snapshot(Data.SizeDefectCounts, Data.Station3_StatisticalData, true), 1);
@@ -438,6 +443,11 @@ namespace Mef_VisionFrame
 
                 group.Products[camIndex] = product;
                 if (isDefectNG) group.IsDefectNG = true;
+                if (group.RecipeSnapshot == null ||
+                    (product.RecipeSnapshot != null && product.RecipeSnapshot.Version < group.RecipeSnapshot.Version))
+                {
+                    group.RecipeSnapshot = product.RecipeSnapshot;
+                }
 
                 // 最后到达的一路负责唤醒等齐的一方
                 if (group.IsComplete) _sizeAllReadyEvent.Set();
@@ -589,9 +599,10 @@ namespace Mef_VisionFrame
             }
         }
 
-        private int ReadSizeWaitMs()
+        private int ReadSizeWaitMs(CraftParam_五金模切 craft = null)
         {
-            GlobalVariableItem item = Data.Craft?.Get_GlobalVariableItem("SizeStationTimeout");
+            if (craft == null) craft = Data.Craft;
+            GlobalVariableItem item = craft?.Get_GlobalVariableItem("SizeStationTimeout");
             if (item == null) return SizeDefaultWaitMs;
 
             int timeout = item.Value.ToInt();
@@ -599,9 +610,10 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>尺寸组静默保护(ms)；未配置或 0 表示关闭，保持"回填最早缺它的组"。</summary>
-        private int ReadSizeMaxJoinIdleMs()
+        private int ReadSizeMaxJoinIdleMs(CraftParam_五金模切 craft = null)
         {
-            GlobalVariableItem item = Data.Craft?.Get_GlobalVariableItem("SizeGroupMaxJoinIdleMs");
+            if (craft == null) craft = Data.Craft;
+            GlobalVariableItem item = craft?.Get_GlobalVariableItem("SizeGroupMaxJoinIdleMs");
             if (item == null) return 0;
 
             int idle = item.Value.ToInt();
@@ -621,7 +633,7 @@ namespace Mef_VisionFrame
         {
             reviewItems = new List<SizeCraftStation_DieCuttingCut>();
 
-            CraftParam_五金模切 craft = Data.Craft;
+            CraftParam_五金模切 craft = ResolveCraft(group?.RecipeSnapshot);
             if (craft == null)
             {
                 Frame_Core.业务类.五金模切告警.RaiseOnce(
@@ -726,7 +738,7 @@ namespace Mef_VisionFrame
         /// </summary>
         private bool JudgeSingleCamSize(int camIndex, SizeDectectProduct product, ShowHalconWindow window)
         {
-            CraftParam_五金模切 craft = Data.Craft;
+            CraftParam_五金模切 craft = ResolveCraft(product?.RecipeSnapshot);
             if (craft == null)
             {
                 Frame_Core.业务类.五金模切告警.RaiseOnce(
