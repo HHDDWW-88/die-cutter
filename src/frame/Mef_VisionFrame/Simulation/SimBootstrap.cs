@@ -257,14 +257,16 @@ namespace Mef_VisionFrame.Simulation
 
                 // 五金：把三路工位的帧序号、发送队列与视觉耗时做成只读快照给界面。
                 // 激光不注入，界面显示"未接入"并保持原布局，与改造前行为一致。
+                // 两种机型的心跳都上报 PLC心跳状态，仿真心跳灯统一取最近成功时刻。
+                Runtime.HeartbeatPulseProvider =
+                    () => Frame_Core.业务参数类.PLC心跳状态.LastSuccessMs;
+
                 if (Project.Instance.systemInfo.CraftType == MaterialCrafEnum.五金模切)
                 {
                     Runtime.StationStateProvider = Build五金StationStates;
                     Frame_Core.业务参数类.五金模切帧计时.Enabled = true;
                     Runtime.TimingProvider = Build五金TimingStates;
                     Runtime.PlcLinkSwitcher = Switch五金PlcLink;
-                    Runtime.HeartbeatPulseProvider =
-                        () => Frame_Core.业务参数类.PLC心跳状态.LastSuccessMs;
                 }
                 else
                 {

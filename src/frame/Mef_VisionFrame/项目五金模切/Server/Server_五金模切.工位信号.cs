@@ -232,23 +232,22 @@ namespace Mef_VisionFrame
 
         #region 心跳
 
-        private long _nextHeartbeatMs;
-        private short _heartbeatValue;
+        private Frame_Core.业务参数类.PLC心跳驱动 _heartbeat;
         private bool _rateSuppressed;
         private bool _triggerHintActive;
 
+        /// <summary>建心跳驱动：周期固定 1 秒，与运行/停机无关，写入结果统一上报 PLC心跳状态。</summary>
+        private void InitHeartbeat()
+        {
+            _heartbeat = new Frame_Core.业务参数类.PLC心跳驱动(
+                () => HeartbeatPeriodMs,
+                value => WriteRaw(Addr?.Heartbeat, value ? (short)1 : (short)0));
+        }
+
         private void HeartbeatTick(long nowMs)
         {
-            // 心跳只表达"PLC 通讯是活的"，与运行/停机无关：连上就一直翻转，断线就停。
-            // 翻转放在通讯检查之后，断线期间相位不空转，重连后不会补发一串值。
-            Server_五金模切PLC plc = Plc;
-            if (nowMs < _nextHeartbeatMs) return;
-
-            _heartbeatValue = (short)(_heartbeatValue == 0 ? 1 : 0);
-            bool ok = plc != null && plc.InitState && WriteRaw(Addr?.Heartbeat, _heartbeatValue);
-            Frame_Core.业务参数类.PLC心跳状态.Report(ok);
-            // 单调时钟：NTP 回拨不会让心跳停摆到追上旧时间，避免误判断链
-            _nextHeartbeatMs = nowMs + HeartbeatPeriodMs;
+            // 心跳只表达 PLC 通讯是活的，与运行/停机无关：连上就一直翻转，断线就停。
+            if (_heartbeat == null || !_heartbeat.Tick(nowMs)) return;
 
             TickFrameBufferAlerts();
         }

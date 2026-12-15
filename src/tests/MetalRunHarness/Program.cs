@@ -846,6 +846,28 @@ namespace MetalRunHarness
             Thread.Sleep(5);
             Frame_Core.业务参数类.PLC心跳状态.Report(true);
             Check(Frame_Core.业务参数类.PLC心跳状态.LastSuccessMs > firstBeat, "心跳成功时间随每次写入更新");
+
+            // 共用心跳驱动：按周期翻转、到期才触发、写入失败计数与上报
+            Frame_Core.业务参数类.PLC心跳状态.Reset();
+            var beats = new List<bool>();
+            int dueCount = 0;
+            var driver = new Frame_Core.业务参数类.PLC心跳驱动(
+                () => 500,
+                v => { beats.Add(v); return true; },
+                () => dueCount++);
+            Check(driver.Tick(1000), "心跳驱动首次调用即到期");
+            Check(driver.Tick(1200) == false, "心跳驱动未到周期不触发");
+            Check(driver.Tick(1500), "心跳驱动到周期触发");
+            Check(beats.Count == 2 && beats[0] && !beats[1], "心跳驱动每次翻转 0/1");
+            Check(dueCount == 2, "心跳驱动到期回调次数一致");
+            Check(!Frame_Core.业务参数类.PLC心跳状态.IsTimedOut, "心跳驱动成功后未断链");
+
+            Frame_Core.业务参数类.PLC心跳状态.Reset();
+            var failDriver = new Frame_Core.业务参数类.PLC心跳驱动(() => 1000, v => false);
+            failDriver.Tick(10);
+            failDriver.Tick(1010);
+            failDriver.Tick(2010);
+            Check(Frame_Core.业务参数类.PLC心跳状态.IsTimedOut, "连续 3 次驱动写失败判为断链");
         }
 
         private static void TestSizeManualFrameId()

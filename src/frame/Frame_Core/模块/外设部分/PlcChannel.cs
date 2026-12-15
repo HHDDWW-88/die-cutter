@@ -28,12 +28,13 @@ namespace Frame_Core
         void Connect(Project project);
 
         void Disconnect(Project project);
+
+        /// <summary>参数保存后热应用：连接字段变化才断开重连，取消启用则断开，仅超时变化不重连。</summary>
+        void ApplyParams(Project project);
     }
 
-    /// <summary>
-    /// 机型 → PLC 通道的注册表。扫描本程序集里所有 IPlcChannel 实现自动注册，
-    /// 因此新增机型只加一个类，不改任何现有文件。
-    /// </summary>
+    /// <summary>机型 → PLC 通道的注册表。扫描本程序集里所有 IPlcChannel 实现自动注册，
+    /// 因此新增机型只加一个类，不改任何现有文件。</summary>
     public static class PlcChannelRegistry
     {
         private static readonly Dictionary<MaterialCrafEnum, IPlcChannel> Map = Build();
@@ -64,9 +65,21 @@ namespace Frame_Core
         }
     }
 
+    /// <summary>连接字段签名：任一变化才需要断开重连；EndToEndTimeoutMs 不参与。</summary>
+    internal static class PlcChannelParams
+    {
+        public static string ConnectionKey(PLCDevParam p)
+        {
+            if (p == null) return string.Empty;
+            return $"{p.IsConnect}|{p.ComType}|{p.GetPLCType()}|{p.PLC_IP}|{p.DevPort}|{p.nByteTrans}";
+        }
+    }
+
     /// <summary>激光模切一体机：FINS + D 寄存器，无符号概念。</summary>
     internal sealed class PlcChannel_DieCuttingCut : IPlcChannel
     {
+        private string _appliedKey;
+
         public MaterialCrafEnum Craft { get { return MaterialCrafEnum.激光模切一体机; } }
 
         public bool UseCip { get { return false; } }
@@ -78,25 +91,47 @@ namespace Frame_Core
             project.M_PLCDevParam = project.M_PLCDevParam
                 .ReadExtension<PLCDevParam>(machinePath, "PLCDevParamr");
             Service = project.server_DiecuttingCutPLC = new Server_DiecuttingCutPLC(project.M_PLCDevParam);
+            _appliedKey = null;
         }
 
         public void Connect(Project project)
         {
             PLCDevParam p = project.M_PLCDevParam;
-            if (p == null) return;
+            if (p == null || Service == null) return;
             Service.Connect(p.IsConnect, p.GetPLCType(), (CommunicationProtocolEnum)p.ComType,
                 p.PLC_IP, p.DevPort, (emDataFormat)p.nByteTrans);
+            _appliedKey = PlcChannelParams.ConnectionKey(p);
         }
 
         public void Disconnect(Project project)
         {
             if (Service != null) Service.Disconnect();
+            _appliedKey = null;
+        }
+
+        public void ApplyParams(Project project)
+        {
+            PLCDevParam p = project.M_PLCDevParam;
+            if (p == null || Service == null) return;
+
+            string key = PlcChannelParams.ConnectionKey(p);
+            if (key == _appliedKey && Service.InitState == p.IsConnect) return;
+
+            if (!p.IsConnect)
+            {
+                Service.Disconnect();
+                _appliedKey = key;
+                return;
+            }
+            Connect(project);
         }
     }
 
     /// <summary>五金模切：CIP + 符号寻址，服务端必须先注册符号。</summary>
     internal sealed class PlcChannel_五金模切 : IPlcChannel
     {
+        private string _appliedKey;
+
         public MaterialCrafEnum Craft { get { return MaterialCrafEnum.五金模切; } }
 
         public bool UseCip { get { return true; } }
@@ -108,21 +143,46 @@ namespace Frame_Core
             project.M_PLCDevParam_五金 = project.M_PLCDevParam_五金
                 .ReadExtension<PLCDevParam_五金>(machinePath, "PLCDevParamr");
             Service = project.server_五金模切PLC = new Server_五金模切PLC(project.M_PLCDevParam_五金);
+            _appliedKey = null;
         }
 
         public void Connect(Project project)
         {
             PLCDevParam_五金 p = project.M_PLCDevParam_五金;
-            if (p == null) return;
+            if (p == null || Service == null) return;
             Service.Connect(p.IsConnect, p.GetPLCType(), (CommunicationProtocolEnum)p.ComType,
                 p.PLC_IP, p.DevPort, (emDataFormat)p.nByteTrans,
                 // 设备层基线超时取五金参数；结果写的硬预算由 TryWriteOnce 按剩余时间临时收紧
                 resultWriteTimeoutMs: Math.Max(50, p.EndToEndTimeoutMs));
+            _appliedKey = PlcChannelParams.ConnectionKey(p);
         }
 
         public void Disconnect(Project project)
         {
             if (Service != null) Service.Disconnect();
+            _appliedKey = null;
+        }
+
+        public void ApplyParams(Project project)
+        {
+            PLCDevParam_五金 p = project.M_PLCDevParam_五金;
+            if (p == null || Service == null) return;
+
+            string key = PlcChannelParams.ConnectionKey(p);
+            if (key == _appliedKey && Service.InitState == p.IsConnect)
+            {
+                // 仅超时变化时结果发布实时读取新值，这里同步非结果写的连接超时基线
+                Service.UpdateWriteTimeout(Math.Max(50, p.EndToEndTimeoutMs));
+                return;
+            }
+
+            if (!p.IsConnect)
+            {
+                Service.Disconnect();
+                _appliedKey = key;
+                return;
+            }
+            Connect(project);
         }
     }
 }

@@ -63,6 +63,9 @@ namespace Frame_Core
         public int ReadFailCount = 0;
 
         DeviceTcpNet networkDeviceBase = null;
+
+        /// <summary>连接重建与心跳/结果写互斥：热加载重连时不能写正在被释放的连接。</summary>
+        private readonly object _connectionLock = new object();
         /// <summary>
         /// 读取失败警告监控
         /// </summary>
@@ -115,6 +118,14 @@ namespace Frame_Core
         /// <param name="port"></param>
         /// <returns></returns>
         public bool Connect(bool isConnect, PLCTypeEnum pLCTypeEnum, CommunicationProtocolEnum protocolEnum, string ip, int port,emDataFormat dataFormat=emDataFormat.ABCD,int resultWriteTimeoutMs=0)
+        {
+            lock (_connectionLock)
+            {
+                return ConnectCore(isConnect, pLCTypeEnum, protocolEnum, ip, port, dataFormat, resultWriteTimeoutMs);
+            }
+        }
+
+        private bool ConnectCore(bool isConnect, PLCTypeEnum pLCTypeEnum, CommunicationProtocolEnum protocolEnum, string ip, int port, emDataFormat dataFormat, int resultWriteTimeoutMs)
         {
             try
             {
@@ -194,6 +205,14 @@ namespace Frame_Core
         /// </summary>
         public void Disconnect()
         {
+            lock (_connectionLock)
+            {
+                DisconnectCore();
+            }
+        }
+
+        private void DisconnectCore()
+        {
             try
             {
                 WriteFailCount = 0;
@@ -206,6 +225,18 @@ namespace Frame_Core
             catch (Exception ex)
             {
                 Log4netRecord.ErrorLog.Debug(ex);
+            }
+        }
+
+        /// <summary>仅超时参数变化时更新连接超时基线，不重建连接。</summary>
+        public void UpdateWriteTimeout(int resultWriteTimeoutMs)
+        {
+            if (resultWriteTimeoutMs <= 0) return;
+            lock (_connectionLock)
+            {
+                if (!InitState || networkDeviceBase == null) return;
+                networkDeviceBase.ReceiveTimeOut = resultWriteTimeoutMs;
+                networkDeviceBase.ConnectTimeOut = System.Math.Max(resultWriteTimeoutMs, 1000);
             }
         }
 
@@ -279,23 +310,28 @@ namespace Frame_Core
             return isSaveLog;
         }
 
-        public void Write(CommunicationData<bool> data, bool isSaveLog, log4net.ILog log)
+        public bool Write(CommunicationData<bool> data, bool isSaveLog, log4net.ILog log)
         {
-            if (!InitState) return;
-            // 仿真断链：心跳/多次NG 静默失败，不累计停机报警，也不产生服务端收包。
-            if (SimulationLinkDown) return;
-            string message = data.Name;
-            try
+            lock (_connectionLock)
             {
-                OperateResult operateResult = networkDeviceBase.Write(data.Address, data.Value);
+                if (!InitState) return false;
+                // 仿真断链：心跳/多次NG 静默失败，不累计停机报警，也不产生服务端收包。
+                if (SimulationLinkDown) return false;
+                string message = data.Name;
+                try
+                {
+                    OperateResult operateResult = networkDeviceBase.Write(data.Address, data.Value);
 
-                SendDataAlarmMonitoringProcessing(operateResult.IsSuccess);
+                    SendDataAlarmMonitoringProcessing(operateResult.IsSuccess);
 
-                if (isSaveLog) SaveWriteLog(data, operateResult, log);
-            }
-            catch (Exception ex)
-            {
-                Log4netRecord.ErrorLog.Debug(message, ex);
+                    if (isSaveLog) SaveWriteLog(data, operateResult, log);
+                    return operateResult.IsSuccess;
+                }
+                catch (Exception ex)
+                {
+                    Log4netRecord.ErrorLog.Debug(message, ex);
+                    return false;
+                }
             }
         }
 
@@ -321,23 +357,26 @@ namespace Frame_Core
         /// <summary>short 写（心跳/多次NG/复位）返回是否成功，供心跳看门狗判断链路。</summary>
         public bool Write(CommunicationData<short> data, bool isSaveLog, log4net.ILog log)
         {
-            if (!InitState) return false;
-            // 心跳/多次NG/复位都走 short 写；断链时静默跳过。
-            if (SimulationLinkDown) return false;
-            string message = data.Name;
-            try
+            lock (_connectionLock)
             {
-                OperateResult operateResult = networkDeviceBase.Write(data.Address, data.Value);
+                if (!InitState) return false;
+                // 心跳/多次NG/复位都走 short 写；断链时静默跳过。
+                if (SimulationLinkDown) return false;
+                string message = data.Name;
+                try
+                {
+                    OperateResult operateResult = networkDeviceBase.Write(data.Address, data.Value);
 
-                SendDataAlarmMonitoringProcessing(operateResult.IsSuccess);
+                    SendDataAlarmMonitoringProcessing(operateResult.IsSuccess);
 
-                if (isSaveLog) SaveWriteLog(data, operateResult, log);
-                return operateResult.IsSuccess;
-            }
-            catch (Exception ex)
-            {
-                Log4netRecord.ErrorLog.Debug(message, ex);
-                return false;
+                    if (isSaveLog) SaveWriteLog(data, operateResult, log);
+                    return operateResult.IsSuccess;
+                }
+                catch (Exception ex)
+                {
+                    Log4netRecord.ErrorLog.Debug(message, ex);
+                    return false;
+                }
             }
         }
 
@@ -358,6 +397,14 @@ namespace Frame_Core
         /// 重连每秒最多一次，其余结果直接丢弃，避免逐条等待 HSL 的连接超时。
         /// </summary>
         public bool TryWriteOnce(CommunicationData<short> data, int budgetMs, log4net.ILog log)
+        {
+            lock (_connectionLock)
+            {
+                return TryWriteOnceCore(data, budgetMs, log);
+            }
+        }
+
+        private bool TryWriteOnceCore(CommunicationData<short> data, int budgetMs, log4net.ILog log)
         {
             if (!InitState || data == null || budgetMs <= 0) return false;
             // 仿真断链：结果写直接返回失败，发布器会丢弃当前结果并继续下一条。

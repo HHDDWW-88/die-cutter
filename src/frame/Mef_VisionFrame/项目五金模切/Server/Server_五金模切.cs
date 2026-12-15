@@ -43,6 +43,7 @@ namespace Mef_VisionFrame
 
             // 信号通道先建好再起通讯线程：通讯线程一启动就会推进心跳与多次NG
             InitSignalChannels();
+            InitHeartbeat();
             InitPlcResultCallbacks();
             InitThread();
 

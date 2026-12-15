@@ -479,6 +479,9 @@ namespace Mef_VisionFrame
             if (调试设置ToolStripMenuItem.Enabled != debug) 调试设置ToolStripMenuItem.Enabled = debug;
             if (工艺标准ToolStripMenuItem.Enabled != craft) 工艺标准ToolStripMenuItem.Enabled = craft;
             if (toolStripMenuItem4.Enabled != craft) toolStripMenuItem4.Enabled = craft;
+            // 运行中（含暂停、故障暂停、仿真运行）禁止改 PLC 连接参数
+            bool plcComm = !Project.Instance.Is_Run;
+            if (toolStripMenuItem6.Enabled != plcComm) toolStripMenuItem6.Enabled = plcComm;
         }
 
         /// <summary>自动模式下只允许在未开始膜卷时进入设置；仿真不受限。</summary>
@@ -742,6 +745,8 @@ namespace Mef_VisionFrame
         private void pLC通讯ToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (!Project.Instance.purviewManage.GetWhetherPurview(Project.Instance.userManage.userData.CurrentUser, ModelName.主设备通讯)) { return; }
+            // 菜单置灰与点击存在刷新间隙，入口再按运行态兜底
+            if (Project.Instance.Is_Run) return;
 
             // 按机型选对应的 PLC 服务实例：五金是 CIP 符号表，激光是 Fins 的 D 寄存器表，
             // 两者各有一份参数。传错了会出现"参数存下来了但连的是另一台的对象"。

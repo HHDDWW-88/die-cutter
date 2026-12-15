@@ -41,6 +41,7 @@ namespace Mef_VisionFrame
     {
         UC_DieCuttingCut View => ProjectFactory.F_View.ProjectView as UC_DieCuttingCut;
         public Model_DieCuttingCut Data;
+        private Frame_Core.业务参数类.PLC心跳驱动 _heartbeat;
         public override event Action RefreshToolView;
         public override event Action InitView;
         public override event Action RefreshView;
@@ -165,6 +166,10 @@ namespace Mef_VisionFrame
             SizeStation_NGSignal = CreateIoOutput(ioPoints, "SizeStation_NGSignal");
             SizeStation_OKSignal = CreateIoOutput(ioPoints, "SizeStation_OKSignal");
             SizeStation_ContinuousNGSignal = CreateIoOutput(ioPoints, "SizeStation_ContinuousNGSignal");
+
+            // 心跳与运行/停机无关：空闲也按配方周期翻转，与五金共用同一套节拍与状态上报。
+            _heartbeat = new Frame_Core.业务参数类.PLC心跳驱动(
+                ReadHeartbeatPeriodMs, SendPlcHeartbeat, OnHeartbeatDue);
 
             Udpate();
 
@@ -2920,60 +2925,44 @@ namespace Mef_VisionFrame
             });
         }
 
+        /// <summary>激光心跳周期沿用配方全局变量，缺失/非法时退回 500ms。</summary>
+        private int ReadHeartbeatPeriodMs()
+        {
+            try
+            {
+                int value = Data.Craft.Get_GlobalVariableItem("HeartbeatPollingTime").Value.ToInt();
+                return value > 0 ? value : 500;
+            }
+            catch
+            {
+                return 500;
+            }
+        }
+
+        /// <summary>PLC D1004 心跳写入，返回真实成败供 PLC心跳状态 判定。</summary>
+        private bool SendPlcHeartbeat(bool value)
+        {
+            var plc = Project.Instance.server_DiecuttingCutPLC;
+            if (plc == null) return false;
+            plc.m_DevAddress.心跳.Value = value;
+            return plc.Write(plc.m_DevAddress.心跳, true, plc.HeartbeatLog);
+        }
+
+        /// <summary>同一拍触发三路 IO 心跳，与 PLC D1004 保持相位一致。</summary>
+        private void OnHeartbeatDue()
+        {
+            CutStation_Heartbeat?.Trigger("裁切工位——心跳");
+            DefectStation_Heartbeat?.Trigger("缺陷工位——心跳");
+            SizeStation_Heartbeat?.Trigger("尺寸工位——心跳");
+        }
+
         public override void Communication()
         {
 
             ExecuteMethodClass.ExecuteMethod(() =>
             {
-                //心跳
-                int HeartbeatTime = Data.Craft.Get_GlobalVariableItem("HeartbeatPollingTime").Value.ToInt();
-
-                if (Project.Instance.Is_Run)
-                {
-                    //裁切工位心跳
-                    //if (Data.CutStation_IntervalExecution.GetWhetherToReachIntervalTime_Heartbeat(HeartbeatTime))
-                    //{
-                    //    Data.CutStation_IntervalExecution.Set_DateTime();
-                    //    Project.Instance.server_DiecuttingCutPLC.m_DevAddress.心跳.Value = true;
-                    //    Project.Instance.server_DiecuttingCutPLC.Write(Project.Instance.server_DiecuttingCutPLC.m_DevAddress.心跳, true, Project.Instance.server_DiecuttingCutPLC.HeartbeatLog);
-                    //}
-                    //else if (Data.CutStation_IntervalExecution.GetWhetherToReachIntervalTime_Heartbeat(heartbeatPulseWidth))
-                    //{
-                    //    Project.Instance.server_DiecuttingCutPLC.m_DevAddress.心跳.Value = false;
-                    //    Project.Instance.server_DiecuttingCutPLC.Write(Project.Instance.server_DiecuttingCutPLC.m_DevAddress.心跳, true, Project.Instance.server_DiecuttingCutPLC.HeartbeatLog);
-                    //}
-
-                    if (CutStation_Heartbeat.GetIsArrivalTime(HeartbeatTime))
-                    {
-                        CutStation_Heartbeat.Trigger("裁切工位——心跳");
-
-                        // PLC 心跳（D1004）：与 IO 脉冲共用同一触发点，两者相位天然一致，
-                        // 不会出现"IO 在跳、PLC 不动"的假象。写失败只记日志，不打断工位节拍。
-                        try
-                        {
-                            var plc = Project.Instance.server_DiecuttingCutPLC;
-                            if (plc != null)
-                            {
-                                plc.m_DevAddress.心跳.Value = !plc.m_DevAddress.心跳.Value;
-                                plc.Write(plc.m_DevAddress.心跳, true, plc.HeartbeatLog);
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            Log4netRecord.ErrorLog.Debug("PLC 心跳写入异常：" + ex.Message);
-                        }
-                    }
-
-                    if (DefectStation_Heartbeat.GetIsArrivalTime(HeartbeatTime))
-                    {
-                        DefectStation_Heartbeat.Trigger("缺陷工位——心跳");
-                    }
-
-                    if (SizeStation_Heartbeat.GetIsArrivalTime(HeartbeatTime))
-                    {
-                        SizeStation_Heartbeat.Trigger("尺寸工位——心跳");
-                    }
-                }
+                // 心跳与运行状态无关：空闲也按配方周期翻转，与五金共用同一套节拍与状态上报。
+                _heartbeat?.Tick(Frame_Core.业务参数类.MonotonicClock.NowMs());
 
                 CutStation_Heartbeat.OnTimerTick();
 

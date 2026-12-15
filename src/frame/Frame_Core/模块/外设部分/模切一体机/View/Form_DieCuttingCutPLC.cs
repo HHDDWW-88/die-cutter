@@ -18,6 +18,11 @@ namespace Frame_Core
         /// </summary>
         PLCCommunicationBase Server;
 
+        /// <summary>心跳灯状态：跟随最近一次心跳成功时刻翻转，超 3 秒无变化置灰。</summary>
+        private long _lastHeartbeatMs;
+        private DateTime _lastHeartbeatAt = DateTime.MinValue;
+        private bool _heartbeatOn;
+
         public Form_DieCuttingCutPLC(PLCCommunicationBase server)
         {
             InitializeComponent();
@@ -29,6 +34,54 @@ namespace Frame_Core
         {
             Text = $"PLC 通讯设置（{Project.Instance.systemInfo?.CraftType}）";
             ParamToView();
+            RefreshHeartbeatLamp();
+            timer_HeartbeatLamp.Start();
+        }
+
+        private void Form_DieCuttingCutPLC_FormClosed(object sender, FormClosedEventArgs e)
+        {
+            timer_HeartbeatLamp.Stop();
+            timer_HeartbeatLamp.Dispose();
+        }
+
+        private void timer_HeartbeatLamp_Tick(object sender, EventArgs e)
+        {
+            RefreshHeartbeatLamp();
+        }
+
+        /// <summary>两种机型共用同一份心跳状态：五金/激光的空闲心跳都会上报到 PLC心跳状态。</summary>
+        private void RefreshHeartbeatLamp()
+        {
+            if (Server == null || !Server.InitState)
+            {
+                SetHeartbeatLamp(Color.Gainsboro, "未连接", Color.DimGray);
+                return;
+            }
+
+            long last = Frame_Core.业务参数类.PLC心跳状态.LastSuccessMs;
+            if (last != _lastHeartbeatMs)
+            {
+                _lastHeartbeatMs = last;
+                _lastHeartbeatAt = DateTime.Now;
+                _heartbeatOn = !_heartbeatOn;
+                SetHeartbeatLamp(_heartbeatOn ? Color.SeaGreen : Color.LightGreen, "心跳正常", Color.Green);
+                return;
+            }
+
+            bool stale = _lastHeartbeatAt == DateTime.MinValue
+                || (DateTime.Now - _lastHeartbeatAt).TotalSeconds > 3
+                || Frame_Core.业务参数类.PLC心跳状态.IsTimedOut;
+            if (stale)
+            {
+                SetHeartbeatLamp(Color.Gainsboro, "无心跳", Color.DimGray);
+            }
+        }
+
+        private void SetHeartbeatLamp(Color color, string text, Color textColor)
+        {
+            panel_HeartbeatLamp.BackColor = color;
+            label_HeartbeatState.Text = text;
+            label_HeartbeatState.ForeColor = textColor;
         }
 
         public void ParamToView()
@@ -96,23 +149,33 @@ namespace Frame_Core
         private void btn_Save_Click(object sender, EventArgs e)
         {
             ViewToParam();
-            Server.m_pLCDevParam.Save();
+            if (!Server.m_pLCDevParam.Save())
+            {
+                MessageBox.Show("参数保存失败");
+                return;
+            }
+            // 热加载：连接字段变化才重连，仅超时变化不打断当前连接。
+            IPlcChannel channel = Project.Instance.ActivePlcChannel;
+            if (channel != null) channel.ApplyParams(Project.Instance);
+            RefreshHeartbeatLamp();
         }
 
 
         private void btn_connectPLC_Click(object sender, EventArgs e)
         {
-            // 手动连接也要带上五金端到端超时，否则会退回 HSL 默认的 5000/10000ms。
-            PLCDevParam_五金 five = Server.m_pLCDevParam as PLCDevParam_五金;
-            int timeoutMs = five == null ? 0 : Math.Max(50, five.EndToEndTimeoutMs);
-            Server.Connect(Server.m_pLCDevParam.IsConnect, Server.m_pLCDevParam.GetPLCType(), (CommunicationProtocolEnum)Server.m_pLCDevParam.ComType,
-                     Server.m_pLCDevParam.PLC_IP,  Server.m_pLCDevParam.DevPort, (emDataFormat) Server.m_pLCDevParam.nByteTrans,
-                     resultWriteTimeoutMs: timeoutMs);
+            // 先取界面值再连接，避免改完参数不点保存时仍用旧连接参数。
+            ViewToParam();
+            IPlcChannel channel = Project.Instance.ActivePlcChannel;
+            if (channel != null) channel.Connect(Project.Instance);
+            RefreshHeartbeatLamp();
         }
 
         private void btn_closePLC_Click(object sender, EventArgs e)
         {
-            Server.Disconnect();
+            IPlcChannel channel = Project.Instance.ActivePlcChannel;
+            if (channel != null) channel.Disconnect(Project.Instance);
+            else Server.Disconnect();
+            RefreshHeartbeatLamp();
         }
     }
 }
