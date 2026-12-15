@@ -1,4 +1,5 @@
-﻿using FrameCommunity;
+using FrameCommunity;
+using Frame_Core.业务类;
 using LogTool;
 using System;
 using System.Collections.Generic;
@@ -69,11 +70,14 @@ namespace Frame_Core
         private static object AlarmWrite_lock = new object();
         private static object AlarmWriteSize_lock = new object();
         private static object AlarmWriteDefect_lock = new object();
+        /// <summary>统一告警策略核：按 报警名+稳定作用域 判重/节流，消费端不再改写报警状态。</summary>
+        private static readonly AlertPolicyCore AlarmPolicy = new AlertPolicyCore();
 
         public static void Init()
         {
             try
             {
+                AlarmPolicy.ResetAll();
                 foreach (CameraEnum item in Enum.GetValues(typeof(CameraEnum)))
                 {
                     Alarm_SizeInfo[item] = new Dictionary<SizeEnum, StopAlarmInfo>();
@@ -81,7 +85,6 @@ namespace Frame_Core
                     {
                         Alarm_SizeInfo[item][item1] = new StopAlarmInfo()
                         {
-                            CurrentStopAlarmState = StopAlarmStateEnum.正常,
                             stopAlarmMessage = new StopAlarmMessage() { name = $"{item}-{item1}" }
                         };
                     }
@@ -94,7 +97,6 @@ namespace Frame_Core
                     {
                         Alarm_DefectInfo[item][item1] = new StopAlarmInfo()
                         {
-                            CurrentStopAlarmState = StopAlarmStateEnum.正常,
                             stopAlarmMessage = new StopAlarmMessage() { name = $"{item}-{item1}" }
                         };
                     }
@@ -105,7 +107,6 @@ namespace Frame_Core
                 {
                     Alarm_Info[item] = new StopAlarmInfo()
                     {
-                        CurrentStopAlarmState = StopAlarmStateEnum.正常,
                         stopAlarmMessage = new StopAlarmMessage() { name = $"{item}" }
                     };
                 }
@@ -194,86 +195,118 @@ namespace Frame_Core
             return stopAlarmMessage;
         }
 
+        /// <summary>报警身份 = 报警名 + 稳定作用域；作用域不能带帧号或变化数值。</summary>
+        public static string AlarmKey(AlarmName alarmName, string scope)
+        {
+            return string.IsNullOrEmpty(scope) ? alarmName.ToString() : alarmName.ToString() + "|" + scope;
+        }
 
         /// <summary>
-        /// 报警状态写入（显示报警）
+        /// 报警状态写入（兼容旧入口，默认同一故障周期只提醒一次）。
         /// </summary>
-        /// <param name="alarmName"></param>
-        /// <param name="state"></param>
         public static void AlarmWriteState(AlarmName alarmName, StopAlarmStateEnum stopAlarmStateEnum, string alarmStr)
         {
-            lock (AlarmWrite_lock)
+            if (stopAlarmStateEnum == StopAlarmStateEnum.正常)
             {
-                try
-                {
-                    if (stopAlarmStateEnum == StopAlarmStateEnum.正常)
-                    {
-                        return;
-                    }
-
-                    StopAlarmMessage alarmMessage = new StopAlarmMessage();
-                    alarmMessage.time = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss:fff");
-                    if (alarmMessage.name == "default" || alarmMessage.name == "") alarmMessage.name = alarmName.ToString();
-                    alarmMessage.describe = alarmStr;
-                    alarmMessage.StopAlarmState = stopAlarmStateEnum;
-
-                    if (Project.Instance.systemInfo.m_CurrentLanguageType != LanguageEnum.Chinese)
-                    {
-                        try
-                        {
-                            string str = LanguageProject.GetLangeuageAttribute(alarmName, Project.Instance.systemInfo.m_CurrentLanguageType);
-                            alarmMessage.currentLanguageName = str;
-                        }
-                        catch (Exception ex)
-                        {
-                            Log4netRecord.ErrorLog.Debug(alarmName.ToString(), ex);
-                        }
-                    }
-
-                    StopAlarmInfo alarmInfo = Alarm_Info[alarmName];
-
-                    if ((alarmInfo.CurrentStopAlarmState != StopAlarmStateEnum.停机) && (alarmMessage.StopAlarmState == StopAlarmStateEnum.停机))
-                    {
-                        m_qStopInfos.Enqueue(alarmMessage, Stop_quantity, true);
-                        alarmInfo.CurrentStopAlarmState = alarmMessage.StopAlarmState;
-                    }
-
-                    if ((alarmInfo.CurrentStopAlarmState == StopAlarmStateEnum.正常) && (alarmMessage.StopAlarmState == StopAlarmStateEnum.报警))
-                    {
-                        if (alarmInfo.CurrentStopAlarmState != alarmMessage.StopAlarmState)
-                        {
-                            m_qAlarmInfos.Enqueue(alarmMessage, Alarm_quantity, true);
-                        }
-                        alarmInfo.CurrentStopAlarmState = alarmMessage.StopAlarmState;
-                    }
-
-
-                }
-                catch (Exception ex)
-                {
-                    Log4netRecord.ErrorLog.Debug(ex + alarmName.ToString());
-                }
+                AlarmClear(alarmName, null);
+                return;
             }
+
+            StopAlarmMessage alarmMessage = new StopAlarmMessage();
+            alarmMessage.name = alarmName.ToString();
+            alarmMessage.describe = alarmStr;
+            alarmMessage.StopAlarmState = stopAlarmStateEnum;
+            ReportAlarm(alarmName, null, alarmMessage, AlertRepeatPolicy.Once, 0);
         }
 
         /// <summary>
-        /// 报警状态写入（显示报警）
+        /// 带稳定作用域与策略的报警入口。scope 为空表示该报警名只有一个实例；
+        /// 同项/同相机多次触发会合并，恢复时调用 AlarmClear 重新武装。
         /// </summary>
-        /// <param name="alarmName"></param>
-        /// <param name="state"></param>
+        public static void AlarmWriteState(AlarmName alarmName, string scope, StopAlarmStateEnum stopAlarmStateEnum,
+            string alarmStr, AlertRepeatPolicy policy, int throttleMs = 0)
+        {
+            if (stopAlarmStateEnum == StopAlarmStateEnum.正常)
+            {
+                AlarmClear(alarmName, scope);
+                return;
+            }
+
+            StopAlarmMessage alarmMessage = new StopAlarmMessage();
+            alarmMessage.name = string.IsNullOrEmpty(scope) ? alarmName.ToString() : alarmName.ToString() + "-" + scope;
+            alarmMessage.describe = alarmStr;
+            alarmMessage.StopAlarmState = stopAlarmStateEnum;
+            ReportAlarm(alarmName, scope, alarmMessage, policy, throttleMs);
+        }
+
+        /// <summary>
+        /// 报警状态写入（带来源的旧入口，灰度自适应等按来源区分、按时间窗提醒）。
+        /// </summary>
         public static void AlarmWriteState(AlarmName alarmName, string source, bool state, string alarmStr, bool isShowForm = true)
         {
+            if (!state)
+            {
+                AlarmClear(alarmName, source);
+                return;
+            }
+
+            StopAlarmMessage alarmMessage = new StopAlarmMessage();
+            alarmMessage.name = alarmName.ToString() + "-" + source;
+            alarmMessage.describe = alarmStr;
+            alarmMessage.StopAlarmState = StopAlarmStateEnum.停机;
+            // 逐帧计算的灰度类报警：同相机同类型 60 秒内只提醒一次。
+            ReportAlarm(alarmName, source, alarmMessage, AlertRepeatPolicy.Throttled, 60 * 1000);
+        }
+
+        /// <summary>带 StopAlarmMessage 模板的策略入口。</summary>
+        public static void AlarmWriteState(AlarmName alarmName, string scope, StopAlarmMessage stopAlarmMessage,
+            AlertRepeatPolicy policy, int throttleMs = 0)
+        {
+            if (stopAlarmMessage == null) return;
+            if (stopAlarmMessage.StopAlarmState == StopAlarmStateEnum.正常)
+            {
+                AlarmClear(alarmName, scope);
+                return;
+            }
+
+            StopAlarmMessage alarmMessage = stopAlarmMessage.Clone();
+            if (string.IsNullOrEmpty(alarmMessage.name) || alarmMessage.name == "default")
+                alarmMessage.name = string.IsNullOrEmpty(scope) ? alarmName.ToString() : alarmName.ToString() + "-" + scope;
+            ReportAlarm(alarmName, scope, alarmMessage, policy, throttleMs);
+        }
+
+        /// <summary>报警状态写入（兼容旧入口，按报警名每卷/每故障周期一次）。</summary>
+        public static void AlarmWriteState(AlarmName alarmName, StopAlarmMessage stopAlarmMessage)
+        {
+            if (stopAlarmMessage == null) return;
+            if (stopAlarmMessage.StopAlarmState == StopAlarmStateEnum.正常)
+            {
+                AlarmClear(alarmName, null);
+                return;
+            }
+
+            StopAlarmMessage alarmMessage = stopAlarmMessage.Clone();
+            if (string.IsNullOrEmpty(alarmMessage.name) || alarmMessage.name == "default")
+                alarmMessage.name = alarmName.ToString();
+            ReportAlarm(alarmName, null, alarmMessage, AlertRepeatPolicy.Once, 0);
+        }
+
+        private static void ReportAlarm(AlarmName alarmName, string scope, StopAlarmMessage alarmMessage,
+            AlertRepeatPolicy policy, int throttleMs)
+        {
             lock (AlarmWrite_lock)
             {
                 try
                 {
-                    if (!state) return;
+                    string key = AlarmKey(alarmName, scope);
+                    AlertPriority priority = alarmMessage.StopAlarmState == StopAlarmStateEnum.停机
+                        ? AlertPriority.Critical : AlertPriority.Error;
+                    AlertDecision decision = AlarmPolicy.Decide(key, policy, throttleMs, priority);
+                    if (!decision.Notify) return;
 
-                    StopAlarmMessage alarmMessage = new StopAlarmMessage();
                     alarmMessage.time = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss:fff");
-                    if (alarmMessage.name == "default" || alarmMessage.name == "") alarmMessage.name = alarmName.ToString() + "-" + source;
-                    alarmMessage.describe = alarmStr;
-                    alarmMessage.StopAlarmState = StopAlarmStateEnum.停机;
+                    if (string.IsNullOrEmpty(alarmMessage.name) || alarmMessage.name == "default")
+                        alarmMessage.name = alarmName.ToString();
 
                     if (Project.Instance.systemInfo.m_CurrentLanguageType != LanguageEnum.Chinese)
                     {
@@ -288,24 +321,10 @@ namespace Frame_Core
                         }
                     }
 
-                    StopAlarmInfo alarmInfo = Alarm_Info[alarmName];
-
-                    if ((alarmInfo.CurrentStopAlarmState != StopAlarmStateEnum.停机) && (alarmMessage.StopAlarmState == StopAlarmStateEnum.停机))
-                    {
+                    if (alarmMessage.StopAlarmState == StopAlarmStateEnum.停机)
                         m_qStopInfos.Enqueue(alarmMessage, Stop_quantity, true);
-                        alarmInfo.CurrentStopAlarmState = alarmMessage.StopAlarmState;
-                    }
-
-                    if ((alarmInfo.CurrentStopAlarmState == StopAlarmStateEnum.正常) && (alarmMessage.StopAlarmState == StopAlarmStateEnum.报警))
-                    {
-                        if (alarmInfo.CurrentStopAlarmState != alarmMessage.StopAlarmState)
-                        {
-                            m_qAlarmInfos.Enqueue(alarmMessage, Alarm_quantity, true);
-                        }
-                        alarmInfo.CurrentStopAlarmState = alarmMessage.StopAlarmState;
-                    }
-
-
+                    else
+                        m_qAlarmInfos.Enqueue(alarmMessage, Alarm_quantity, true);
                 }
                 catch (Exception ex)
                 {
@@ -313,83 +332,40 @@ namespace Frame_Core
                 }
             }
         }
+
+        /// <summary>故障解除：清掉该报警的提醒抑制，下次故障可重新弹。</summary>
+        public static void AlarmClear(AlarmName alarmName, string scope = null)
+        {
+            AlarmPolicy.Reset(AlarmKey(alarmName, scope));
+        }
+
+        /// <summary>换卷/开始膜卷/结束膜卷/清场：所有报警重新武装。</summary>
+        public static void AlarmResetAll()
+        {
+            AlarmPolicy.ResetAll();
+        }
+
         /// <summary>
-        /// 报警状态写入
+        /// 报警状态写入（旧尺寸报警入口；按 相机+尺寸枚举 作为稳定身份）。
         /// </summary>
-        /// <param name="alarmName"></param>
-        /// <param name="state"></param>
-        public static void AlarmWriteState(AlarmName alarmName, StopAlarmMessage stopAlarmMessage)
+        public static void AlarmWriteState(CameraEnum cameraEnum, SizeEnum alarmName, StopAlarmMessage stopAlarmMessage)
         {
             lock (AlarmWrite_lock)
             {
                 try
                 {
+                    if (stopAlarmMessage == null) return;
                     StopAlarmMessage alarmMessage = stopAlarmMessage.Clone();
                     alarmMessage.time = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss:fff");
-                    if (alarmMessage.name == "default" || alarmMessage.name == "") alarmMessage.name = alarmName.ToString();
+                    if (string.IsNullOrEmpty(alarmMessage.name) || alarmMessage.name == "default")
+                        alarmMessage.name = $"{cameraEnum}-{alarmName}";
 
-                    if (alarmMessage.StopAlarmState == StopAlarmStateEnum.正常)
-                    {
-                        return;
-                    }
+                    if (alarmMessage.StopAlarmState == StopAlarmStateEnum.正常) return;
 
-                    if (Project.Instance.systemInfo.m_CurrentLanguageType != LanguageEnum.Chinese)
-                    {
-                        try
-                        {
-                            string str = LanguageProject.GetLangeuageAttribute(alarmName, Project.Instance.systemInfo.m_CurrentLanguageType);
-                            alarmMessage.currentLanguageName = str;
-                        }
-                        catch (Exception ex)
-                        {
-                            Log4netRecord.ErrorLog.Debug(alarmName.ToString(), ex);
-                        }
-                    }
-
-                    StopAlarmInfo alarmInfo = Alarm_Info[alarmName];
-                    if ((alarmInfo.CurrentStopAlarmState != StopAlarmStateEnum.停机) && (alarmMessage.StopAlarmState == StopAlarmStateEnum.停机))
-                    {
-                        m_qStopInfos.Enqueue(alarmMessage, Stop_quantity, true);
-                        alarmInfo.CurrentStopAlarmState = alarmMessage.StopAlarmState;
-                    }
-
-                    if ((alarmInfo.CurrentStopAlarmState == StopAlarmStateEnum.正常) && (alarmMessage.StopAlarmState == StopAlarmStateEnum.报警))
-                    {
-                        if (alarmInfo.CurrentStopAlarmState != alarmMessage.StopAlarmState)
-                        {
-                            m_qAlarmInfos.Enqueue(alarmMessage, Alarm_quantity, true);
-                        }
-                        alarmInfo.CurrentStopAlarmState = alarmMessage.StopAlarmState;
-                    }
-
-                }
-                catch (Exception ex)
-                {
-                    Log4netRecord.ErrorLog.Debug(alarmName.ToString(), ex);
-                }
-            }
-        }
-
-
-        /// <summary>
-        /// 报警状态写入
-        /// </summary>
-        /// <param name="alarmName"></param>
-        /// <param name="state"></param>
-        public static void AlarmWriteState(CameraEnum cameraEnum, SizeEnum alarmName, StopAlarmMessage stopAlarmMessage)
-        {
-            lock (AlarmWriteSize_lock)
-            {
-                try
-                {
-                    StopAlarmMessage alarmMessage = stopAlarmMessage.Clone();
-                    alarmMessage.time = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss:fff");
-                    if (alarmMessage.name == "default" || alarmMessage.name == "") alarmMessage.name = $"{cameraEnum}-{alarmName}";
-
-                    if (alarmMessage.StopAlarmState == StopAlarmStateEnum.正常)
-                    {
-                        return;
-                    }
+                    AlertDecision decision = AlarmPolicy.Decide(
+                        "Size|" + cameraEnum + "|" + alarmName, AlertRepeatPolicy.Once, 0,
+                        alarmMessage.StopAlarmState == StopAlarmStateEnum.停机 ? AlertPriority.Critical : AlertPriority.Error);
+                    if (!decision.Notify) return;
 
                     if (Project.Instance.systemInfo.m_CurrentLanguageType != LanguageEnum.Chinese)
                     {
@@ -404,21 +380,10 @@ namespace Frame_Core
                         }
                     }
 
-                    StopAlarmInfo alarmInfo = Alarm_SizeInfo[cameraEnum][alarmName];
-                    if ((alarmInfo.CurrentStopAlarmState != StopAlarmStateEnum.停机) && (alarmMessage.StopAlarmState == StopAlarmStateEnum.停机))
-                    {
+                    if (alarmMessage.StopAlarmState == StopAlarmStateEnum.停机)
                         m_qStopInfos.Enqueue(alarmMessage, Stop_quantity, true);
-                        alarmInfo.CurrentStopAlarmState = alarmMessage.StopAlarmState;
-                    }
-
-                    if ((alarmInfo.CurrentStopAlarmState == StopAlarmStateEnum.正常) && (alarmMessage.StopAlarmState == StopAlarmStateEnum.报警))
-                    {
-                        if (alarmInfo.CurrentStopAlarmState != alarmMessage.StopAlarmState)
-                        {
-                            m_qAlarmInfos.Enqueue(alarmMessage, Alarm_quantity, true);
-                        }
-                        alarmInfo.CurrentStopAlarmState = alarmMessage.StopAlarmState;
-                    }
+                    else
+                        m_qAlarmInfos.Enqueue(alarmMessage, Alarm_quantity, true);
                 }
                 catch (Exception ex)
                 {
@@ -427,26 +392,27 @@ namespace Frame_Core
             }
         }
 
-
         /// <summary>
-        /// 报警状态写入
+        /// 报警状态写入（旧缺陷报警入口；按 相机+缺陷枚举 作为稳定身份）。
         /// </summary>
-        /// <param name="alarmName"></param>
-        /// <param name="state"></param> 
         public static void AlarmWriteState(CameraEnum cameraEnum, Defct1Enum alarmName, StopAlarmMessage stopAlarmMessage)
         {
-            lock (AlarmWriteDefect_lock)
+            lock (AlarmWrite_lock)
             {
                 try
                 {
+                    if (stopAlarmMessage == null) return;
                     StopAlarmMessage alarmMessage = stopAlarmMessage.Clone();
                     alarmMessage.time = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss:fff");
-                    if (alarmMessage.name == "default" || alarmMessage.name == "") alarmMessage.name = $"{cameraEnum}-{alarmName}";
+                    if (string.IsNullOrEmpty(alarmMessage.name) || alarmMessage.name == "default")
+                        alarmMessage.name = $"{cameraEnum}-{alarmName}";
 
-                    if (alarmMessage.StopAlarmState == StopAlarmStateEnum.正常)
-                    {
-                        return;
-                    }
+                    if (alarmMessage.StopAlarmState == StopAlarmStateEnum.正常) return;
+
+                    AlertDecision decision = AlarmPolicy.Decide(
+                        "Defect|" + cameraEnum + "|" + alarmName, AlertRepeatPolicy.Once, 0,
+                        alarmMessage.StopAlarmState == StopAlarmStateEnum.停机 ? AlertPriority.Critical : AlertPriority.Error);
+                    if (!decision.Notify) return;
 
                     if (Project.Instance.systemInfo.m_CurrentLanguageType != LanguageEnum.Chinese)
                     {
@@ -461,21 +427,10 @@ namespace Frame_Core
                         }
                     }
 
-                    StopAlarmInfo alarmInfo = Alarm_DefectInfo[cameraEnum][alarmName];
-                    if ((alarmInfo.CurrentStopAlarmState != StopAlarmStateEnum.停机) && (alarmMessage.StopAlarmState == StopAlarmStateEnum.停机))
-                    {
+                    if (alarmMessage.StopAlarmState == StopAlarmStateEnum.停机)
                         m_qStopInfos.Enqueue(alarmMessage, Stop_quantity, true);
-                        alarmInfo.CurrentStopAlarmState = alarmMessage.StopAlarmState;
-                    }
-
-                    if ((alarmInfo.CurrentStopAlarmState == StopAlarmStateEnum.正常) && (alarmMessage.StopAlarmState == StopAlarmStateEnum.报警))
-                    {
-                        if (alarmInfo.CurrentStopAlarmState != alarmMessage.StopAlarmState)
-                        {
-                            m_qAlarmInfos.Enqueue(alarmMessage, Alarm_quantity, true);
-                        }
-                        alarmInfo.CurrentStopAlarmState = alarmMessage.StopAlarmState;
-                    }
+                    else
+                        m_qAlarmInfos.Enqueue(alarmMessage, Alarm_quantity, true);
                 }
                 catch (Exception ex)
                 {
@@ -490,11 +445,6 @@ namespace Frame_Core
     /// </summary>
     public class StopAlarmInfo
     {
-        /// <summary>
-        /// 当前停机报警状态
-        /// </summary>
-        public StopAlarmStateEnum CurrentStopAlarmState = StopAlarmStateEnum.正常;
-
         /// <summary>
         /// 停机报警消息
         /// </summary>

@@ -69,7 +69,7 @@ namespace Mef_VisionFrame
             if (craft == null)
             {
                 // 没有工艺规则就不能证明产品合格：判 NG 并告警，不能静默给 OK
-                Frame_Core.业务类.五金模切告警.Raise(
+                Frame_Core.业务类.五金模切告警.RaiseOnce(
                     "缺陷工艺缺失_外观",
                     "外观配方缺失",
                     "外观工位未加载工艺配方，本片按 NG 结算。");
@@ -97,7 +97,7 @@ namespace Mef_VisionFrame
             CraftParam_五金模切 craft = Data.Craft;
             if (craft == null)
             {
-                Frame_Core.业务类.五金模切告警.Raise(
+                Frame_Core.业务类.五金模切告警.RaiseOnce(
                     "缺陷工艺缺失_尺寸",
                     "尺寸配方缺失",
                     "尺寸工位未加载工艺配方，本片按 NG 结算。");

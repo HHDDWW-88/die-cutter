@@ -293,9 +293,6 @@ namespace Mef_VisionFrame
             reason = null;
             try
             {
-                // 相机管理里可能被手动停采，开始膜卷前兜底恢复（幂等）
-                Project.Instance.M_CamParam.l_CameraDevs.StartGrabImage();
-
                 // 异常残留的发布器先停掉，避免第二份发布线程
                 if (!StopResultPublisher())
                 {
@@ -303,12 +300,16 @@ namespace Mef_VisionFrame
                     return false;
                 }
 
-                // 新卷开始：清掉上一卷遗留的告警窗/溢出抑制，再恢复仿真链路。
+                // 新卷开始：清掉上一卷遗留的告警窗/策略状态，再恢复仿真链路。
                 ClearOverflowAlertSuppression();
-                Frame_Core.业务类.AlertCenter.DismissAll();
+                Frame_Core.业务类.AlertCenter.ResetRun();
                 RestoreSimulationPlcLinkForNewRoll();
                 SubscribeFrameFailurePolicy();
                 ResetFailureStateForNewRun();
+
+                // 相机管理里可能被手动停采，开始膜卷前兜底恢复（幂等）；
+                // 放在告警复位之后，避免新卷相机启动告警被旧卷复位清掉。
+                Project.Instance.M_CamParam.l_CameraDevs.StartGrabImage();
 
                 if (!StartRun())
                 {
@@ -436,6 +437,7 @@ namespace Mef_VisionFrame
                 if (dev != null) dev.FailurePolicy.Reset();
 
                 五金模切告警.Dismiss(五金模切告警.故障暂停);
+                TJBJInfo.AlarmResetAll();
             }
             catch (Exception ex)
             {
@@ -460,6 +462,7 @@ namespace Mef_VisionFrame
                 }
 
                 五金模切告警.Dismiss(五金模切告警.故障暂停);
+                TJBJInfo.AlarmResetAll();
             }
             catch (Exception ex)
             {
@@ -774,7 +777,7 @@ namespace Mef_VisionFrame
 
             // 结束膜卷时先关掉所有告警窗，避免旧卷告警挡住下一次操作。
             ClearOverflowAlertSuppression();
-            Frame_Core.业务类.AlertCenter.DismissAll();
+            Frame_Core.业务类.AlertCenter.ResetRun();
             ResetFailureStateForNewRun();
 
             // 入口由调用方关闭；这里只关不开，防止清场失败后意外恢复进帧。

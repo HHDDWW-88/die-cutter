@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -51,7 +51,8 @@ namespace DevMgmt.Cameras.SDK
             }
             catch
             {
-                System.Windows.Forms.MessageBox.Show("线扫相机基础设置参数有误！");
+                Log4netRecord.ErrorLog.Error("线扫相机基础设置参数有误！");
+                DeviceAlertBridge.Report("相机初始化异常_DalsaCameraLink2", "相机初始化异常", "线扫相机基础设置参数有误！", DeviceAlertLevel.Error);
             }
         }
 

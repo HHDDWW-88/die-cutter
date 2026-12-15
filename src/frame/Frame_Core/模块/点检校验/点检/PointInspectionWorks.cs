@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using ViewROI3;
+using Frame_Core.业务类;
 
 namespace Frame_Core
 {
@@ -102,20 +103,25 @@ namespace Frame_Core
                     }
 
 
-                    //1分钟内不重复报警
-                    if (true/*intervalTimeExecute.GetWhetherToReachIntervalTime(60 * 1000)*/)
+                    // 未点检期间按节流窗口提醒；点检完成后解除抑制，下次到期重新弹。
+                    if (!GetSizePointInspectionResult())
                     {
-                        if (!GetSizePointInspectionResult())
-                        {
-                            //点检提示
-                            TJBJInfo.AlarmWriteState(AlarmName.已到点检时间请进行尺寸点检操作, StopAlarmStateEnum.报警, "");                         
-                        }
+                        TJBJInfo.AlarmWriteState(AlarmName.已到点检时间请进行尺寸点检操作, "点检提示", StopAlarmStateEnum.报警, "",
+                            AlertRepeatPolicy.Throttled, AlertThrottle.PeriodicReminderMs);
+                    }
+                    else
+                    {
+                        TJBJInfo.AlarmClear(AlarmName.已到点检时间请进行尺寸点检操作, "点检提示");
+                    }
 
-                        if (!GetDefectPointInspectionResult())
-                        {
-                            //点检提示
-                            TJBJInfo.AlarmWriteState(AlarmName.已到点检时间请进行缺陷点检操作, StopAlarmStateEnum.报警, "");
-                        }
+                    if (!GetDefectPointInspectionResult())
+                    {
+                        TJBJInfo.AlarmWriteState(AlarmName.已到点检时间请进行缺陷点检操作, "点检提示", StopAlarmStateEnum.报警, "",
+                            AlertRepeatPolicy.Throttled, AlertThrottle.PeriodicReminderMs);
+                    }
+                    else
+                    {
+                        TJBJInfo.AlarmClear(AlarmName.已到点检时间请进行缺陷点检操作, "点检提示");
                     }
                 }
             }

@@ -101,8 +101,9 @@ namespace Frame_Core
             }
             catch (Exception ee)
             {
-                System.Windows.MessageBox.Show(ee.ToString());
-                Log4netRecord.ErrorLog.Debug("初始化系统数据报错————\n" + ee.ToString());
+                Log4netRecord.ErrorLog.Error("初始化系统数据报错", ee);
+                Frame_Core.业务类.AlertCenter.RaiseOnce("设备初始化异常_PFT", "设备初始化异常",
+                    "初始化系统数据报错：" + ee.Message, Frame_Core.业务类.AlertPriority.Error);
                 return false;
             }
         }
@@ -3975,7 +3976,9 @@ namespace Frame_Core
             catch (Exception ex)
             {
                 Log4netRecord.ErrorLog.Error(ex);
-                System.Windows.MessageBox.Show(ex.ToString());
+                Frame_Core.业务类.AlertCenter.RaiseThrottled("灰度复位异常", "灰度复位异常",
+                    ex.Message, Frame_Core.业务类.AlertThrottle.DataFaultMs,
+                    Frame_Core.业务类.AlertPriority.Error);
             }
         }
         #endregion

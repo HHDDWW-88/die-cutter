@@ -59,7 +59,7 @@ namespace Mef_VisionFrame
 
             _body = new TextBox
             {
-                Text = request.Message,
+                Text = FormatBody(request),
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
@@ -97,7 +97,10 @@ namespace Mef_VisionFrame
             _retryButton.Click += (s, e) =>
             {
                 Action action = _request == null ? null : _request.Retry;
-                Close();          // 先关窗：失败会重新 Raise，不该叠一个旧窗
+                string key = _request == null ? null : _request.Key;
+                _closingFromCenter = true;   // 显式 Dismiss，FormClosed 不再重复确认
+                AlertCenter.Dismiss(key);    // 先解除抑制，重试失败才能重新弹
+                if (!IsDisposed) Close();
                 if (action != null) action();
             };
 
@@ -112,9 +115,10 @@ namespace Mef_VisionFrame
             {
                 lock (_sync) { _open.Remove(_key); }
 
-                // 程序侧关闭时不再回头 Dismiss，避免 Dismissed 事件反复关窗
+                // 用户关窗只算确认：Once/Throttled 仍在原故障周期内保持抑制；
+                // 程序侧关闭不再回调，避免 Dismissed 事件反复关窗。
                 if (!_closingFromCenter && _request != null)
-                    AlertCenter.Dismiss(_request.Key);
+                    AlertCenter.Acknowledge(_request.Key);
             };
 
             UpdatePriorityStyle();
@@ -247,9 +251,23 @@ namespace Mef_VisionFrame
         {
             _request = request;
             if (_caption.Text != request.Title) _caption.Text = request.Title;
-            if (_body.Text != request.Message) _body.Text = request.Message;
+            string body = FormatBody(request);
+            if (_body.Text != body) _body.Text = body;
             _retryButton.Visible = request.Retry != null;
             UpdatePriorityStyle();
+        }
+
+        /// <summary>重复事件只累计计数，下次通知/重开窗口时显示，避免逐帧刷新界面。</summary>
+        private static string FormatBody(AlertRequest request)
+        {
+            if (request == null) return "";
+            string message = request.Message ?? "";
+            if (request.Occurrences > 1)
+            {
+                message += "\r\n\r\n累计 " + request.Occurrences + " 次，最近 "
+                    + request.LastOccurredAt.ToString("HH:mm:ss");
+            }
+            return message;
         }
 
         private void UpdatePriorityStyle()

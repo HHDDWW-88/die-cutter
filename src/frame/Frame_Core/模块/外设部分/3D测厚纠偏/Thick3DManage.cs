@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -103,10 +103,18 @@ namespace Frame_Core
                     {
                         TJBJInfo.AlarmWriteState(AlarmName.纠偏超最大值报警个数, StopAlarmStateEnum.停机, $"当前纠偏值为{value}");
                     }
+                    else
+                    {
+                        TJBJInfo.AlarmClear(AlarmName.纠偏超最大值报警个数);
+                    }
 
                     if (JPSameErrJudge(value))
                     {
                         TJBJInfo.AlarmWriteState(AlarmName.纠偏量超同符号报警个数, StopAlarmStateEnum.停机, $"当前纠偏值为{value}");
+                    }
+                    else
+                    {
+                        TJBJInfo.AlarmClear(AlarmName.纠偏量超同符号报警个数);
                     }
                 }
                 Dealvalue = value;

@@ -1,6 +1,7 @@
 using Frame_Core;
 using LogTool;
 using System.Collections.Generic;
+using Frame_Core.业务类;
 
 namespace Mef_VisionFrame
 {
@@ -207,8 +208,11 @@ namespace Mef_VisionFrame
         {
             if (!alarmEnabled && !stopEnabled) return;
             string detail = $"{source}-{name}_连续待检：当前个数{count} > 设定个数{threshold}";
-            TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机,
-                stopEnabled ? StopAlarmStateEnum.停机 : StopAlarmStateEnum.报警, detail);
+            string scope = source + "|" + name + "|连续待检";
+            if (stopEnabled)
+                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, scope, StopAlarmStateEnum.停机, detail, AlertRepeatPolicy.Once);
+            else
+                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, scope, StopAlarmStateEnum.报警, detail, AlertRepeatPolicy.Throttled, AlertThrottle.DataFaultMs);
         }
 
         /// <summary>换卷 / 复位 / 清数据时清空：连续计数跨卷没有意义。</summary>

@@ -15,6 +15,7 @@ using NPOI.SS.Formula.Functions;
 using static log4net.Appender.RollingFileAppender;
 using System.Threading;
 using HslCommunication.Core.Device;
+using Frame_Core.业务类;
 
 namespace Frame_Core
 {
@@ -189,8 +190,15 @@ namespace Frame_Core
                 networkDeviceBase.Port = port;
                 networkDeviceBase.ByteTransform.DataFormat = (HslCommunication.Core.DataFormat)dataFormat;
                 OperateResult connect = networkDeviceBase.ConnectServer();
-                if (connect.IsSuccess) InitState = true;
-                else InitState = false;
+                if (connect.IsSuccess)
+                {
+                    InitState = true;
+                    TJBJInfo.AlarmClear(AlarmName.主设备连接失败);
+                }
+                else
+                {
+                    InitState = false;
+                }
 
             }
             catch (Exception ex)

@@ -1,4 +1,4 @@
-﻿using DevMgmt.Light.SDK;
+using DevMgmt.Light.SDK;
 using FrameCommunity;
 using FrameCommunity.错误代码;
 using LogTool;
@@ -30,7 +30,8 @@ namespace DevMgmt.Light.Models
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                Log4netRecord.ErrorLog.Error(ex);
+                DeviceAlertBridge.Report("光源操作异常", "光源操作失败", ex.Message, DeviceAlertLevel.Error, DeviceAlertMode.Throttled, 60000);
                 Log4netRecord.ErrorLog.Error(ex);
             }
         }
@@ -52,7 +53,8 @@ namespace DevMgmt.Light.Models
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                Log4netRecord.ErrorLog.Error(ex);
+                DeviceAlertBridge.Report("光源操作异常", "光源操作失败", ex.Message, DeviceAlertLevel.Error, DeviceAlertMode.Throttled, 60000);
                 Log4netRecord.ErrorLog.Error(ex);
             }
         }
@@ -65,13 +67,13 @@ namespace DevMgmt.Light.Models
         {
             if (Dev == null)
             {
-                ErrorWorks.ErrorMessageShow("cameraDev", ErrorWorks.GetErrorInfo((uint)ErrorCodeEnum.参数为空));
+                DeviceAlertBridge.Report("光源参数异常_cameraDev", "光源参数异常", "光源参数为空(cameraDev)", DeviceAlertLevel.Error);
                 return;
             }
 
             if (Dev.LightControllerParameter == null)
             {
-                ErrorWorks.ErrorMessageShow("CameraParameter", ErrorWorks.GetErrorInfo((uint)ErrorCodeEnum.参数为空));
+                DeviceAlertBridge.Report("光源参数异常_CameraParameter", "光源参数异常", "光源参数为空(CameraParameter)", DeviceAlertLevel.Error);
                 return;
             }
 
@@ -216,14 +218,15 @@ namespace DevMgmt.Light.Models
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                Log4netRecord.ErrorLog.Error(ex);
+                DeviceAlertBridge.Report("光源操作异常", "光源操作失败", ex.Message, DeviceAlertLevel.Error, DeviceAlertMode.Throttled, 60000);
                 Log4netRecord.ErrorLog.Error(ex);
                 Dev.ConnStatus = false;
                 return;
             }
 
             // 不支持的相机类型
-            ErrorWorks.ErrorMessageShow($"{modelTypeEnum}", ErrorWorks.GetErrorInfo((uint)ErrorCodeEnum.不支持此相机类型));
+            DeviceAlertBridge.Report("光源参数异常_" + modelTypeEnum, "光源参数异常", "不支持此光源类型：" + modelTypeEnum, DeviceAlertLevel.Error);
             return;
         }
 
@@ -245,7 +248,8 @@ namespace DevMgmt.Light.Models
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                Log4netRecord.ErrorLog.Error(ex);
+                DeviceAlertBridge.Report("光源操作异常", "光源操作失败", ex.Message, DeviceAlertLevel.Error, DeviceAlertMode.Throttled, 60000);
                 Log4netRecord.ErrorLog.Error(ex);
             }
         }

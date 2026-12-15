@@ -66,6 +66,8 @@ namespace MetalRunHarness
             TestFrameTimingBreakdown();
             TestOrchestratorGrid();
             TestAlertCenterPriority();
+            TestAlertPolicyCore();
+            TestAlertCenterPolicies();
             TestCalibrationMatrixValidator();
             TestKeyedRateLimiter();
             TestFrameOutcomeScope();
@@ -288,6 +290,100 @@ namespace MetalRunHarness
             {
                 AlertCenter.Raised -= handler;
                 AlertCenter.DismissAll();
+            }
+        }
+
+        private static void TestAlertPolicyCore()
+        {
+            long now = 1000;
+            AlertPolicyCore core = new AlertPolicyCore(() => now, 8);
+
+            // Once：同周期只提醒一次，确认不解除，Reset 后重新武装，优先级升级可重新提醒
+            AlertDecision d = core.Decide("once", AlertRepeatPolicy.Once, 0, AlertPriority.Warning);
+            Check(d.Notify && d.Occurrences == 1, "Policy Once 首次提醒");
+            now += 100;
+            d = core.Decide("once", AlertRepeatPolicy.Once, 0, AlertPriority.Warning);
+            Check(!d.Notify && d.Occurrences == 2, "Policy Once 同周期抑制并累计次数");
+            core.Acknowledge("once");
+            d = core.Decide("once", AlertRepeatPolicy.Once, 0, AlertPriority.Warning);
+            Check(!d.Notify, "Policy Once 用户确认后仍抑制");
+            d = core.Decide("once", AlertRepeatPolicy.Once, 0, AlertPriority.Error);
+            Check(d.Notify && d.IsUpdate, "Policy Once 优先级升级重新提醒");
+            core.Reset("once");
+            d = core.Decide("once", AlertRepeatPolicy.Once, 0, AlertPriority.Warning);
+            Check(d.Notify && d.Occurrences == 1, "Policy Once Reset 后重新武装");
+
+            // Throttled：窗口内抑制、窗口外提醒
+            now = 1000;
+            d = core.Decide("thr", AlertRepeatPolicy.Throttled, 1000, AlertPriority.Warning);
+            Check(d.Notify, "Policy Throttled 首次提醒");
+            now = 1500;
+            d = core.Decide("thr", AlertRepeatPolicy.Throttled, 1000, AlertPriority.Warning);
+            Check(!d.Notify && d.Occurrences == 2, "Policy Throttled 窗口内抑制并累计");
+            now = 2000;
+            d = core.Decide("thr", AlertRepeatPolicy.Throttled, 1000, AlertPriority.Warning);
+            Check(d.Notify && !d.IsUpdate && d.Occurrences == 3, "Policy Throttled 窗口外向再次提醒");
+            core.Acknowledge("thr");
+            now = 2500;
+            d = core.Decide("thr", AlertRepeatPolicy.Throttled, 1000, AlertPriority.Warning);
+            Check(!d.Notify, "Policy Throttled 确认后窗口内仍抑制");
+            now = 3000;
+            d = core.Decide("thr", AlertRepeatPolicy.Throttled, 1000, AlertPriority.Warning);
+            Check(d.Notify && d.Occurrences == 5, "Policy Throttled 确认后窗口外仍可提醒");
+
+            // Repeatable：窗口未关去重，确认后下一次事件重新提醒
+            now = 5000;
+            d = core.Decide("rep", AlertRepeatPolicy.Repeatable, 0, AlertPriority.Warning);
+            Check(d.Notify, "Policy Repeatable 首次提醒");
+            d = core.Decide("rep", AlertRepeatPolicy.Repeatable, 0, AlertPriority.Warning);
+            Check(!d.Notify && d.Occurrences == 2, "Policy Repeatable 未确认同 key 合并");
+            core.Acknowledge("rep");
+            d = core.Decide("rep", AlertRepeatPolicy.Repeatable, 0, AlertPriority.Warning);
+            Check(d.Notify && !d.IsUpdate, "Policy Repeatable 确认后下一次事件重新提醒");
+
+            core.ResetAll();
+            Check(core.TotalCount("rep") == 0, "Policy ResetAll 清空计数");
+        }
+
+        private static void TestAlertCenterPolicies()
+        {
+            AlertCenter.DismissAll();
+            long now = 10000;
+            AlertCenter.PolicyCore = new AlertPolicyCore(() => now);
+            int raised = 0;
+            Action<AlertRequest, bool> handler = delegate { raised++; };
+            AlertCenter.Raised += handler;
+            try
+            {
+                AlertCenter.RaiseOnce("p_once", "标题", "正文", AlertPriority.Error);
+                Check(raised == 1, "AlertCenter RaiseOnce 首次提醒");
+                AlertCenter.Acknowledge("p_once");
+                Check(AlertCenter.Snapshot().Count == 0, "AlertCenter 确认后 Snapshot 不再显示");
+                AlertCenter.RaiseOnce("p_once", "标题", "正文", AlertPriority.Error);
+                Check(raised == 1, "AlertCenter RaiseOnce 关窗后同一周期不重弹");
+                AlertCenter.Dismiss("p_once");
+                AlertCenter.RaiseOnce("p_once", "标题", "正文", AlertPriority.Error);
+                Check(raised == 2, "AlertCenter RaiseOnce Dismiss 后重新提醒");
+
+                AlertCenter.RaiseThrottled("p_thr", "标题", "正文", 1000, AlertPriority.Warning);
+                Check(raised == 3, "AlertCenter RaiseThrottled 首次提醒");
+                now += 500;
+                AlertCenter.RaiseThrottled("p_thr", "标题", "正文", 1000, AlertPriority.Warning);
+                Check(raised == 3, "AlertCenter RaiseThrottled 窗口内不重弹");
+                AlertRequest thr = AlertCenter.Snapshot().Find(x => x.Key == "p_thr");
+                Check(thr != null && thr.Occurrences == 2, "AlertCenter Throttled 窗口内累计次数");
+                now += 1000;
+                AlertCenter.RaiseThrottled("p_thr", "标题", "正文", 1000, AlertPriority.Warning);
+                Check(raised == 4, "AlertCenter RaiseThrottled 窗口外再次提醒");
+
+                AlertCenter.ResetRun();
+                Check(AlertCenter.Snapshot().Count == 0, "AlertCenter ResetRun 清空告警");
+            }
+            finally
+            {
+                AlertCenter.Raised -= handler;
+                AlertCenter.DismissAll();
+                AlertCenter.PolicyCore = new AlertPolicyCore();
             }
         }
 

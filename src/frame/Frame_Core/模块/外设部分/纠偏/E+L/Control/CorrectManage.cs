@@ -1,4 +1,4 @@
-﻿using LogTool;
+using LogTool;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -88,6 +88,7 @@ namespace Frame_Core
                 }
                 if (initState)
                 {
+                    TJBJInfo.AlarmClear(AlarmName.纠偏器连接失败);
                     //InitSendReadThread();
                 }
 

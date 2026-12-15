@@ -1,4 +1,4 @@
-﻿using DevMgmt.Light.Models;
+using DevMgmt.Light.Models;
 using Frame_Core;
 using FrameCommunity;
 using LogTool;
@@ -49,86 +49,21 @@ namespace Mef_VisionFrame
         }
 
 
+        /// <summary>
+        /// 只消费 TJBJInfo 已接受的报警事件：不再扫描/改写报警状态，
+        /// 去重与节流已由 TJBJInfo 内的 AlertPolicyCore 完成，持续故障不会每拍重复入队。
+        /// </summary>
         public void StopAlarm()
         {
             try
             {
-                if (thd_StopAlarm.ExecuteTime > 20)
-                {
-
-                }
-
-                StopAlarmInfo stopInfo = TJBJInfo.Alarm_Info.FirstOrDefault(p => p.Value.CurrentStopAlarmState == StopAlarmStateEnum.停机).Value;
-                StopAlarmInfo alarmInfo = TJBJInfo.Alarm_Info.FirstOrDefault(p => p.Value.CurrentStopAlarmState == StopAlarmStateEnum.报警).Value;
-
-                StopAlarmInfo stopSizeInfo = TJBJInfo.Alarm_SizeInfo.SelectMany(p => p.Value.Values).FirstOrDefault(q => q.CurrentStopAlarmState == StopAlarmStateEnum.停机);
-                StopAlarmInfo alarmSizeInfo = TJBJInfo.Alarm_SizeInfo.SelectMany(p => p.Value.Values).FirstOrDefault(q => q.CurrentStopAlarmState == StopAlarmStateEnum.报警);
-
-                StopAlarmInfo stopDefectInfo = TJBJInfo.Alarm_DefectInfo.SelectMany(p => p.Value.Values).FirstOrDefault(q => q.CurrentStopAlarmState == StopAlarmStateEnum.停机);
-                StopAlarmInfo alarmDefectInfo = TJBJInfo.Alarm_DefectInfo.SelectMany(p => p.Value.Values).FirstOrDefault(q => q.CurrentStopAlarmState == StopAlarmStateEnum.报警);
-
-
-                //发送停机报警
-                if (stopInfo != null || stopSizeInfo != null || stopDefectInfo != null)
-                {
-                    string message = "";
-                    if (stopInfo != null) { stopInfo.CurrentStopAlarmState = StopAlarmStateEnum.正常; message = stopInfo.stopAlarmMessage.describe; }
-                    if (stopSizeInfo != null) { stopSizeInfo.CurrentStopAlarmState = StopAlarmStateEnum.正常; message = stopSizeInfo.stopAlarmMessage.describe; }
-                    if (stopDefectInfo != null) { stopDefectInfo.CurrentStopAlarmState = StopAlarmStateEnum.正常; message = stopDefectInfo.stopAlarmMessage.describe; }
-
-                    ProjectFactory.F_Server?.WorkServerBase?.SendStopAlarm(message);
-                    ProjectFactory.F_Server?.WorkServerBase?.SendStopAlarm(30);
-
-                }
-                if (alarmInfo != null || alarmSizeInfo != null || alarmDefectInfo != null)
-                {
-                    string message = "";
-                    if (alarmInfo != null) { alarmInfo.CurrentStopAlarmState = StopAlarmStateEnum.正常; message = alarmInfo.stopAlarmMessage.describe; }
-                    if (alarmSizeInfo != null) { alarmSizeInfo.CurrentStopAlarmState = StopAlarmStateEnum.正常; message = alarmSizeInfo.stopAlarmMessage.describe; }
-                    if (alarmDefectInfo != null) { alarmDefectInfo.CurrentStopAlarmState = StopAlarmStateEnum.正常; message = alarmDefectInfo.stopAlarmMessage.describe; }
-
-                    ProjectFactory.F_Server?.WorkServerBase?.SendStopAlarm(message);
-                    ProjectFactory.F_Server?.WorkServerBase?.SendStopAlarm(30);
-                }
-
                 List<StopAlarmMessage> stopMessages = TJBJInfo.m_qStopInfos.DequeueAll();
                 List<StopAlarmMessage> alarmMessages = TJBJInfo.m_qAlarmInfos.DequeueAll();
 
-                //保存报警停机日志、显示报警停机日志、添加弹窗显示队列
-                if (stopMessages != null)
-                {
-                    string str = "Stop";
-                    List<string> tempInfoList = new List<string>();
-                    for (int i = 0; i < stopMessages.Count; i++)
-                    {
-                        string tempInfo = $"[{stopMessages[i].time}-{str}]-[{stopMessages[i].name}--{stopMessages[i].currentLanguageName}]" + "---" + $"[{stopMessages[i].describe}]";
-                        tempInfoList.Add(tempInfo);
-                        AddShowStopAlarmInfo(stopMessages[i]);
-                        MessageNotify.AddStopAlarm(stopMessages[i]);
-                    }
-                    if (tempInfoList.Count > 0)
-                    {
-                        TJBJInfo.fileOperationINI.Write_SendLog_ini(TJBJInfo.TJBJInfoPath, tempInfoList, "\r\n");
-                    }
-                }
-                if (alarmMessages != null)
-                {
-                    string str = "Alarm";
-                    List<string> tempInfoList = new List<string>();
-                    for (int i = 0; i < alarmMessages.Count; i++)
-                    {
-                        string tempInfo = $"[{alarmMessages[i].time}-{str}]-[{alarmMessages[i].name}--{alarmMessages[i].currentLanguageName}]" + "---" + $"[{alarmMessages[i].describe}]";
-                        tempInfoList.Add(tempInfo);
-                        AddShowStopAlarmInfo(alarmMessages[i]);
-                        MessageNotify.AddStopAlarm(alarmMessages[i]);
-                    }
-                    if (tempInfoList.Count > 0)
-                    {
-                        TJBJInfo.fileOperationINI.Write_SendLog_ini(TJBJInfo.TJBJInfoPath, tempInfoList, "\r\n");
-                    }
-                }
+                DrainAcceptedAlarms(stopMessages, "Stop");
+                DrainAcceptedAlarms(alarmMessages, "Alarm");
 
-                //弹窗显示
+                // 弹窗显示（保持原有串行模态确认）
                 if (!ShowStopAlarm_Flag)
                 {
                     if (stopAlarmMessageShow.Count > 0)
@@ -151,12 +86,39 @@ namespace Mef_VisionFrame
                                 break;
                         }
                     }
-
                 }
             }
             catch (Exception ex)
             {
                 Log4netRecord.ErrorLog.Error(ex);
+            }
+        }
+
+        /// <summary>处理一批已接受报警：发送停机报警、写停机报警日志、进报警页与弹窗队列。</summary>
+        private void DrainAcceptedAlarms(List<StopAlarmMessage> messages, string kind)
+        {
+            if (messages == null || messages.Count == 0) return;
+
+            List<string> tempInfoList = new List<string>();
+            for (int i = 0; i < messages.Count; i++)
+            {
+                StopAlarmMessage message = messages[i];
+                if (message == null) continue;
+
+                string tempInfo = $"[{message.time}-{kind}]-[{message.name}--{message.currentLanguageName}]" + "---" + $"[{message.describe}]";
+                tempInfoList.Add(tempInfo);
+
+                // 原逻辑每处理一条停机/报警都会通知主设备；保持同等副作用。
+                ProjectFactory.F_Server?.WorkServerBase?.SendStopAlarm(message.describe);
+                ProjectFactory.F_Server?.WorkServerBase?.SendStopAlarm(30);
+
+                AddShowStopAlarmInfo(message);
+                MessageNotify.AddStopAlarm(message);
+            }
+
+            if (tempInfoList.Count > 0)
+            {
+                TJBJInfo.fileOperationINI.Write_SendLog_ini(TJBJInfo.TJBJInfoPath, tempInfoList, "\r\n");
             }
         }
 

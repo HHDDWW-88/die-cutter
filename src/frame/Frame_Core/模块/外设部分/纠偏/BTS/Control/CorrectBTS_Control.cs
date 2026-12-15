@@ -1,4 +1,4 @@
-﻿using LogTool;
+using LogTool;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -80,7 +80,8 @@ namespace Frame_Core
                         break;
 
                 }
-
+                if (initState) TJBJInfo.AlarmClear(AlarmName.纠偏器连接失败);
+                else TJBJInfo.AlarmClear(AlarmName.纠偏器工作模式异常);
 
             }
             catch (Exception ex)
@@ -148,6 +149,7 @@ namespace Frame_Core
                         TJBJInfo.AlarmWriteState(AlarmName.纠偏器工作模式异常, new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, describe = "请检查纠偏器工作模式是否为“自动”" });                     
                         return false;
                     }
+                    TJBJInfo.AlarmClear(AlarmName.纠偏器工作模式异常);
                     return true;
                 }
                 else

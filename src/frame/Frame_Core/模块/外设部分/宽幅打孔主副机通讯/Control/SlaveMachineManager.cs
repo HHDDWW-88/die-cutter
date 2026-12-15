@@ -9,6 +9,7 @@ using FrameCommunity;
 using HalconDotNet;
 
 using LogTool;
+using Frame_Core.业务类;
 
 namespace Frame_Core
 {
@@ -108,7 +109,7 @@ namespace Frame_Core
                 }
                 if (initState)
                 {
-
+                    TJBJInfo.AlarmClear(AlarmName.副机有硬件连接异常);
                 }
 
             }

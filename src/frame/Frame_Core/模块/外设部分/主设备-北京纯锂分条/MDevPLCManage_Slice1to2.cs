@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -12,6 +12,7 @@ using HslCommunication.Robot.EFORT;
 using LogTool;
 using NPOI.SS.Formula.Functions;
 using NPOI.XSSF.Streaming.Values;
+using Frame_Core.业务类;
 
 namespace Frame_Core
 {
@@ -137,8 +138,15 @@ namespace Frame_Core
                 Disconnect();
                 networkDeviceBase = new OmronFinsNet(ip, port);
                 OperateResult connect = networkDeviceBase.ConnectServer();
-                if (connect.IsSuccess) InitState = true;
-                else InitState = false;
+                if (connect.IsSuccess)
+                {
+                    InitState = true;
+                    TJBJInfo.AlarmClear(AlarmName.主设备连接失败);
+                }
+                else
+                {
+                    InitState = false;
+                }
 
             }
             catch (Exception ex)

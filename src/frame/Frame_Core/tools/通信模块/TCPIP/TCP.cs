@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -56,7 +56,6 @@ namespace Frame_Core
                 log4net.ILog LogDebug = log4net.LogManager.GetLogger("Debug");
                 log4net.Config.XmlConfigurator.Configure();
                 LogDebug.Error(ex);
-                System.Windows.Forms.MessageBox.Show(ex.Message);
             }
             return bool_Connect_Plc;
         }

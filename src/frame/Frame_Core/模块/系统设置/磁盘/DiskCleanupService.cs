@@ -1,10 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Frame_Core.业务类;
 
 namespace Frame_Core
 {
@@ -175,6 +176,7 @@ namespace Frame_Core
 
             if (reachedTarget)
             {
+                try { TJBJInfo.AlarmClear(AlarmName.磁盘报警, root); } catch { }
                 MessageNotify.AddDebugLog($"【磁盘清理】完成：清理 {cleanedDirs} 个日期目录、删除 {deletedFiles} 张图、跳过待检目录 {skippedReviewDirs} 个，使用率 {(used < 0 ? "未知" : used.ToString("F2") + "%")}");
                 return false;
             }
@@ -457,8 +459,9 @@ namespace Frame_Core
             try
             {
                 int pending = PendingReviewLedger.CountUnresolvedUnderRoot(root);
-                TJBJInfo.AlarmWriteState(AlarmName.磁盘报警, StopAlarmStateEnum.报警,
-                    $"磁盘使用率仍为 {usedText}。未处置待检 {pending} 条，待检图不会自动清理，请尽快人工复检；清理服务将在 {options.NoProgressBackoffMinutes} 分钟后重试。");
+                TJBJInfo.AlarmWriteState(AlarmName.磁盘报警, root, StopAlarmStateEnum.报警,
+                    $"磁盘使用率仍为 {usedText}。未处置待检 {pending} 条，待检图不会自动清理，请尽快人工复检；清理服务将在 {options.NoProgressBackoffMinutes} 分钟后重试。",
+                    AlertRepeatPolicy.Throttled, AlertThrottle.DiskReminderMs);
             }
             catch (Exception ex)
             {

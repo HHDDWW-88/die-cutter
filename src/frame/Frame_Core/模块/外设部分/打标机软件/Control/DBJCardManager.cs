@@ -1,4 +1,4 @@
-﻿using Frame_Core;
+using Frame_Core;
 using FrameCommunity;
 using HalconDotNet;
 
@@ -17,6 +17,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 using static System.Windows.Forms.VisualStyles.VisualStyleElement.ToolTip;
+using Frame_Core.业务类;
 
 namespace Frame_Core
 {
@@ -146,6 +147,7 @@ namespace Frame_Core
                 }
                 if (initState)
                 {
+                    TJBJInfo.AlarmClear(AlarmName.打标机软件连接失败);
                     SendAutoDB(dBJCardParam.AutoDB);
                     Thread.Sleep(3);
                     SendCCDREBOOTSignal();

@@ -142,7 +142,7 @@ namespace Mef_VisionFrame
                 return;
             }
 
-            Frame_Core.业务类.五金模切告警.Raise(
+            Frame_Core.业务类.五金模切告警.RaiseOnce(
                 Frame_Core.业务类.五金模切告警.帧结算异常,
                 "帧结算异常",
                 $"帧 {frameId} 未产生结论（{reason}），已按 NG 回传。",

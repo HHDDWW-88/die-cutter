@@ -327,6 +327,9 @@ namespace Frame_Core
                             return;
                         }
 
+                        // 成功取图即恢复：下次来源再异常可再提醒一次
+                        Frame_Core.业务类.AlertCenter.Dismiss("图像来源为空_" + strCamreaName);
+                        Frame_Core.业务类.AlertCenter.Dismiss("图像来源异常_" + strCamreaName);
                         if (TryAssignFrameId(InfoImgInfo))
                         {
                             alreadyDealGrabImage.Enqueue(InfoImgInfo);
@@ -336,7 +339,7 @@ namespace Frame_Core
                     else
                     {
                         // 回调线程不能用模态框：无人值守时会永久阻塞取图链
-                        Frame_Core.业务类.AlertCenter.Raise(
+                        Frame_Core.业务类.AlertCenter.RaiseOnce(
                             "图像来源为空_" + strCamreaName, "图像来源为空",
                             strCamreaName + "图像来源为空",
                             Frame_Core.业务类.AlertPriority.Error);
@@ -344,7 +347,7 @@ namespace Frame_Core
                 }
                 catch (Exception ee)
                 {
-                    Frame_Core.业务类.AlertCenter.Raise(
+                    Frame_Core.业务类.AlertCenter.RaiseOnce(
                         "图像来源异常_" + strCamreaName, "图像来源异常",
                         strCamreaName + "图像来源为空:" + ee,
                         Frame_Core.业务类.AlertPriority.Error);

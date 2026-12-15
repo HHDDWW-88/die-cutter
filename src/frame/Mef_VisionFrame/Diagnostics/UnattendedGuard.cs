@@ -1,4 +1,5 @@
 using Frame_Core;
+using Frame_Core.业务类;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -53,14 +54,21 @@ namespace Mef_VisionFrame.Diagnostics
                 return;
             }
 
+            // 自动模式无人值守：按异常签名 60 秒内只提示一次，不反复弹模态框；
+            // 崩溃详情始终已写入独立 Crash 日志与 AppLog。
             try
             {
-                using (ThreadExceptionDialog dialog = new ThreadExceptionDialog(e.Exception))
-                    dialog.ShowDialog();
+                string signature = (e.Exception.GetType().FullName ?? "Exception") + "|"
+                    + (e.Exception.TargetSite == null ? "" :
+                        (e.Exception.TargetSite.DeclaringType == null ? "" : e.Exception.TargetSite.DeclaringType.FullName)
+                        + "." + e.Exception.TargetSite.Name);
+                AlertCenter.RaiseThrottled("UI线程异常_" + signature, "UI线程异常",
+                    e.Exception.GetType().Name + "：" + e.Exception.Message,
+                    AlertThrottle.DataFaultMs, AlertPriority.Error);
             }
             catch
             {
-                // 连异常对话框都失败时不再制造第二层异常
+                // 告警通道自身异常不能制造第二层异常
             }
         }
 

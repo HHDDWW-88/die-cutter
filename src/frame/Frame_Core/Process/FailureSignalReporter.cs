@@ -141,7 +141,7 @@ namespace Frame_Core
             lock (_sync) { _alertKeys.Add(key); }
             try
             {
-                AlertCenter.Raise(key, string.IsNullOrEmpty(title) ? "模块失败" : title,
+                AlertCenter.RaiseOnce(key, string.IsNullOrEmpty(title) ? "模块失败" : title,
                     message ?? "", AlertPriority.Error);
             }
             catch

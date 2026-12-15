@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Diagnostics;
 using System.Threading;
+using Frame_Core.业务类;
 
 namespace Frame_Core
 {
@@ -135,6 +136,8 @@ namespace Frame_Core
                             double usedPercent = 100.0 - Percent;
                             // 上限固定不超过 90%，防止旧配置里的更大值绕过清理阈值
                             int limitPercent = Math.Min(Math.Max(Project.Instance.driveParameter.DriveCapacityLimit, 1), 90);
+                            // 迟滞复位：回落到清理目标以下才允许下次超限重新弹，避免阈值附近震荡刷屏
+                            double rearmPercent = Math.Min(limitPercent, Math.Max(1, Project.Instance.driveParameter.CleanupTargetPercent));
                             if (usedPercent >= limitPercent)
                             {
                                 if (!Project.Instance.driveParameter.IsShowedWarning)
@@ -152,19 +155,22 @@ namespace Frame_Core
                                         limitPercent);
                                 }
                             }
-                            else if (Project.Instance.driveParameter.IsShowedWarning)
+                            else if (Project.Instance.driveParameter.IsShowedWarning && usedPercent < rearmPercent)
                             {
-                                // 使用率已回落，重置标记，下次超限重新提示
+                                // 使用率已回落并留出迟滞，重置标记，下次超限重新提示
                                 Project.Instance.driveParameter.IsShowedWarning = false;
                                 Project.Instance.driveParameter.Save();
                             }
 
-                            if (Project.Instance.driveParameter.IsAlarm)
+                            if (Project.Instance.driveParameter.IsAlarm && usedPercent > limitPercent)
                             {
-                                if ((100 - Percent) > limitPercent)
-                                {
-                                    TJBJInfo.AlarmWriteState(AlarmName.磁盘报警, StopAlarmStateEnum.停机, $"磁盘：{di.Name} 已使用率为 {(100 - Percent):F2} %，已达到设定值 {limitPercent} %，请更换磁盘");
-                                 }
+                                TJBJInfo.AlarmWriteState(AlarmName.磁盘报警, di.Name, StopAlarmStateEnum.停机,
+                                    $"磁盘：{di.Name} 已使用率为 {usedPercent:F2} %，已达到设定值 {limitPercent} %，请更换磁盘",
+                                    AlertRepeatPolicy.Once);
+                            }
+                            else
+                            {
+                                TJBJInfo.AlarmClear(AlarmName.磁盘报警, di.Name);
                             }
 
 

@@ -59,7 +59,8 @@ namespace DevMgmt.Cameras.SDK
             }
             catch
             {
-                System.Windows.Forms.MessageBox.Show("线扫相机基础设置参数有误！");
+                Log4netRecord.ErrorLog.Error("线扫相机基础设置参数有误！");
+                DeviceAlertBridge.Report("板卡参数异常_" + (m_ConfigFileName ?? "未知"), "板卡参数异常", "线扫相机基础设置参数有误！", DeviceAlertLevel.Error);
             }
         }
 
@@ -424,7 +425,8 @@ namespace DevMgmt.Cameras.SDK
                 StringBuilder resourceName;     //采集卡名称
                 if (nPCIeDevCount == 0)//没有发现采集卡
                 {
-                    System.Windows.Forms.MessageBox.Show("没有发现采集卡");
+                    Log4netRecord.ErrorLog.Error("没有发现采集卡");
+                    DeviceAlertBridge.Report("板卡异常_" + CardPort, "没有发现采集卡", "没有发现采集卡", DeviceAlertLevel.Error);
                 }
 
                 for (uint i = 0; i < nPCIeDevCount; i++)
@@ -448,15 +450,16 @@ namespace DevMgmt.Cameras.SDK
                 m_hBoard = IKapBoard.IKapOpen((int)BoardType.IKBoardPCIE, CardPort);
                 if (m_hBoard.Equals(-1))
                 {
-                    System.Windows.Forms.MessageBox.Show("Open device failure");
-                    //Console.ReadLine();
-                    Environment.Exit(1);
+                    Log4netRecord.ErrorLog.Error("Open device failure");
+                    DeviceAlertBridge.Report("板卡异常_" + CardPort, "打开采集卡失败", "Open device failure", DeviceAlertLevel.Error);
+                    return false;
                 }
 
                 // Load configuration from file (*.vlcf)
                 if (m_ConfigFileName == null)
                 {
-                    System.Windows.Forms.MessageBox.Show("Fail to get configuration, using default setting!\n");
+                    Log4netRecord.ErrorLog.Warn("Fail to get configuration, using default setting!");
+                    DeviceAlertBridge.Report("板卡配置缺失_" + CardPort, "板卡配置缺失", "Fail to get configuration, using default setting!", DeviceAlertLevel.Warning);
                 }
                 else
                 {
@@ -528,7 +531,10 @@ namespace DevMgmt.Cameras.SDK
                                             "Error Code\t = 0x", tIKei.uErrorCode.ToString("X4"), "\n"
                                             );
                     status = false;
-                    System.Windows.Forms.MessageBox.Show("IKapBoard 用户开发手册.请查看相机驱动报错代码：\n" + sErrMsg);
+                    Log4netRecord.ErrorLog.Error("IKapBoard 报错：" + sErrMsg);
+                    DeviceAlertBridge.Report("板卡采集异常_" + CamID, "板卡采集异常",
+                        "IKapBoard 用户开发手册.请查看相机驱动报错代码：\n" + sErrMsg,
+                        DeviceAlertLevel.Error, DeviceAlertMode.Throttled, 60000);
                     //Environment.Exit(1);
                 }
                 else

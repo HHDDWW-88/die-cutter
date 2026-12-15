@@ -1,7 +1,9 @@
 using DevMgmt.Cameras.Models;
 using DevMgmt.Cameras.SDK;
+using FrameCommunity;
 using FrameCommunity.错误代码;
 using LogTool;
+using System.Runtime.CompilerServices;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,6 +14,14 @@ namespace DevMgmt
 {
     public static class CameraDevExtensions
     {
+        private static void ReportCameraError(Exception ex, [CallerMemberName] string action = "")
+        {
+            Log4netRecord.ErrorLog.Error(ex);
+            DeviceAlertBridge.Report("相机操作异常_" + action, "相机操作失败",
+                action + "异常：" + ex.Message, DeviceAlertLevel.Error,
+                DeviceAlertMode.Throttled, 60000);
+        }
+
         #region 设备连接、关闭
         /// <summary>
         /// 连接所有相机
@@ -28,7 +38,7 @@ namespace DevMgmt
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                ReportCameraError(ex);
                 Log4netRecord.ErrorLog.Error(ex);
             }
         }
@@ -50,7 +60,7 @@ namespace DevMgmt
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                ReportCameraError(ex);
                 Log4netRecord.ErrorLog.Error(ex);
             }
         }
@@ -77,13 +87,13 @@ namespace DevMgmt
         {
             if (cameraDev == null)
             {
-                ErrorWorks.ErrorMessageShow("cameraDev", ErrorWorks.GetErrorInfo((uint)ErrorCodeEnum.参数为空));
+                DeviceAlertBridge.Report("相机参数异常_cameraDev", "相机参数异常", "相机参数为空(cameraDev)", DeviceAlertLevel.Error);
                 return;
             }
 
             if (cameraDev.CameraParameter == null)
             {
-                ErrorWorks.ErrorMessageShow("CameraParameter", ErrorWorks.GetErrorInfo((uint)ErrorCodeEnum.参数为空));
+                DeviceAlertBridge.Report("相机参数异常_CameraParameter", "相机参数异常", "相机参数为空(CameraParameter)", DeviceAlertLevel.Error);
                 return;
             }
 
@@ -243,14 +253,14 @@ namespace DevMgmt
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                ReportCameraError(ex);
                 Log4netRecord.ErrorLog.Error(ex);
                 cameraDev.ConnStatus = false;
                 return;
             }
 
             // 不支持的相机类型
-            ErrorWorks.ErrorMessageShow($"{camTypeEnum}", ErrorWorks.GetErrorInfo((uint)ErrorCodeEnum.不支持此相机类型));
+            DeviceAlertBridge.Report("相机参数异常_" + camTypeEnum, "相机参数异常", "不支持此相机类型：" + camTypeEnum, DeviceAlertLevel.Error);
             return;
         }
 
@@ -271,7 +281,7 @@ namespace DevMgmt
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                ReportCameraError(ex);
                 Log4netRecord.ErrorLog.Error(ex);
             }
         }
@@ -287,7 +297,7 @@ namespace DevMgmt
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                ReportCameraError(ex);
                 Log4netRecord.ErrorLog.Error(ex);
             }
         }
@@ -302,7 +312,7 @@ namespace DevMgmt
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                ReportCameraError(ex);
                 Log4netRecord.ErrorLog.Error(ex);
             }
         }
@@ -318,7 +328,7 @@ namespace DevMgmt
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                ReportCameraError(ex);
                 Log4netRecord.ErrorLog.Error(ex);
             }
         }
@@ -332,7 +342,7 @@ namespace DevMgmt
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                ReportCameraError(ex);
                 Log4netRecord.ErrorLog.Error(ex);
             }
         }
@@ -348,7 +358,7 @@ namespace DevMgmt
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                ReportCameraError(ex);
                 Log4netRecord.ErrorLog.Error(ex);
             }
         }
@@ -363,7 +373,7 @@ namespace DevMgmt
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                ReportCameraError(ex);
                 Log4netRecord.ErrorLog.Error(ex);
             }
         }
@@ -381,7 +391,7 @@ namespace DevMgmt
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                ReportCameraError(ex);
                 Log4netRecord.ErrorLog.Error(ex);
             }
             return false;
@@ -399,7 +409,7 @@ namespace DevMgmt
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                ReportCameraError(ex);
                 Log4netRecord.ErrorLog.Error(ex);
             }
             return null;
@@ -417,7 +427,7 @@ namespace DevMgmt
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.ToString());
+                ReportCameraError(ex);
                 Log4netRecord.ErrorLog.Error(ex);
             }
             return null;

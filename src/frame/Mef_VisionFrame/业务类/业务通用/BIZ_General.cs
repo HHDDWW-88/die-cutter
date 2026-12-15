@@ -1,4 +1,4 @@
-﻿using Frame_Core;
+using Frame_Core;
 using FrameCommunity;
 using HalconDotNet;
 
@@ -11,6 +11,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Frame_Core.业务类;
 
 
 namespace Mef_VisionFrame
@@ -665,7 +666,7 @@ namespace Mef_VisionFrame
                         string str1 = "当前尺寸工艺不存在";
                         string str = $"{cameraEnum}-{sizeInfo.SizeName}-描述：{craftInfo?.Description}——{str1},请检查工艺参数配置";
                         Log4netRecord.ErrorLog.Error(str);
-                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, str);
+                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum.ToString() + "|工艺缺失", StopAlarmStateEnum.停机, str, AlertRepeatPolicy.Once);
 
                         continue;
                     }
@@ -712,7 +713,7 @@ namespace Mef_VisionFrame
                                 {
                                     sizeDetectionItemData[sizeInfo.SizeName].TJNGCount = 0;
                                     sizeDetectionItemData[sizeInfo.SizeName].BJNGCount = 0;
-                                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, $"{cameraEnum}-{sizeInfo.SizeName}-描述：{craftInfo.Description}");
+                                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum + "|" + sizeInfo.SizeName, StopAlarmStateEnum.停机, $"{cameraEnum}-{sizeInfo.SizeName}-描述：{craftInfo.Description}", AlertRepeatPolicy.Once);
                                 }
                             }
                         }
@@ -728,7 +729,7 @@ namespace Mef_VisionFrame
                                     if (isBJ)
                                     {
                                         sizeDetectionItemData[sizeInfo.SizeName].BJNGCount = 0;
-                                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.报警, $"{cameraEnum}-{sizeInfo.SizeName}-描述：{craftInfo.Description}");
+                                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum + "|" + sizeInfo.SizeName, StopAlarmStateEnum.报警, $"{cameraEnum}-{sizeInfo.SizeName}-描述：{craftInfo.Description}", AlertRepeatPolicy.Throttled, AlertThrottle.DataFaultMs);
                                     }
                                 }
                             }
@@ -763,7 +764,7 @@ namespace Mef_VisionFrame
             {
                 sizeAllResultType = ResultType.NG;
                 Log4netRecord.ErrorLog.Error(cameraEnum.ToString(), ex);
-                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, $"{cameraEnum}尺寸数据处理异常");
+                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum + "|尺寸数据处理异常", StopAlarmStateEnum.停机, $"{cameraEnum}尺寸数据处理异常", AlertRepeatPolicy.Once);
             }
         }
 
@@ -811,7 +812,7 @@ namespace Mef_VisionFrame
                         string str1 = "当前缺陷工艺不存在";
                         string str = $"{cameraEnum}-{ngInfo.m_strNgTypeName}-描述：{craftInfo?.Description}——{str1},请检查工艺参数配置";
                         Log4netRecord.ErrorLog.Error(str);
-                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, str);
+                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum.ToString() + "|工艺缺失", StopAlarmStateEnum.停机, str, AlertRepeatPolicy.Once);
 
                         //添加NG图像至显示、保存
                         NGImageQueueTransition(cameraEnum, new List<NgTypeInfo>() { ngInfo }, ngInfo.m_nImgIndex, false, ref HWC.operation_Image.imageInfosShow, true);
@@ -886,7 +887,7 @@ namespace Mef_VisionFrame
                             {
                                 defectDetectionItemData[ngInfo.m_strNgTypeName].TJNGCount = 0;
                                 defectDetectionItemData[ngInfo.m_strNgTypeName].BJNGCount = 0;
-                                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, $"{cameraEnum}-{ngInfo.m_strNgTypeName}-描述：{craftInfo.Description}");
+                                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum + "|" + ngInfo.m_strNgTypeName, StopAlarmStateEnum.停机, $"{cameraEnum}-{ngInfo.m_strNgTypeName}-描述：{craftInfo.Description}", AlertRepeatPolicy.Once);
                             }
                         }
                         //报警判断
@@ -899,7 +900,7 @@ namespace Mef_VisionFrame
                                 if (isBJ)
                                 {
                                     defectDetectionItemData[ngInfo.m_strNgTypeName].BJNGCount = 0;
-                                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.报警, $"{cameraEnum}-{ngInfo.m_strNgTypeName}-描述：{craftInfo.Description}");
+                                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum + "|" + ngInfo.m_strNgTypeName, StopAlarmStateEnum.报警, $"{cameraEnum}-{ngInfo.m_strNgTypeName}-描述：{craftInfo.Description}", AlertRepeatPolicy.Throttled, AlertThrottle.DataFaultMs);
                                 }
                             }
                         }
@@ -947,7 +948,7 @@ namespace Mef_VisionFrame
             {
                 defectAllResultType = ResultType.NG;
                 Log4netRecord.ErrorLog.Error(cameraEnum.ToString(), ex);
-                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, $"{cameraEnum}缺陷数据处理异常");
+                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum + "|缺陷数据处理异常", StopAlarmStateEnum.停机, $"{cameraEnum}缺陷数据处理异常", AlertRepeatPolicy.Once);
             }
         }
 
@@ -979,7 +980,7 @@ namespace Mef_VisionFrame
                         string str1 = "当前尺寸工艺不存在";
                         string str = $"{cameraEnum}-{sizeInfo.SizeName}-描述：{craftInfo?.Description}——{str1},请检查工艺参数配置";
                         Log4netRecord.ErrorLog.Error(str);
-                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, str);
+                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum.ToString() + "|工艺缺失", StopAlarmStateEnum.停机, str, AlertRepeatPolicy.Once);
 
                         continue;
                     }
@@ -1012,7 +1013,7 @@ namespace Mef_VisionFrame
             {
                 sizeAllResultType = ResultType.NG;
                 Log4netRecord.ErrorLog.Error(cameraEnum.ToString(), ex);
-                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, $"{cameraEnum}尺寸数据处理异常");
+                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum + "|尺寸数据处理异常", StopAlarmStateEnum.停机, $"{cameraEnum}尺寸数据处理异常", AlertRepeatPolicy.Once);
             }
         }
 
@@ -1053,7 +1054,7 @@ namespace Mef_VisionFrame
                         string str1 = "当前尺寸工艺不存在";
                         string str = $"{cameraEnum}-{sizeInfo.SizeName}-描述：{craftInfo?.Description}——{str1},请检查工艺参数配置";
                         Log4netRecord.ErrorLog.Error(str);
-                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, str);
+                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum.ToString() + "|工艺缺失", StopAlarmStateEnum.停机, str, AlertRepeatPolicy.Once);
 
                         continue;
                     }
@@ -1111,7 +1112,7 @@ namespace Mef_VisionFrame
             {
                 sizeAllResultType = ResultType.NG;
                 Log4netRecord.ErrorLog.Error(cameraEnum.ToString(), ex);
-                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, $"{cameraEnum}尺寸数据处理异常");
+                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum + "|尺寸数据处理异常", StopAlarmStateEnum.停机, $"{cameraEnum}尺寸数据处理异常", AlertRepeatPolicy.Once);
             }
         }
 
@@ -1161,7 +1162,7 @@ namespace Mef_VisionFrame
                         string str1 = "当前缺陷工艺不存在";
                         string str = $"{cameraEnum}-{ngInfo.m_strNgTypeName}-描述：{craftInfo?.Description}——{str1},请检查工艺参数配置";
                         Log4netRecord.ErrorLog.Error(str);
-                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, str);
+                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum.ToString() + "|工艺缺失", StopAlarmStateEnum.停机, str, AlertRepeatPolicy.Once);
 
                         //添加NG图像至显示、保存
                         NGImageQueueTransition(cameraEnum, new List<NgTypeInfo>() { ngInfo }, ngInfo.m_nImgIndex, false, ref HWC.operation_Image.imageInfosShow, true);
@@ -1209,7 +1210,7 @@ namespace Mef_VisionFrame
                 isDefect = true;
                 isJD = true;
                 Log4netRecord.ErrorLog.Error(cameraEnum.ToString(), ex);
-                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, $"{cameraEnum}缺陷数据处理异常");
+                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum + "|缺陷数据处理异常", StopAlarmStateEnum.停机, $"{cameraEnum}缺陷数据处理异常", AlertRepeatPolicy.Once);
             }
         }
 

@@ -429,7 +429,7 @@ namespace Mef_VisionFrame
                 // 覆盖会静默换掉等待方正在用的那一份，判定结果对不上原始触发
                 if (group.Products.ContainsKey(camIndex))
                 {
-                    Frame_Core.业务类.五金模切告警.Raise(
+                    Frame_Core.业务类.五金模切告警.RaiseOnce(
                         "尺寸重复帧",
                         "尺寸重复触发",
                         $"尺寸相机下标 {camIndex} 在帧 {frameId} 的组窗口内重复到图，已保留先入组的数据。");
@@ -624,7 +624,7 @@ namespace Mef_VisionFrame
             CraftParam_五金模切 craft = Data.Craft;
             if (craft == null)
             {
-                Frame_Core.业务类.五金模切告警.Raise(
+                Frame_Core.业务类.五金模切告警.RaiseOnce(
                     "尺寸工艺缺失_工位",
                     "尺寸配方缺失",
                     "尺寸工位未加载工艺配方，本片按 NG 结算。");
@@ -637,7 +637,7 @@ namespace Mef_VisionFrame
             if (items == null || items.Count == 0)
             {
                 // 工位级没有任何尺寸项：没有规则就证明不了合格，不能直接判 OK
-                Frame_Core.业务类.五金模切告警.Raise(
+                Frame_Core.业务类.五金模切告警.RaiseOnce(
                     "尺寸工艺缺失_工位",
                     "尺寸工艺项为空",
                     "尺寸工位没有配置任何尺寸项，本片按 NG 结算。");
@@ -729,7 +729,7 @@ namespace Mef_VisionFrame
             CraftParam_五金模切 craft = Data.Craft;
             if (craft == null)
             {
-                Frame_Core.业务类.五金模切告警.Raise(
+                Frame_Core.业务类.五金模切告警.RaiseOnce(
                     "尺寸工艺缺失_单路",
                     "尺寸配方缺失",
                     "尺寸工位未加载工艺配方，本片按 NG 结算。");

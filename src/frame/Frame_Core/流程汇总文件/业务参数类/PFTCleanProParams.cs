@@ -104,6 +104,8 @@ namespace Frame_Core
                         {
                             if (InfoImgInfo.image_ID != 0)
                             {
+                                Frame_Core.业务类.AlertCenter.Dismiss("图像来源为空_" + strCamreaName);
+                                Frame_Core.业务类.AlertCenter.Dismiss("图像来源异常_" + strCamreaName);
                                 InfoImgInfo.image_ID = nCurProImgId;
                                 alreadyDealGrabImage.Enqueue(InfoImgInfo);
                                 nCurProImgId++;
@@ -112,7 +114,7 @@ namespace Frame_Core
                         }
                         else
                         {
-                            Frame_Core.业务类.AlertCenter.Raise(
+                            Frame_Core.业务类.AlertCenter.RaiseOnce(
                                 "图像来源为空_" + strCamreaName, "图像来源为空",
                                 strCamreaName + "图像来源为空",
                                 Frame_Core.业务类.AlertPriority.Error);
@@ -122,7 +124,7 @@ namespace Frame_Core
                     catch (Exception ee)
                     {
 
-                        Frame_Core.业务类.AlertCenter.Raise(
+                        Frame_Core.业务类.AlertCenter.RaiseOnce(
                             "图像来源异常_" + strCamreaName, "图像来源异常",
                             strCamreaName + "图像来源为空:" + ee,
                             Frame_Core.业务类.AlertPriority.Error);
@@ -162,6 +164,8 @@ namespace Frame_Core
                         {
                             if (image3DClass.image_ID != 0)
                             {
+                                Frame_Core.业务类.AlertCenter.Dismiss("图像来源为空_" + strCamreaName);
+                                Frame_Core.业务类.AlertCenter.Dismiss("图像来源异常_" + strCamreaName);
                                 image3DClass.image_ID = nCurProImgId;
                                 alreadyDealGrabImage3D.Enqueue(image3DClass);
                                 nCurProImgId++;
@@ -170,7 +174,7 @@ namespace Frame_Core
                         }
                         else
                         {
-                            Frame_Core.业务类.AlertCenter.Raise(
+                            Frame_Core.业务类.AlertCenter.RaiseOnce(
                                 "图像来源为空_" + strCamreaName, "图像来源为空",
                                 strCamreaName + "图像来源为空",
                                 Frame_Core.业务类.AlertPriority.Error);
@@ -178,7 +182,7 @@ namespace Frame_Core
                     }
                     catch (Exception ee)
                     {
-                        Frame_Core.业务类.AlertCenter.Raise(
+                        Frame_Core.业务类.AlertCenter.RaiseOnce(
                             "图像来源异常_" + strCamreaName, "图像来源异常",
                             strCamreaName + "图像来源为空:" + ee,
                             Frame_Core.业务类.AlertPriority.Error);

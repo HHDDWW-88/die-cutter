@@ -374,7 +374,7 @@ namespace Mef_VisionFrame
                 {
                     // 异常帧按 NG 结算成功：重置该线连续待检，避免恢复后接上故障前的计数
                     ClearDefectReviewFrameCountsOnNg(ResolveCamIndex(role, occurrence));
-                    Frame_Core.业务类.五金模切告警.Raise(
+                    Frame_Core.业务类.五金模切告警.RaiseOnce(
                         Frame_Core.业务类.五金模切告警.帧结算异常,
                         "帧结算异常",
                         $"帧 {frameId} 判定抛出异常，已按 NG 结算并回传。{ex.Message}");
@@ -928,6 +928,8 @@ namespace Mef_VisionFrame
 
         public override void AlarmReset()
         {
+            TJBJInfo.AlarmResetAll();
+            Frame_Core.业务类.AlertCenter.ResetRun();
         }
 
         public override void SendStopAlarm(int index)

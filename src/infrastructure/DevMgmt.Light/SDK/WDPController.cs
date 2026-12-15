@@ -1,10 +1,12 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.IO.Ports;
+using FrameCommunity;
+using LogTool;
 namespace DevMgmt.Light.SDK
 {
     class WDPController : LightControl
@@ -107,7 +109,8 @@ namespace DevMgmt.Light.SDK
                             sp1.Parity = Parity.Even;       //偶校验
                             break;
                         default:
-                            System.Windows.Forms.MessageBox.Show("Error：参数不正确!", "Error");
+                            Log4netRecord.ErrorLog.Error("WDP光源参数不正确");
+                            DeviceAlertBridge.Report("光源参数异常_WDP", "光源参数异常", "Error：参数不正确!", DeviceAlertLevel.Error);
                             break;
                     }
 
@@ -127,7 +130,8 @@ namespace DevMgmt.Light.SDK
                             sp1.StopBits = StopBits.Two;
                             break;
                         default:
-                            System.Windows.Forms.MessageBox.Show("Error：参数不正确!", "Error");
+                            Log4netRecord.ErrorLog.Error("WDP光源参数不正确");
+                            DeviceAlertBridge.Report("光源参数异常_WDP", "光源参数异常", "Error：参数不正确!", DeviceAlertLevel.Error);
                             break;
                     }
                     if (sp1.IsOpen == true)//如果打开状态，则先关闭一下 

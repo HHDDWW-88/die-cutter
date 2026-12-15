@@ -71,7 +71,8 @@ namespace Frame_Core
         protected override void btn_connectPLC_Click(object sender, EventArgs e)
         {
             DBJCardManager dBJCardManager = (DBJCardManager)tcpCientManager;
-            dBJCardManager.InitPLC();
+            if (!dBJCardManager.InitPLC())
+                System.Windows.Forms.MessageBox.Show("连接打标机失败，请检查地址/端口/网络", "提示");
         }
 
     

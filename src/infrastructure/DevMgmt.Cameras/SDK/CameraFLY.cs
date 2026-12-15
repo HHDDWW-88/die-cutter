@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -10,6 +10,7 @@ using System.ComponentModel;
 using System.Threading;
 
 using LogTool;
+using FrameCommunity;
 
 namespace DevMgmt.Cameras.SDK
 {
@@ -45,7 +46,8 @@ namespace DevMgmt.Cameras.SDK
             }
             catch
             {
-                System.Windows.Forms.MessageBox.Show("灰点相机序列号格式错误，请重新设置！");
+                Log4netRecord.ErrorLog.Error("灰点相机序列号格式错误，请重新设置！");
+                DeviceAlertBridge.Report("相机初始化异常_灰点", "相机初始化异常", "灰点相机序列号格式错误，请重新设置！", DeviceAlertLevel.Error);
             }
         }
         public override HObject Image

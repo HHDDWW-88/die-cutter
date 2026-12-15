@@ -1,4 +1,4 @@
-﻿using HalconDotNet;
+using HalconDotNet;
 using iTextSharp.xmp.impl.xpath;
 using LogTool;
 using NPOI.OpenXmlFormats.Dml.Diagram;
@@ -14,6 +14,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using ViewROI3;
+using Frame_Core.业务类;
 
 namespace Frame_Core
 {
@@ -244,12 +245,12 @@ namespace Frame_Core
                     //停机                
                     if (sizePointInspectionWorkParam.Stop)
                     {
-                        TJBJInfo.AlarmWriteState(AlarmName.尺寸点检失败, StopAlarmStateEnum.停机, cameraEnum.ToString());
+                        TJBJInfo.AlarmWriteState(AlarmName.尺寸点检失败, cameraEnum.ToString() + "|尺寸点检", StopAlarmStateEnum.停机, cameraEnum.ToString(), AlertRepeatPolicy.Once);
                     }
                     //报警
                     else if (sizePointInspectionWorkParam.Alarm)
                     {
-                        TJBJInfo.AlarmWriteState(AlarmName.尺寸点检失败, StopAlarmStateEnum.报警, cameraEnum.ToString());
+                        TJBJInfo.AlarmWriteState(AlarmName.尺寸点检失败, cameraEnum.ToString() + "|尺寸点检", StopAlarmStateEnum.报警, cameraEnum.ToString(), AlertRepeatPolicy.Throttled, AlertThrottle.DataFaultMs);
                     }
 
                 }
@@ -262,6 +263,7 @@ namespace Frame_Core
                 if (sizePointInspectionWorkParam.CueerntDJCount >= sizePointInspectionWorkParam.CheckNumber)
                 {
                     sizePointInspectionWorkParam.ResetStartDJ();
+                    TJBJInfo.AlarmClear(AlarmName.尺寸点检失败, cameraEnum.ToString() + "|尺寸点检");
                     sizePointInspectionWorkParam.LastCheckFrame = frame;
                     sizePointInspectionWorkParam.SizeDJResult = isPass;
                 }
@@ -593,7 +595,7 @@ namespace Frame_Core
                         if (!mean.D.Between(d_UpValue, d_DownValue))
                         {
                             //停机报警
-                            TJBJInfo.AlarmWriteState(AlarmName.尺寸点检失败, StopAlarmStateEnum.停机, $"{cameraEnum}尺寸点检失败,ROI_{rOIParams.roiIndex}:测量值不满足上下公差");
+                            TJBJInfo.AlarmWriteState(AlarmName.尺寸点检失败, cameraEnum.ToString() + "|尺寸点检", StopAlarmStateEnum.停机, $"{cameraEnum}尺寸点检失败,ROI_{rOIParams.roiIndex}:测量值不满足上下公差", AlertRepeatPolicy.Once);
                             showHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"{rOIParams.roiIndex}_{mean.D.ToString("0.00")}um", m_stuGetColor = HalconColor.red, m_bIsWindow = false, m_fRow = (rOIParams.row1 + rOIParams.row2) / 2, m_fCol = (rOIParams.col1 + rOIParams.col2) / 2 });
 
                         }
@@ -607,7 +609,7 @@ namespace Frame_Core
                     else
                     {
                         //报警停机
-                        TJBJInfo.AlarmWriteState(AlarmName.尺寸点检失败, StopAlarmStateEnum.停机, $"{cameraEnum}尺寸点检失败,,ROI_{rOIParams.roiIndex}:未检测出数据");
+                        TJBJInfo.AlarmWriteState(AlarmName.尺寸点检失败, cameraEnum.ToString() + "|尺寸点检", StopAlarmStateEnum.停机, $"{cameraEnum}尺寸点检失败,,ROI_{rOIParams.roiIndex}:未检测出数据", AlertRepeatPolicy.Once);
                         showHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"{rOIParams.roiIndex}_{mean.D.ToString("0.00")}um", m_stuGetColor = HalconColor.red, m_bIsWindow = false, m_fRow = (rOIParams.row1 + rOIParams.row2) / 2, m_fCol = (rOIParams.col1 + rOIParams.col2) / 2 });
 
                     }

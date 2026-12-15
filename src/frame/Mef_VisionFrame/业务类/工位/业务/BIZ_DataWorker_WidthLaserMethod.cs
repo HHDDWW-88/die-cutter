@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel.Design;
@@ -37,6 +37,7 @@ using LogTool;
 using NPOI.SS.Formula.Functions;
 
 using ScottPlot;
+using Frame_Core.业务类;
 
 namespace Mef_VisionFrame
 {
@@ -2329,12 +2330,12 @@ namespace Mef_VisionFrame
                     }
                     if (TJBJDeftInfos[i].CountNGBJ >= CraftDeftInfos[i].CountNGBJ && CraftDeftInfos[deftCraftIndex].BJ)
                     {
-                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.报警, cameraEnum.ToString() + $"_第{nsliceIndex + 1}条_" + item.m_strNgTypeName.ToString() + $"_当前个数：{TJBJDeftInfos[i].CountNGBJ}> 设定个数{CraftDeftInfos[deftCraftIndex].CountNGBJ}");
+                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum.ToString() + "|" + item.m_strNgTypeName, StopAlarmStateEnum.报警, cameraEnum.ToString() + $"_第{nsliceIndex + 1}条_" + item.m_strNgTypeName.ToString() + $"_当前个数：{TJBJDeftInfos[i].CountNGBJ}> 设定个数{CraftDeftInfos[deftCraftIndex].CountNGBJ}", AlertRepeatPolicy.Throttled, AlertThrottle.DataFaultMs);
 
                     }
                     if (TJBJDeftInfos[i].CountNGTJ >= CraftDeftInfos[deftCraftIndex].CountNGTJ && CraftDeftInfos[deftCraftIndex].TJ)
                     {
-                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, cameraEnum.ToString() + $"_第{nsliceIndex + 1}条_" + item.m_strNgTypeName.ToString() + $"_当前个数：{TJBJDeftInfos[i].CountNGTJ}> 设定个数{CraftDeftInfos[deftCraftIndex].CountNGTJ}");
+                        TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, cameraEnum.ToString() + "|" + item.m_strNgTypeName, StopAlarmStateEnum.停机, cameraEnum.ToString() + $"_第{nsliceIndex + 1}条_" + item.m_strNgTypeName.ToString() + $"_当前个数：{TJBJDeftInfos[i].CountNGTJ}> 设定个数{CraftDeftInfos[deftCraftIndex].CountNGTJ}", AlertRepeatPolicy.Once);
                     }
                     if (TJBJDeftInfos[i].CountNGDB >= CraftDeftInfos[deftCraftIndex].CountNGDB && CraftDeftInfos[deftCraftIndex].DB)
                     {

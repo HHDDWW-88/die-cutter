@@ -1,4 +1,4 @@
-﻿using Frame_Core;
+using Frame_Core;
 using Frame_Core.pluginParams;
 using Frame_Core.业务参数类;
 using Frame_Core.流程汇总文件.产品类;
@@ -1552,13 +1552,8 @@ namespace Frame_Core.业务类
                                                       : 业务参数类.五金模切帧序号.FrameStation.下线扫,
                     "EA 流程异常：" + ee.Message);
 
-                // 模态弹窗会卡住流程线程直到有人点确认：跑料时触发一次，整条线就停在那儿。
-                // 异常已由上方 Abandon 补一条 NG 回传，这里只需要留下可追查的记录。
-                // 用独立 key，避免与 Abandon 那条被去重掉。
-                五金模切告警.Raise(
-                    "EA流程异常",
-                    "EA 流程异常",
-                    $"流程{ProcessID}：{ee.Message}");
+                // 异常已由 LogFlowException（FailureSignalReporter）按每个流程每卷只上报一次，
+                // 这里不再重复 Raise，避免同一异常同时出现两个告警窗。
                 // throw;
             }
         }
@@ -2697,10 +2692,7 @@ namespace Frame_Core.业务类
                         "尺寸流程异常：" + ee.Message);
                 }
 
-                五金模切告警.Raise(
-                    "尺寸流程异常_" + ProcessID,
-                    "尺寸流程异常",
-                    $"流程{ProcessID}：{ee.Message}");
+                // 尺寸流程异常已由 LogFlowException 按每流程每卷一次上报。
             }
         }
 
@@ -3194,10 +3186,7 @@ namespace Frame_Core.业务类
                         "尺寸流程异常：" + ee.Message);
                 }
 
-                五金模切告警.Raise(
-                    "尺寸流程异常_" + ProcessID,
-                    "尺寸流程异常",
-                    $"流程{ProcessID}：{ee.Message}");
+                // 尺寸流程异常已由 LogFlowException 按每流程每卷一次上报。
             }
         }
 

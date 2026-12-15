@@ -31,6 +31,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Documents;
 using System.Windows.Markup;
+using Frame_Core.业务类;
 
 namespace Mef_VisionFrame
 {
@@ -362,7 +363,7 @@ namespace Mef_VisionFrame
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog(ee.Message + "\r\n" + ee.StackTrace);
-                TJBJInfo.AlarmWriteState(AlarmName.数据处理异常, StopAlarmStateEnum.停机, camName);
+                TJBJInfo.AlarmWriteState(AlarmName.数据处理异常, camName, StopAlarmStateEnum.停机, camName, AlertRepeatPolicy.Once);
             }
 
             ExecuteMethodClass.ExecuteMethod(() =>
@@ -432,7 +433,7 @@ namespace Mef_VisionFrame
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog(ee.Message + "\r\n" + ee.StackTrace);
-                TJBJInfo.AlarmWriteState(AlarmName.数据处理异常, StopAlarmStateEnum.停机, camName);
+                TJBJInfo.AlarmWriteState(AlarmName.数据处理异常, camName, StopAlarmStateEnum.停机, camName, AlertRepeatPolicy.Once);
             }
             ExecuteMethodClass.ExecuteMethod(() =>
             {
@@ -506,7 +507,7 @@ namespace Mef_VisionFrame
                     if (result == ProcessExecutionResult.Exception) str += "获取数据结果异常";
                     if (result == ProcessExecutionResult.Overtime) str += "获取数据结果超时";
 
-                    TJBJInfo.AlarmWriteState(AlarmName.工位三综合数据超时, StopAlarmStateEnum.报警, $"{str}");
+                    TJBJInfo.AlarmWriteState(AlarmName.工位三综合数据超时, cam5Name + "|" + cam6Name, StopAlarmStateEnum.报警, $"{str}", AlertRepeatPolicy.Throttled, AlertThrottle.DataFaultMs);
                     MessageNotify.AddErrorLog("工位三超时报警");
                 }
 
@@ -554,7 +555,7 @@ namespace Mef_VisionFrame
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog(ee.Message + "\r\n" + ee.StackTrace);
-                TJBJInfo.AlarmWriteState(AlarmName.数据处理异常, StopAlarmStateEnum.停机, camName);
+                TJBJInfo.AlarmWriteState(AlarmName.数据处理异常, camName, StopAlarmStateEnum.停机, camName, AlertRepeatPolicy.Once);
             }
             ExecuteMethodClass.ExecuteMethod(() =>
             {
@@ -620,7 +621,7 @@ namespace Mef_VisionFrame
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog(ee.Message + "\r\n" + ee.StackTrace);
-                TJBJInfo.AlarmWriteState(AlarmName.数据处理异常, StopAlarmStateEnum.停机, camName);
+                TJBJInfo.AlarmWriteState(AlarmName.数据处理异常, camName, StopAlarmStateEnum.停机, camName, AlertRepeatPolicy.Once);
             }
             ExecuteMethodClass.ExecuteMethod(() =>
             {
@@ -685,7 +686,7 @@ namespace Mef_VisionFrame
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog(ee.Message + "\r\n" + ee.StackTrace);
-                TJBJInfo.AlarmWriteState(AlarmName.数据处理异常, StopAlarmStateEnum.停机, camName);
+                TJBJInfo.AlarmWriteState(AlarmName.数据处理异常, camName, StopAlarmStateEnum.停机, camName, AlertRepeatPolicy.Once);
             }
             ExecuteMethodClass.ExecuteMethod(() =>
             {
@@ -914,7 +915,7 @@ namespace Mef_VisionFrame
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog(ee.Message + "\r\n" + ee.StackTrace);
-                TJBJInfo.AlarmWriteState(AlarmName.数据处理异常, StopAlarmStateEnum.停机, camName);
+                TJBJInfo.AlarmWriteState(AlarmName.数据处理异常, camName, StopAlarmStateEnum.停机, camName, AlertRepeatPolicy.Once);
             }
             ExecuteMethodClass.ExecuteMethod(() =>
             {
@@ -1970,11 +1971,11 @@ namespace Mef_VisionFrame
             {
                 if (sizeCraft.TJ_Continuous)
                 {
-                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, $"{camName}-{sizeCraft.Name}_连续：" + $"当前个数{tempData.ContinuousCount}> 设定个数{sizeCraft.ContinuousCount}");
+                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, camName + "|" + sizeCraft.Name + "|连续", StopAlarmStateEnum.停机, $"{camName}-{sizeCraft.Name}_连续：" + $"当前个数{tempData.ContinuousCount}> 设定个数{sizeCraft.ContinuousCount}", AlertRepeatPolicy.Once);
                 }
                 else if (sizeCraft.BJ_Continuous)
                 {
-                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.报警, $"{camName}-{sizeCraft.Name}_连续：" + $"当前个数{tempData.ContinuousCount}> 设定个数{sizeCraft.ContinuousCount}");
+                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, camName + "|" + sizeCraft.Name + "|连续", StopAlarmStateEnum.报警, $"{camName}-{sizeCraft.Name}_连续：" + $"当前个数{tempData.ContinuousCount}> 设定个数{sizeCraft.ContinuousCount}", AlertRepeatPolicy.Throttled, AlertThrottle.DataFaultMs);
                 }
 
                 tempData.ContinuousCount = 0;
@@ -1988,11 +1989,11 @@ namespace Mef_VisionFrame
             {
                 if (defectCraft.TJ_Continuous)
                 {
-                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, $"{camName}-{defectCraft.Name}_连续：" + $"当前个数{tempData.ContinuousCount}> 设定个数{defectCraft.ContinuousCount}");
+                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, camName + "|" + defectCraft.Name + "|连续", StopAlarmStateEnum.停机, $"{camName}-{defectCraft.Name}_连续：" + $"当前个数{tempData.ContinuousCount}> 设定个数{defectCraft.ContinuousCount}", AlertRepeatPolicy.Once);
                 }
                 else if (defectCraft.BJ_Continuous)
                 {
-                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.报警, $"{camName}-{defectCraft.Name}_连续：" + $"当前个数{tempData.ContinuousCount}> 设定个数{defectCraft.ContinuousCount}");
+                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, camName + "|" + defectCraft.Name + "|连续", StopAlarmStateEnum.报警, $"{camName}-{defectCraft.Name}_连续：" + $"当前个数{tempData.ContinuousCount}> 设定个数{defectCraft.ContinuousCount}", AlertRepeatPolicy.Throttled, AlertThrottle.DataFaultMs);
                 }
 
                 tempData.ContinuousCount = 0;
@@ -2006,11 +2007,11 @@ namespace Mef_VisionFrame
             {
                 if (_Craft.TJ_Continuous)
                 {
-                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, $"工位三-{_Craft.Name}_连续：" + $"当前个数{tempData.ContinuousCount}> 设定个数{_Craft.ContinuousCount}");
+                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, "工位三|" + _Craft.Name + "|连续", StopAlarmStateEnum.停机, $"工位三-{_Craft.Name}_连续：" + $"当前个数{tempData.ContinuousCount}> 设定个数{_Craft.ContinuousCount}", AlertRepeatPolicy.Once);
                 }
                 else if (_Craft.BJ_Continuous)
                 {
-                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.报警, $"工位三-{_Craft.Name}_连续：" + $"当前个数{tempData.ContinuousCount}> 设定个数{_Craft.ContinuousCount}");
+                    TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, "工位三|" + _Craft.Name + "|连续", StopAlarmStateEnum.报警, $"工位三-{_Craft.Name}_连续：" + $"当前个数{tempData.ContinuousCount}> 设定个数{_Craft.ContinuousCount}", AlertRepeatPolicy.Throttled, AlertThrottle.DataFaultMs);
                 }
 
                 tempData.ContinuousCount = 0;
@@ -2033,10 +2034,11 @@ namespace Mef_VisionFrame
             tempData.ResetCumulativeNg(table, name);
 
             string detail = $"{source}-{name}_累计：当前个数{count} > 设定个数{threshold}";
+            string scope = source + "|" + name + "|累计";
             if (stopEnabled)
-                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.停机, detail);
+                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, scope, StopAlarmStateEnum.停机, detail, AlertRepeatPolicy.Once);
             else
-                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, StopAlarmStateEnum.报警, detail);
+                TJBJInfo.AlarmWriteState(AlarmName.检测项报警停机, scope, StopAlarmStateEnum.报警, detail, AlertRepeatPolicy.Throttled, AlertThrottle.DataFaultMs);
         }
 
         /// <summary>取若干产品里所有 NG 缺陷的类名，按片去重。</summary>
@@ -2594,6 +2596,8 @@ namespace Mef_VisionFrame
 
                 }
 
+                AlertCenter.ResetRun();
+                TJBJInfo.AlarmResetAll();
                 Project.Instance.Is_MojuanStart = true;
                 //Project.Instance.systemInfo.EmployeeID = input_UserID.Text.Trim();
                 Project.Instance.systemInfo.currentMojuanhao = filmRollName;
@@ -2648,6 +2652,8 @@ namespace Mef_VisionFrame
                 //Project.Instance.dBDataManage.SaveDBData();
 
                 Project.Instance.Is_MojuanStart = false;
+                AlertCenter.ResetRun();
+                TJBJInfo.AlarmResetAll();
 
                 // Project.Instance.m_SlaveMachine.Remo.SendMsg("FJ_Stop_MJ", "副机停止膜卷");
 
@@ -2985,7 +2991,8 @@ namespace Mef_VisionFrame
 
         public override void AlarmReset()
         {
-
+            TJBJInfo.AlarmResetAll();
+            AlertCenter.ResetRun();
         }
 
         public override void SendStopAlarm(int index)
@@ -3010,6 +3017,8 @@ namespace Mef_VisionFrame
 
         public override void ClearCutData(bool isSendPLC)
         {
+            AlertCenter.ResetRun();
+            TJBJInfo.AlarmResetAll();
             Data.Reset_CutStation(isSendPLC);
 
         }

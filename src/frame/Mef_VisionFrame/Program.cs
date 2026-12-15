@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Frame_Core;
+using Frame_Core.业务类;
 
 namespace Mef_VisionFrame
 {
@@ -87,10 +88,26 @@ namespace Mef_VisionFrame
                 // 日志初始化/换路径失败改走统一告警；未接线时 LogTool 仍保留原弹窗。
                 // 必须早于 INIProject：日志初始化异常发生在启动早期，不能退回模态框。
                 LogTool.Log4netRecord.ErrorNotifier = (message, ex) =>
-                    Frame_Core.业务类.AlertCenter.Raise(
+                    Frame_Core.业务类.AlertCenter.RaiseOnce(
                         "日志异常", "日志异常",
                         message + (ex == null ? "" : Environment.NewLine + ex),
                         Frame_Core.业务类.AlertPriority.Error);
+
+                // 相机/光源/板卡等基础设施的告警统一投递到 AlertCenter，不再在 SDK 回调中弹模态框。
+                FrameCommunity.DeviceAlertBridge.Notify = (key, title, message, level, mode, throttleMs) =>
+                {
+                    Frame_Core.业务类.AlertPriority pr = level == FrameCommunity.DeviceAlertLevel.Error
+                        ? Frame_Core.业务类.AlertPriority.Error
+                        : level == FrameCommunity.DeviceAlertLevel.Warning
+                            ? Frame_Core.业务类.AlertPriority.Warning
+                            : Frame_Core.业务类.AlertPriority.Info;
+                    if (mode == FrameCommunity.DeviceAlertMode.Throttled)
+                        Frame_Core.业务类.AlertCenter.RaiseThrottled(key, title, message,
+                            throttleMs > 0 ? throttleMs : Frame_Core.业务类.AlertThrottle.DeviceFaultMs, pr);
+                    else
+                        Frame_Core.业务类.AlertCenter.RaiseOnce(key, title, message, pr);
+                };
+                FrameCommunity.DeviceAlertBridge.Resolve = key => Frame_Core.业务类.AlertCenter.Dismiss(key);
 
                 // 初始化阶段与 UI 阶段分开：能不能进主界面在这里决定。
                 // 失败时这里直接退出，不构造 Form_Main，也就不会装配 Server。

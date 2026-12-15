@@ -103,7 +103,8 @@ namespace Frame_Core
 
         protected  virtual void btn_connectPLC_Click(object sender, EventArgs e)
         {
-            tcpCientManager.InitPLC();
+            if (!tcpCientManager.InitPLC())
+                System.Windows.Forms.MessageBox.Show("连接PLC失败，请检查地址/端口/网络", "提示");
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using DefectRuleClassifier.Core.Models;
+using DefectRuleClassifier.Core.Models;
 using Extensions;
 using Frame_Core.pluginParams;
 using Frame_Core.业务参数类;
@@ -93,8 +93,9 @@ namespace Frame_Core.业务类
             catch (Exception ee)
             {
 
-                System.Windows.MessageBox.Show(ee.ToString());
-                Log4netRecord.ErrorLog.Debug("初始化系统数据报错————\n" + ee.ToString());
+                Log4netRecord.ErrorLog.Error("初始化系统数据报错", ee);
+                Frame_Core.业务类.AlertCenter.RaiseOnce("设备初始化异常_DieCut", "设备初始化异常",
+                    "初始化系统数据报错：" + ee.Message, Frame_Core.业务类.AlertPriority.Error);
                 return false;
 
             }
@@ -1127,7 +1128,7 @@ namespace Frame_Core.业务类
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog("ProProcessCropBaseCam():" + ee.ToString());
-                Frame_Core.业务类.AlertCenter.Raise(
+                Frame_Core.业务类.AlertCenter.RaiseOnce(
                     "流程异常_ProProcessCropBaseCam", "流程异常",
                     "ProProcessCropBaseCam():" + ee, Frame_Core.业务类.AlertPriority.Error);
                 //throw;
@@ -1532,7 +1533,7 @@ namespace Frame_Core.业务类
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog("ProProcessCropBaseCam():" + ee.ToString());
-                Frame_Core.业务类.AlertCenter.Raise(
+                Frame_Core.业务类.AlertCenter.RaiseOnce(
                     "流程异常_ProProcessCropBaseCam", "流程异常",
                     "ProProcessCropBaseCam():" + ee, Frame_Core.业务类.AlertPriority.Error);
 
@@ -1790,7 +1791,7 @@ namespace Frame_Core.业务类
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog("ProProcessCropFromCam():" + ee.ToString());
-                Frame_Core.业务类.AlertCenter.Raise(
+                Frame_Core.业务类.AlertCenter.RaiseOnce(
                     "流程异常_ProProcessCropFromCam", "流程异常",
                     "ProProcessCropFromCam():" + ee, Frame_Core.业务类.AlertPriority.Error);
                 //throw;
@@ -2217,7 +2218,7 @@ namespace Frame_Core.业务类
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog($"流程{ProcessID}ProProcessEACam():" + ee.ToString());
-                Frame_Core.业务类.AlertCenter.Raise(
+                Frame_Core.业务类.AlertCenter.RaiseOnce(
                     "流程异常_ProProcessEACam", "流程异常",
                     "ProProcessEACam():" + ee, Frame_Core.业务类.AlertPriority.Error);
                 // throw;
@@ -3210,7 +3211,7 @@ namespace Frame_Core.业务类
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog($"流程{ProcessID}ProProcess极片尺寸带极耳检测流程():" + ee.ToString());
-                Frame_Core.业务类.AlertCenter.Raise(
+                Frame_Core.业务类.AlertCenter.RaiseOnce(
                     "流程异常_极片尺寸带极耳检测", "流程异常",
                     "ProProcess极片尺寸带极耳检测流程():" + ee, Frame_Core.业务类.AlertPriority.Error);
                 //throw;
@@ -3588,7 +3589,7 @@ namespace Frame_Core.业务类
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog($"流程{ProcessID}ProProcess极片尺寸检测流程():" + ee.ToString());
-                Frame_Core.业务类.AlertCenter.Raise(
+                Frame_Core.业务类.AlertCenter.RaiseOnce(
                     "流程异常_极片尺寸检测", "流程异常",
                     "ProProcess极片尺寸检测流程():" + ee, Frame_Core.业务类.AlertPriority.Error);
 
@@ -3873,7 +3874,7 @@ namespace Frame_Core.业务类
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog($"流程{ProcessID}ProProcess纠偏检测流程():" + ee.ToString());
-                Frame_Core.业务类.AlertCenter.Raise(
+                Frame_Core.业务类.AlertCenter.RaiseOnce(
                     "流程异常_纠偏检测", "流程异常",
                     "ProProcess纠偏检测流程():" + ee, Frame_Core.业务类.AlertPriority.Error);
                 //throw;

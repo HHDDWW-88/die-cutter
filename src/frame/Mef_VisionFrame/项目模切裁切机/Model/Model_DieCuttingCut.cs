@@ -1,4 +1,5 @@
-﻿using DefectRuleClassifier.Core.Models;
+using DefectRuleClassifier.Core.Models;
+using LogTool;
 using Frame_Core;
 using Frame_Core.流程汇总文件.产品类;
 using FrameCommunity;
@@ -422,7 +423,9 @@ namespace Mef_VisionFrame
             GlobalVariableItem globalVariableItem = Craft.Get_GlobalVariableItem("BackSideCount");
             if (globalVariableItem == null)
             {
-                System.Windows.Forms.MessageBox.Show("获取背面片数数量失败");
+                Log4netRecord.ErrorLog.Error("获取背面片数数量失败");
+                Frame_Core.业务类.AlertCenter.RaiseOnce("裁切配方_BackSideCount缺失", "配方缺失",
+                    "获取背面片数数量失败，请检查工艺配方 BackSideCount", Frame_Core.业务类.AlertPriority.Error);
             }
             else
             {

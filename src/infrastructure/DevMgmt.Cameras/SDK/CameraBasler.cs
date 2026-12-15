@@ -196,7 +196,10 @@ namespace DevMgmt.Cameras.SDK
             {
                 if (myCamera.StreamGrabber.IsGrabbing)
                 {
-                    System.Windows.Forms.MessageBox.Show("相机正在抓取图像！！！", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Log4netRecord.ErrorLog.Warn("相机" + CamID + "正在抓取图像，忽略重复启动");
+                    DeviceAlertBridge.Report("相机操作异常_重复取流_" + CamID, "相机正在抓取图像",
+                        "相机" + CamID + "正在抓取图像，忽略重复启动", DeviceAlertLevel.Warning,
+                        DeviceAlertMode.Throttled, 60000);
                     return false;
                 }
                 else
@@ -223,7 +226,10 @@ namespace DevMgmt.Cameras.SDK
             {
                 if (myCamera.StreamGrabber.IsGrabbing)
                 {
-                    System.Windows.Forms.MessageBox.Show("相机正在抓取图像！！！", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Log4netRecord.ErrorLog.Warn("相机" + CamID + "正在抓取图像，忽略重复启动");
+                    DeviceAlertBridge.Report("相机操作异常_重复取流_" + CamID, "相机正在抓取图像",
+                        "相机" + CamID + "正在抓取图像，忽略重复启动", DeviceAlertLevel.Warning,
+                        DeviceAlertMode.Throttled, 60000);
                     return false;
                 }
                 else
@@ -395,12 +401,16 @@ namespace DevMgmt.Cameras.SDK
                     }
                     CamCallbackEndEvent?.Invoke();
 
+                    DeviceAlertBridge.Clear("相机抓图失败_" + CamID);
                     Log4netRecord.CamLog.Debug($"相机{CamID}回调结束" + "-" + GrabCount.ToString());
            
                 }
                 else
                 {
-                    System.Windows.Forms.MessageBox.Show("Grab faild!\n" + grabResult.ErrorDescription, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Log4netRecord.ErrorLog.Error("相机" + CamID + "抓图失败：" + grabResult.ErrorDescription);
+                    DeviceAlertBridge.Report("相机抓图失败_" + CamID, "相机抓图失败",
+                        "相机" + CamID + "抓图失败：" + grabResult.ErrorDescription,
+                        DeviceAlertLevel.Error);
                 }
               
             }
@@ -729,7 +739,12 @@ namespace DevMgmt.Cameras.SDK
                 QuestructCmaeraData.Enqueue(data);
 
                 myCamera.Close();
+                Log4netRecord.ErrorLog.Error("相机" + CamID + "意外断线，开始自动重连，序列号：" + strUserID);
+                DeviceAlertBridge.Report("相机断线_" + CamID, "相机断线",
+                    "相机" + CamID + "（" + strUserID + "）意外断线，正在自动重连。",
+                    DeviceAlertLevel.Error);
 
+                bool reconnected = false;
                 for (int i = 0; i < 100; i++)
                 {
                     try
@@ -737,20 +752,27 @@ namespace DevMgmt.Cameras.SDK
                         myCamera.Open();
                         if (myCamera.IsOpen)
                         {
-                            System.Windows.Forms.MessageBox.Show("已重新连接上序列号为“" + strUserID + "”的相机！", "提示", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                            reconnected = true;
+                            Log4netRecord.ErrorLog.Info("已重新连接上序列号为“" + strUserID + "”的相机");
+                            DeviceAlertBridge.Clear("相机断线_" + CamID);
+                            DeviceAlertBridge.Clear("相机重连超时_" + CamID);
                             break;
                         }
                         Thread.Sleep(200);
                     }
                     catch
                     {
-                        System.Windows.Forms.MessageBox.Show("请重新连接序列号为“" + strUserID + "”的相机！", "提示", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        // 重连尝试失败只记重试，不逐次弹窗（每次阻塞弹窗会让 20s 重连变成人工点击）
+                        Thread.Sleep(200);
                     }
                 }
 
-                if (myCamera == null)
+                if (!reconnected)
                 {
-                    System.Windows.Forms.MessageBox.Show("重连超时20s:未识别到序列号为“" + strUserID + "”的相机！", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Log4netRecord.ErrorLog.Error("重连超时20s:未识别到序列号为“" + strUserID + "”的相机！");
+                    DeviceAlertBridge.Report("相机重连超时_" + CamID, "相机重连超时",
+                        "重连超时20s:未识别到序列号为“" + strUserID + "”的相机！",
+                        DeviceAlertLevel.Error);
                 }
 
                 SetHeartBeatTime(5000);
@@ -780,7 +802,9 @@ namespace DevMgmt.Cameras.SDK
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.Message + ex.StackTrace);
+                Log4netRecord.ErrorLog.Error(ex);
+                DeviceAlertBridge.Report("相机事件异常_" + CamID, "相机事件异常", ex.Message,
+                    DeviceAlertLevel.Error, DeviceAlertMode.Throttled, 60000);
             }
         }
 
@@ -801,7 +825,9 @@ namespace DevMgmt.Cameras.SDK
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.Message + ex.StackTrace);
+                Log4netRecord.ErrorLog.Error(ex);
+                DeviceAlertBridge.Report("相机事件异常_" + CamID, "相机事件异常", ex.Message,
+                    DeviceAlertLevel.Error, DeviceAlertMode.Throttled, 60000);
             }
         }
 
@@ -822,7 +848,9 @@ namespace DevMgmt.Cameras.SDK
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.Message + ex.StackTrace);
+                Log4netRecord.ErrorLog.Error(ex);
+                DeviceAlertBridge.Report("相机事件异常_" + CamID, "相机事件异常", ex.Message,
+                    DeviceAlertLevel.Error, DeviceAlertMode.Throttled, 60000);
             }
         }
 
@@ -843,7 +871,9 @@ namespace DevMgmt.Cameras.SDK
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.Message + ex.StackTrace);
+                Log4netRecord.ErrorLog.Error(ex);
+                DeviceAlertBridge.Report("相机事件异常_" + CamID, "相机事件异常", ex.Message,
+                    DeviceAlertLevel.Error, DeviceAlertMode.Throttled, 60000);
             }
         }
 
@@ -864,7 +894,9 @@ namespace DevMgmt.Cameras.SDK
             }
             catch (Exception ex)
             {
-                System.Windows.Forms.MessageBox.Show(ex.Message + ex.StackTrace);
+                Log4netRecord.ErrorLog.Error(ex);
+                DeviceAlertBridge.Report("相机事件异常_" + CamID, "相机事件异常", ex.Message,
+                    DeviceAlertLevel.Error, DeviceAlertMode.Throttled, 60000);
             }
         }
 
@@ -872,7 +904,9 @@ namespace DevMgmt.Cameras.SDK
 
         private void ShowException(Exception exception)
         {
-            System.Windows.Forms.MessageBox.Show("Exception caught:\n" + exception.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Log4netRecord.ErrorLog.Error(exception);
+            DeviceAlertBridge.Report("相机事件异常_" + CamID, "相机事件异常", exception.Message,
+                DeviceAlertLevel.Error, DeviceAlertMode.Throttled, 60000);
         }
 
 

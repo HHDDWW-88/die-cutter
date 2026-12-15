@@ -2,6 +2,7 @@ using Frame_Core;
 using Frame_Core.业务参数类;
 using Frame_MetalRun;
 using System;
+using Frame_Core.业务类;
 
 namespace Mef_VisionFrame
 {
@@ -61,7 +62,8 @@ namespace Mef_VisionFrame
 
                 // 换卷也视为新卷：清旧告警并恢复仿真断链位，避免新卷继续按断开状态写失败。
                 ClearOverflowAlertSuppression();
-                Frame_Core.业务类.AlertCenter.DismissAll();
+                Frame_Core.业务类.AlertCenter.ResetRun();
+                TJBJInfo.AlarmResetAll();
                 RestoreSimulationPlcLinkForNewRoll();
 
                 // Is_MojuanStart 仍为 true，统计落旧卷路径
