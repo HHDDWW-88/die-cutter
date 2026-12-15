@@ -208,6 +208,10 @@ namespace Mef_VisionFrame
 
 
             ProjectFactory.Load();
+            // 控制卡调试入口按机型能力显示；CraftType 越界时沿用 ProjectFactory 的激光回落，保留入口。
+            IDeviceProfile profile;
+            toolStripMenuItem7.Visible = !DeviceProfileRegistry.TryResolve(Project.Instance.systemInfo.CraftType, out profile)
+                || profile.UsesControlCard;
             uC_StateView1.LoadItems(ProjectFactory.F_Server?.WorkServerBase?.GetStatusBarInfo());
             SubscribeRunStateChanged();
             RefreshRunStateChip();

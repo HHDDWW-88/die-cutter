@@ -952,8 +952,9 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>
-        /// 底部状态栏。内容与激光模切一致（用户、相机、光源、控制卡、内存、CPU、磁盘），
-        /// 区别是 PLC 显示的是五金自己的 CIP 实例，不是激光那台 D 寄存器 PLC。
+        /// 底部状态栏（相机、光源、PLC、内存、CPU、磁盘）。
+        /// 五金走 PLC，不装控制卡，因此没有控制卡条目；
+        /// PLC 显示的是五金自己的 CIP 实例，不是激光那台 D 寄存器 PLC。
         /// </summary>
         public override List<StatusLabelItem> GetStatusBarInfo()
         {
@@ -974,12 +975,6 @@ namespace Mef_VisionFrame
                 {
                     statusLabelItems.Add(new StatusLabelItem() { Text = item.LightControllerParameter.LightControllerName, Status = item.ConnStatus ? StatusLevel.Normal : StatusLevel.Alarm });
                 }
-
-                statusLabelItems.Add(new StatusLabelItem()
-                {
-                    Text = "控制卡",
-                    Status = ServiceCardManage.Instance.GetIControlCard()?.IsConnnected() != 0 ? StatusLevel.Normal : StatusLevel.Alarm
-                });
 
                 // 五金自己的 PLC。取错实例（取到激光那台）会导致状态永远是红的或永远绿，现场极难发现。
                 statusLabelItems.Add(new StatusLabelItem()

@@ -36,6 +36,12 @@ namespace Frame_Core
         BaseProDevice CreateProDevice();
 
         /// <summary>
+        /// 本机型是否装配控制卡。false 的机型启动时跳过控制卡初始化，
+        /// 主界面的控制卡状态条目与调试入口也据此隐藏。
+        /// </summary>
+        bool UsesControlCard { get; }
+
+        /// <summary>
         /// 创建本机型的控制卡实现。真机返回 0640 板卡；仿真由宿主把画像换成模拟实现。
         /// 契约：必须返回实例，不得返回 null——"这台机器没有这种卡"要用专门的空实现表达，
         /// 因为 Server 构造期间就要拿它配中断、建 IO 输出，缺卡不能在远处表现为空引用。

@@ -261,10 +261,16 @@ namespace Frame_Core
 
         public void Init_Dev()
         {
+            IDeviceProfile profile = DeviceProfileRegistry.Resolve(systemInfo.CraftType);
+
             // 控制卡是 Server 构造的前置条件（构造期间就要配中断、建 IO 输出），
             // 因此单独成步并排在最前：它失败必须在它自己的名字下报出来，
             // 而不是变成后面某一步的异常、或者远处 Server 里的空引用。
-            RunDeviceStep("控制卡", InitControlCard);
+            // 不用控制卡的机型（五金走 PLC）直接跳过这一步。
+            if (profile.UsesControlCard)
+            {
+                RunDeviceStep("控制卡", delegate { InitControlCard(profile); });
+            }
 
             RunDeviceStep("相机", delegate
             {
@@ -290,9 +296,9 @@ namespace Frame_Core
         /// 控制卡实现由机型画像提供：真机是 0640 板卡，仿真时宿主把画像换成模拟卡。
         /// 画像契约保证返回值非空，因此"卡没创建出来"这种状态在类型层面不存在。
         /// </summary>
-        private void InitControlCard()
+        private void InitControlCard(IDeviceProfile profile)
         {
-            var card = DeviceProfileRegistry.Resolve(systemInfo.CraftType).CreateControlCard();
+            var card = profile.CreateControlCard();
             ServiceCardManage.Instance.Init(card, M_ParamControlCord);
         }
 
