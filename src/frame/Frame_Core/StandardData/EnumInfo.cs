@@ -416,6 +416,21 @@ namespace Frame_Core
     }
 
     /// <summary>
+    /// 小图显示选择
+    /// </summary>
+    public enum ImageShowSelect
+    {
+        [Language("所有小图", "All Images", "Tout afficher")]
+        所有小图,
+        [Language("OK小图", "OK Images", "OK")]
+        OK小图,
+        [Language("NG小图", "NG Images", "NG")]
+        NG小图,
+        [Language("不显示", "Do Not Show", "Ne pas afficher")]
+        不显示,
+    }
+
+    /// <summary>
     /// 图片抽样保存模式。
     /// 按帧间隔：frameId % N == 0 保存；
     /// 每小时配额：自然小时窗口内均匀抽 N 张。

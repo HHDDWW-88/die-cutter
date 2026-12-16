@@ -1,4 +1,4 @@
-﻿using HalconDotNet;
+using HalconDotNet;
 using LogTool;
 using NPOI.OpenXmlFormats.Vml;
 using System;
@@ -525,6 +525,33 @@ namespace Frame_Core
                 return false;
             }
             else if (imageSaveSelect == ImageSaveSelect.不保存)
+            {
+                return false;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 按显示模式和是否 NG 判断小图是否上屏显示。
+        /// 所有小图显示；OK小图仅显示 OK；NG小图仅显示 NG；不显示一律不上屏。
+        /// </summary>
+        public static bool GetIsShow(ImageShowSelect imageShowSelect, bool isNg)
+        {
+            if (imageShowSelect == ImageShowSelect.所有小图)
+            {
+                return true;
+            }
+            else if (imageShowSelect == ImageShowSelect.OK小图)
+            {
+                if (!isNg) return true;
+                return false;
+            }
+            else if (imageShowSelect == ImageShowSelect.NG小图)
+            {
+                if (isNg) return true;
+                return false;
+            }
+            else if (imageShowSelect == ImageShowSelect.不显示)
             {
                 return false;
             }

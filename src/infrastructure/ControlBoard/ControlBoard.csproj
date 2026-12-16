@@ -23,9 +23,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Reference Include="log4net">
-      <HintPath>..\..\..\dll\OtherDLL\log4net.dll</HintPath>
-    </Reference>
+    <Reference Include="log4net, Version=2.0.8.0, Culture=neutral, PublicKeyToken=669e0ddf0bb1aa2a, processorArchitecture=MSIL">
+    <SpecificVersion>False</SpecificVersion>
+    <HintPath>..\..\..\dll\OtherDLL\log4net.dll</HintPath>
+  </Reference>
     <Reference Include="CommunityToolkit.Mvvm">
       <HintPath>..\..\frame\Frame_Core\ChartDLL\CommunityToolkit.Mvvm.dll</HintPath>
     </Reference>

@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -229,7 +229,13 @@ namespace Frame_Core
     public class NGImage_SaveParamer
     {
         private ImageSaveFormat _imageFormat = ImageSaveFormat.BMP;
-        private bool _isSave=false;
+        private ImageSaveSelect _saveMode = ImageSaveSelect.不保存;
+        // 旧配置只有 IsSave 布尔；该标记记录 SaveMode 是否被新配置显式赋值。
+        private bool _saveModeExplicit = false;
+        private bool _isSave = false;
+        private ImageShowSelect _showMode = ImageShowSelect.不显示;
+        // 旧配置只有 IsShow 布尔；该标记记录 ShowMode 是否被新配置显式赋值。
+        private bool _showModeExplicit = false;
         private bool _isShow = false;
 
         public ImageSaveFormat ImageFormat
@@ -238,12 +244,44 @@ namespace Frame_Core
             set { _imageFormat = value; }
         }
 
+        /// <summary>
+        /// 保存模式（保存所有 / 保存OK / 保存NG / 不保存）。
+        /// 旧 JSON 没有 SaveMode 时，按 IsSave 惰性迁移：勾选=保存NG，未勾选=不保存。
+        /// </summary>
+        public ImageSaveSelect SaveMode
+        {
+            get
+            {
+                if (!_saveModeExplicit)
+                    return _isSave ? ImageSaveSelect.保存NG : ImageSaveSelect.不保存;
+                return _saveMode;
+            }
+            set { _saveMode = value; _saveModeExplicit = true; }
+        }
+
+        /// <summary>旧配置兼容字段：仅用于读取旧 JSON 的勾选状态，新判定以 SaveMode 为准。</summary>
         public bool IsSave
         {
             get { return _isSave; }
             set { _isSave = value; }
         }
 
+        /// <summary>
+        /// 显示模式（所有小图 / OK小图 / NG小图 / 不显示）。
+        /// 旧 JSON 没有 ShowMode 时，按 IsShow 惰性迁移：勾选=所有小图，未勾选=不显示。
+        /// </summary>
+        public ImageShowSelect ShowMode
+        {
+            get
+            {
+                if (!_showModeExplicit)
+                    return _isShow ? ImageShowSelect.所有小图 : ImageShowSelect.不显示;
+                return _showMode;
+            }
+            set { _showMode = value; _showModeExplicit = true; }
+        }
+
+        /// <summary>旧配置兼容字段：仅用于读取旧 JSON 的勾选状态，新判定以 ShowMode 为准。</summary>
         public bool IsShow
         {
             get { return _isShow; }

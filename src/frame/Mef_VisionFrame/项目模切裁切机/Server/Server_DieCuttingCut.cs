@@ -1695,7 +1695,7 @@ namespace Mef_VisionFrame
                         item.T_iProductIndex = showHalconWindow.m_nProductID;
                         item.T_FileName = item.T_nImgIndex.ToString().PadLeft(5, '0') + "_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff") + $"(A[{item.Area.ToString("0.00")}],W[{item.Width.ToString("0.00")}],H[{item.Height.ToString("0.00")}])";
                         item.T_FileFormat = SaveImageTool.GetImageFormat(saveParamConfig.NGImageSaveParamer.ImageFormat);
-                        item.T_IsSave = saveParamConfig.NGImageSaveParamer.IsSave;
+                        item.T_IsSave = SaveImageTool.GetIsSave(saveParamConfig.NGImageSaveParamer.SaveMode, item.T_IsNG);
 
 
 
@@ -1708,8 +1708,8 @@ namespace Mef_VisionFrame
                         defectInfo.m_imageSavePathInfo.Path = item.T_Path;
                         defectInfo.m_imageSavePathInfo.FileName = item.T_FileName;
                         defectInfo.m_imageSavePathInfo.FileFormat = saveParamConfig.NGImageSaveParamer.ImageFormat;
-                        defectInfo.m_imageSavePathInfo.IsShow = saveParamConfig.NGImageSaveParamer.IsShow;
-                        defectInfo.m_imageSavePathInfo.IsSave = saveParamConfig.NGImageSaveParamer.IsSave;
+                        defectInfo.m_imageSavePathInfo.IsShow = SaveImageTool.GetIsShow(saveParamConfig.NGImageSaveParamer.ShowMode, item.T_IsNG);
+                        defectInfo.m_imageSavePathInfo.IsSave = SaveImageTool.GetIsSave(saveParamConfig.NGImageSaveParamer.SaveMode, item.T_IsNG);
                         ngImage.DataQueue.Enqueue(defectInfo);
 
 
@@ -1871,7 +1871,7 @@ namespace Mef_VisionFrame
                         item.T_iProductIndex = showHalconWindow.m_nProductID;
                         item.T_FileName = item.T_nImgIndex.ToString().PadLeft(5, '0') + "_" + item.T_iProductIndex.ToString() + "_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff") + $"(A[{item.Area.ToString()}],W[{item.Width.ToString()}],H[{item.Height.ToString()}])";
                         item.T_FileFormat = SaveImageTool.GetImageFormat(saveParamConfig.NGImageSaveParamer.ImageFormat);
-                        item.T_IsSave = saveParamConfig.NGImageSaveParamer.IsSave;
+                        item.T_IsSave = SaveImageTool.GetIsSave(saveParamConfig.NGImageSaveParamer.SaveMode, item.T_IsNG);
 
                         showHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = item.Region, m_stuGetColor = DieCutJudge.GetHalconColor(item.T_IsOverspecification, item.T_IsNG) });
                         showHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"{defectName}：面积（{item.Area}）宽度（{item.Width}）高度（{item.Height}）{noCraftMessage}", m_stuGetColor = DieCutJudge.GetHalconColor(item.T_IsOverspecification, item.T_IsNG) });
@@ -1882,8 +1882,8 @@ namespace Mef_VisionFrame
                         defectInfo.m_imageSavePathInfo.Path = item.T_Path;
                         defectInfo.m_imageSavePathInfo.FileName = item.T_FileName;
                         defectInfo.m_imageSavePathInfo.FileFormat = saveParamConfig.NGImageSaveParamer.ImageFormat;
-                        defectInfo.m_imageSavePathInfo.IsShow = saveParamConfig.NGImageSaveParamer.IsShow;
-                        defectInfo.m_imageSavePathInfo.IsSave = saveParamConfig.NGImageSaveParamer.IsSave;
+                        defectInfo.m_imageSavePathInfo.IsShow = SaveImageTool.GetIsShow(saveParamConfig.NGImageSaveParamer.ShowMode, item.T_IsNG);
+                        defectInfo.m_imageSavePathInfo.IsSave = SaveImageTool.GetIsSave(saveParamConfig.NGImageSaveParamer.SaveMode, item.T_IsNG);
                         ngImage.DataQueue.Enqueue(defectInfo);
 
 

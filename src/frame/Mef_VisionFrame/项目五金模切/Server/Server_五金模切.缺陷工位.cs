@@ -272,7 +272,7 @@ namespace Mef_VisionFrame
                     }
                     item.T_FileFormat = SaveImageTool.GetImageFormat(saveParam.NGImageSaveParamer.ImageFormat);
                     // 待检图始终落盘，不受“只存 NG/只存 OK”的保存模式限制
-                    item.T_IsSave = isReview || saveParam.NGImageSaveParamer.IsSave;
+                    item.T_IsSave = isReview || SaveImageTool.GetIsSave(saveParam.NGImageSaveParamer.SaveMode, isNg);
 
                     if (isNg)
                     {
@@ -330,9 +330,9 @@ namespace Mef_VisionFrame
                         ngWindow.m_imageSavePathInfo.Path = item.T_Path;
                         ngWindow.m_imageSavePathInfo.FileName = item.T_FileName;
                         ngWindow.m_imageSavePathInfo.FileFormat = saveParam.NGImageSaveParamer.ImageFormat;
-                        ngWindow.m_imageSavePathInfo.IsShow = saveParam.NGImageSaveParamer.IsShow;
+                        ngWindow.m_imageSavePathInfo.IsShow = SaveImageTool.GetIsShow(saveParam.NGImageSaveParamer.ShowMode, isNg);
                         // 待检图始终保存，否则人工复检时找不到图
-                        ngWindow.m_imageSavePathInfo.IsSave = isReview || saveParam.NGImageSaveParamer.IsSave;
+                        ngWindow.m_imageSavePathInfo.IsSave = isReview || SaveImageTool.GetIsSave(saveParam.NGImageSaveParamer.SaveMode, isNg);
 
                         // 缩略图/放大图显示“整图 + 缺陷标注”；保存仍是 m_hImage 的缺陷小图。
                         // shortcut: 每个缺陷缩放一次整图；单帧缺陷很多时再改为每帧共享一份预览。
