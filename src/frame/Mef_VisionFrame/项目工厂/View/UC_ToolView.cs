@@ -73,7 +73,7 @@ namespace Mef_VisionFrame
                 : "启动 / 停止");
             toolTips.SetToolTip(btn_next, "下一片");
             toolTips.SetToolTip(btn_Reset, "CCD 软件复位");
-            toolTips.SetToolTip(btn_AutoSim, "运行模式（启动时由配置决定，运行期不可切换）");
+            toolTips.SetToolTip(btn_AutoSim, "切换仿真/运行模式（需已暂停且无缓存，自动重启生效，膜卷号沿用）");
             toolTips.SetToolTip(btn_ClearCutData, "清除纠偏队列");
             toolTips.SetToolTip(btn_FilmRollSwitch, "开始 / 结束膜卷");
             toolTips.SetToolTip(input_FilmRoll, "当前膜卷号");
@@ -154,12 +154,103 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>
-        /// 模式按钮只读：保持 Enabled 才能显示 ToolTip，因此用点击事件把选中态拉回配置值，
-        /// 抵消控件自身的 Checked 翻转，保证图标始终等于当前运行模式。
+        /// 切换仿真 / 运行模式。仅在"设备已暂停（或未开始膜卷）、无图片缓存、无结果与在途缓存"时允许；
+        /// 翻转 RunMode 落盘 SystemParam.json（膜卷号、配方等其余字段原样保留），随后自动重启软件，
+        /// 新模式在新进程启动装配时生效。进程内不做相机/PLC 销毁重建，避免真机句柄残留。
         /// </summary>
         private void btn_AutoSim_Click(object sender, EventArgs e)
         {
-            btn_AutoSim.Checked = Project.Instance.Is_simulation;
+            Server_五金模切 server = VM.BaseServer as Server_五金模切;
+            MetalRunController run = server == null ? null : server.RunControl;
+
+            // 五金机型：先按运行态与缓存前置条件把关；非五金机型没有这套控制器，直接放行。
+            if (run != null)
+            {
+                if (run.State == MetalRunState.Running)
+                {
+                    MessageBox.Show("当前正在运行，请先暂停后再切换模式。", "切换模式",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                if (run.State == MetalRunState.Stopping)
+                {
+                    MessageBox.Show("正在停止排空，请等待排空结束后再切换模式。", "切换模式",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                if (run.State == MetalRunState.Faulted)
+                {
+                    MessageBox.Show("当前为故障态，请重启软件后再切换模式。", "切换模式",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                MetalRunPending pending = server.InspectPending() ?? new MetalRunPending();
+
+                // 图片缓存：原始/已验收帧队列、正在执行的回调必须为 0。
+                if (pending.FrameQueueCount > 0 || pending.CallbackInFlight > 0)
+                {
+                    MessageBox.Show("仍有图片缓存未处理，请清空后再切换模式：\r\n" + pending.FrameDetail,
+                        "切换模式", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                // 结果与在途缓存：核心结果队列、合片队列、在途产品必须为 0。
+                if (pending.DrainRemaining > 0 || pending.InFlightProductCount > 0)
+                {
+                    MessageBox.Show("仍有结果或在途产品未处理，请清空后再切换模式：\r\n" + pending.ToDisplayText(),
+                        "切换模式", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+            }
+
+            bool toSimulation = !Project.Instance.Is_simulation;
+            string targetMode = toSimulation ? "仿真模式" : "运行（自动）模式";
+            string mojuanhao = Project.Instance.systemInfo.currentMojuanhao;
+
+            DialogResult confirm = MessageBox.Show(
+                "将切换为" + targetMode + "，软件将自动重启；当前膜卷号 " + mojuanhao + " 沿用。\r\n是否继续？",
+                "切换运行模式", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
+            if (confirm != DialogResult.OK) return;
+
+            // 只翻转运行模式；膜卷号/配方/机型等其余字段原样写回，重启后沿用同一膜卷号。
+            Project.Instance.systemInfo.RunMode =
+                toSimulation ? RunModeEnum.Simulation : RunModeEnum.Auto;
+            if (!Project.Instance.systemInfo.Save())
+            {
+                MessageBox.Show("模式配置保存失败，请检查 SystemParam.json 是否可写。", "保存失败",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            RestartApplication();
+        }
+
+        /// <summary>
+        /// 拉起本程序新进程后退出当前进程。带 --restart 参数，新进程据此跳过单实例拦截；
+        /// 新进程启动装配时按落盘的新模式连接相机/PLC。
+        /// </summary>
+        private static void RestartApplication()
+        {
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = Application.ExecutablePath,
+                    WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory,
+                    UseShellExecute = true,
+                    Arguments = "--restart"
+                };
+                System.Diagnostics.Process.Start(psi);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("重启程序失败：" + ex.Message + "。请手动重启软件使新模式生效。",
+                    "重启失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            Application.Exit();
         }
 
         private void btn_Prev_Click(object sender, EventArgs e)

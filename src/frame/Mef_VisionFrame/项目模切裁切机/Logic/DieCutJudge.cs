@@ -101,7 +101,7 @@ namespace Mef_VisionFrame
 
                     if ((lineInfo1?.IsLineSuccessfull ?? false) && (lineInfo2?.IsLineSuccessfull ?? false))
                     {
-                        if (SizeComputationalFormula.DistanceLl(lineInfo1, lineInfo2, sizeDirectionEnum, CalibrateCoeff, MeasureOffset, out double val))
+if (SizeComputationalFormula.DistanceLl(lineInfo1, lineInfo2, sizeDirectionEnum, CalibrateCoeff, MeasureOffset, out double val))
                         {
                             executeResult.IsSuccess = true;
                             if (sizeCraft.EnableDataModel) val = TopLevelMode(val, sizeCraft.StandardValue, sizeCraft.CompensateO, sizeCraft.CompensateF);
@@ -244,7 +244,7 @@ namespace Mef_VisionFrame
 
                      if ((lineInfo1?.IsLineSuccessfull ?? false) && (lineInfo2?.IsLineSuccessfull ?? false))
                      {
-                         if (SizeComputationalFormula.DistanceLl(lineInfo1, lineInfo2, sizeDirectionEnum, CalibrateCoeff, MeasureOffset, out double val))
+if (SizeComputationalFormula.DistanceLl(lineInfo1, lineInfo2, sizeDirectionEnum, CalibrateCoeff, MeasureOffset, out double val))
                          {
                              executeResult.IsSuccess = true;
                              if (sizeCraftStation.EnableDataModel) val = TopLevelMode(val, sizeCraftStation.StandardValue, sizeCraftStation.CompensateO, sizeCraftStation.CompensateF);

@@ -224,6 +224,8 @@ namespace Frame_Core
                 if (!Directory.Exists(saveDirectoryPath))
                     Directory.CreateDirectory(saveDirectoryPath);
 
+
+
                 string savePath = saveDirectoryPath + "\\" + saveFileName;
 
                 if (image == null)

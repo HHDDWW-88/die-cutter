@@ -19,7 +19,11 @@ namespace Mef_VisionFrame
             // 必须在任何 MessageBox/窗体创建之前安装：后台线程与 UI 线程都要留下崩溃日志
             Mef_VisionFrame.Diagnostics.UnattendedGuard.Install();
 
-            if (System.Diagnostics.Process.GetProcessesByName(System.Diagnostics.Process.GetCurrentProcess().ProcessName).Length > 1)
+            // 自重启场景：切换运行模式后由旧进程拉起新进程并带 --restart，
+            // 此时两个进程短暂并存，不能被下面的单实例检查误拦退出。
+            string[] startupArgs = Environment.GetCommandLineArgs();
+            bool restarting = startupArgs.Any(a => string.Equals(a, "--restart", StringComparison.OrdinalIgnoreCase));
+            if (!restarting && System.Diagnostics.Process.GetProcessesByName(System.Diagnostics.Process.GetCurrentProcess().ProcessName).Length > 1)
             {
                 System.Windows.Forms.MessageBox.Show("已有另一個程序在运行！", "提示信息");
                 Application.Exit();
