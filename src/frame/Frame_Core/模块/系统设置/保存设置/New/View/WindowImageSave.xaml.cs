@@ -133,7 +133,8 @@ namespace Frame_Core
             ProductScreenshotRow.Visibility = Visibility.Visible;
             BigImageRow.Visibility = Visibility.Visible;
             BigScreenshotRow.Visibility = Visibility.Visible;
-            NGSmallImageRow.Visibility = Visibility.Visible;
+            // 缺陷小图选项仅外观线扫（index 0/1）可见；尺寸/其他工位不产生裁剪小图，整行隐藏。
+            NGSmallImageRow.Visibility = index >= 2 ? Visibility.Collapsed : Visibility.Visible;
             Image3DRow.Visibility = Visibility.Visible;
             if (index == 0)
             {
@@ -153,7 +154,6 @@ namespace Frame_Core
                 ProductScreenshotRow.Visibility = Visibility.Collapsed;
                 BigImageRow.Visibility = Visibility.Collapsed;
                 BigScreenshotRow.Visibility = Visibility.Collapsed;
-                NGSmallImageRow.Visibility = Visibility.Collapsed;
                 Image3DRow.Visibility = Visibility.Collapsed;
             }
             else if (index == 3)

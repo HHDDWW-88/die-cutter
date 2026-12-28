@@ -778,9 +778,9 @@ namespace Frame_Core
                 {
                     paramPathSet.UpdateParamPath(_currentProduct, _currentMojuanhao, _materialCrafEnum, m_ProcessList, systemInfo.IsHostMachine);
 
-                    server_DiecuttingCutPLC?.SetLogPath(paramPathSet.ProductMojuanPath);
-                    server_五金模切PLC?.SetLogPath(paramPathSet.ProductMojuanPath);
-                    cutOverlayPLCManage?.SetLogPath(paramPathSet.ProductMojuanPath);
+                    server_DiecuttingCutPLC?.SetLogPath(paramPathSet.ProductLogRootPath);
+                    server_五金模切PLC?.SetLogPath(paramPathSet.ProductLogRootPath);
+                    cutOverlayPLCManage?.SetLogPath(paramPathSet.ProductLogRootPath);
 
                     string strPath = paramPathSet.ProductMojuanPath;
                     Directory.CreateDirectory(strPath);

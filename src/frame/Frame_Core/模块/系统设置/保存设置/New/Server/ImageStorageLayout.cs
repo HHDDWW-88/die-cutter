@@ -37,11 +37,11 @@ namespace Frame_Core
     /// <summary>
     /// 生产图片新目录规范与文件名构建。
     ///
-    /// 目录：{膜卷}\生产图片\{工位}\{相机}\{判定}\
+    /// 目录：生产图片\配方\模卷号\{相机}\{判定}\
     /// 文件：帧号_片号_流_判定[_S]_时间.ext
     /// 缺陷小图：帧号_片号_缺陷小图_判定_插件_分类_A.._W.._H.._序号_时间.ext
     ///
-    /// 图片统一下沉到膜卷下的“生产图片”根，CSV/台账仍留在膜卷根；
+    /// 图片根在机器根下的“生产图片”目录；CSV/ini/台账在“csv文件”目录，日志在“log”目录；
     /// 旧布局是否继续写由调用方用 IsNewLayout 判断，避免修改旧卷的既有路径。
     /// </summary>
     public static class ImageStorageLayout
@@ -146,17 +146,15 @@ namespace Frame_Core
             }
         }
 
-        /// <summary>新布局图片目录：生产图片\{工位}\{相机}\{判定}\{类型}。类型文件夹名与保存设置界面标签一一对应。</summary>
-        public static string GetImageDirectory(string rollPath, int camIndex, ImageVerdict verdict)
-            => GetImageDirectory(rollPath, camIndex, verdict, null);
+        /// <summary>新布局图片目录：{图片根}\{相机}\{判定}\{类型}；类型层仅整图（原图/大图/产品图）保留，截图/缺陷小图传空并入判定目录。</summary>
+        public static string GetImageDirectory(string imageRoot, int camIndex, ImageVerdict verdict)
+            => GetImageDirectory(imageRoot, camIndex, verdict, null);
 
-        /// <summary>新布局图片目录；categoryFolder 为空时不加类型层（兼容旧调用）。</summary>
-        public static string GetImageDirectory(string rollPath, int camIndex, ImageVerdict verdict, string categoryFolder)
+        /// <summary>新布局图片目录；imageRoot 为图片根（已含 生产图片\配方\模卷号）；categoryFolder 非空时追加类型文件夹（整图用），为空时并入判定目录（截图/缺陷小图用）。</summary>
+        public static string GetImageDirectory(string imageRoot, int camIndex, ImageVerdict verdict, string categoryFolder)
         {
             string dir = Path.Combine(
-                rollPath,
-                ImageRootFolderName,
-                GetStationDirectoryName(camIndex),
+                imageRoot,
                 GetCameraDirectoryName(camIndex),
                 GetVerdictDirectoryName(verdict));
             return string.IsNullOrWhiteSpace(categoryFolder)
@@ -170,21 +168,21 @@ namespace Frame_Core
         /// <summary>缺陷小图类型文件夹名（界面对应“缺陷小图”行）。</summary>
         public const string DefectCategoryFolderName = "缺陷小图";
 
-        /// <summary>整图流类型 → 界面类型文件夹名：原图→原图，大图→大图，EA图→产品图。</summary>
+        /// <summary>整图流 → 类型文件夹名：原图→原图，大图→大图；EA图并入判定目录（返回空，不建产品图文件夹）。</summary>
         public static string GetCategoryFolderName(ImageStream stream)
         {
             switch (stream)
             {
                 case ImageStream.大图: return "大图";
-                case ImageStream.EA图: return "产品图";
+                case ImageStream.EA图: return "";
                 default: return "原图";
             }
         }
 
-        /// <summary>膜卷下的生产图片根路径（不创建目录）。</summary>
-        public static string GetImageRootPath(string rollPath)
+        /// <summary>图片根路径（不创建目录）；调用方传入的即图片根，原样返回。</summary>
+        public static string GetImageRootPath(string imageRoot)
         {
-            return Path.Combine(rollPath, ImageRootFolderName);
+            return imageRoot;
         }
 
         /// <summary>整图文件名。</summary>

@@ -808,11 +808,13 @@ namespace Mef_VisionFrame
             // 原图/大图在线扫判定产生前就要落盘，无法可靠归 OK/NG，统一进“中间图”；
             // EA 图和尺寸图在判定之后投递，按待检/N/OK 归档。
             bool isRollerCam = false;
+            bool isSizeCam = false;
             CamRole role;
             if (Project.Instance.baseProDevice != null &&
                 Project.Instance.baseProDevice.TryGetCamRole(camIndex, out role))
             {
                 isRollerCam = role == CamRole.模切主相机 || role == CamRole.模切从相机;
+                isSizeCam = role == CamRole.尺寸检测;
             }
 
             bool isIntermediate = newLayout && !isReview && !window.m_bIsNG &&
@@ -852,12 +854,13 @@ namespace Mef_VisionFrame
                     ? ImageStream.大图
                     : flow == 图像流.EA图 ? ImageStream.EA图 : ImageStream.原图;
 
+                // 尺寸工位只有一张主图，不建原图文件夹，整图直接落判定目录；线扫原图/大图保留类型文件夹。
+                string mainCategory = isSizeCam ? null : ImageStorageLayout.GetCategoryFolderName(stream);
                 imageDir = ImageStorageLayout.GetImageDirectory(
-                    Project.Instance.paramPathSet.ProductMojuanPath, camIndex, verdict,
-                    ImageStorageLayout.GetCategoryFolderName(stream));
+                    Project.Instance.paramPathSet.ProductImageRootPath, camIndex, verdict,
+                    mainCategory);
                 screenshotDir = ImageStorageLayout.GetImageDirectory(
-                    Project.Instance.paramPathSet.ProductMojuanPath, camIndex, verdict,
-                    ImageStorageLayout.ScreenshotCategoryFolderName);
+                    Project.Instance.paramPathSet.ProductImageRootPath, camIndex, verdict);
 
                 fileName = ImageStorageLayout.BuildImageFileName(
                     window.m_nImageFrameID, window.m_nProductID, stream, verdict, sampledForName, now);

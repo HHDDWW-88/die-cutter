@@ -225,8 +225,7 @@ namespace Mef_VisionFrame
                     if (newLayout)
                     {
                         item.T_Path = ImageStorageLayout.GetImageDirectory(
-                            Project.Instance.paramPathSet.ProductMojuanPath, camIndex, verdict,
-                            ImageStorageLayout.DefectCategoryFolderName);
+                            Project.Instance.paramPathSet.ProductImageRootPath, camIndex, verdict);
                     }
                     else
                     {
@@ -312,8 +311,12 @@ namespace Mef_VisionFrame
                     // 缺陷小图落到对应目录（小图所有权随 ShowHalconWindow 转移）。
                     // 待检图、整帧占位项直接进保存队列、不进 NG 轮播：
                     // 轮播格只放带缺陷位置的裁剪图，待检由人工到“待检”目录查看。
-                    ShowHalconWindow ngWindow = DieCutJudge.NgDefectResultToShowHalconWindow(item, camName);
-                    if (ngWindow != null)
+                    // 裁剪小图仅外观（上下线扫）工位生成；尺寸工位不产小图，跳过构造与入队，
+                    // 只保留判定、明细与整图标注。
+                    if (isAppearanceStation)
+                    {
+                        ShowHalconWindow ngWindow = DieCutJudge.NgDefectResultToShowHalconWindow(item, camName);
+                        if (ngWindow != null)
                     {
                         ngWindow.m_bIsNG = isNg;
                         ngWindow.m_bIsReview = isReview;
@@ -368,6 +371,8 @@ namespace Mef_VisionFrame
                                 Data.Cams[camIndex].NgShow.DataQueue.Enqueue(ngWindow);
                         }
                     }
+                    }
+                    // 尺寸工位到此结束：未构造 ngWindow，后续无小图落盘/上屏动作。
 
                     if (detailRows != null) detailRows.Add(BuildDefectRow(item, isAppearanceStation, camName, color));
                 }

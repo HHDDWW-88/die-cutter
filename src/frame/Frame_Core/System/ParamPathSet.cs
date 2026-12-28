@@ -129,9 +129,13 @@ namespace Frame_Core
 
         public string CamCallbackPathName = "E:\\生产数据\\海康相机记录日志.ini";  //运行调试日志路径名称
         public string RunLogDebugPathName = "E:\\生产数据\\RunDebugLog.ini";  //运行调试日志路径名称      
-        public string ProductRootPath = "E:\\生产数据\\"; //存放膜卷号数据路径
-        public string ProductMojuanPath = "E:\\生产数据\\"; //生产膜卷路径
+        public string ProductRootPath = "E:\\生产数据\\"; //存放膜卷号数据路径（机器根\配方\）
+        public string ProductMojuanPath = "E:\\生产数据\\"; //CSV/ini/台账根（csv文件\配方\模卷号\）
         public string ProductMojuanMESPath = "E:\\生产数据\\"; //生产膜卷路径
+        /// <summary>生产图片根：生产图片\配方\模卷号\</summary>
+        public string ProductImageRootPath = "E:\\生产数据\\";
+        /// <summary>生产日志根：log\配方\模卷号\（整卷共享，不按相机拆）</summary>
+        public string ProductLogRootPath = "E:\\生产数据\\";
         public string MesRootPath = "";      //MES 文件路径。由“路径设置”维护（当前版本未使用）
         public string ProdInfoPath = "E:\\生产数据\\产品信息";
         public string AreaDataPath = "E:\\生产数据\\面阵相机检测数据";
@@ -330,15 +334,32 @@ namespace Frame_Core
         }
 
         /// <summary>
+        /// 机器根：DataRoot\日期(yyyy.MM.dd)MainMachine/SlaveMachine\。
+        /// log / 生产图片 / csv文件 三类目录都挂在这一层之下。
+        /// </summary>
+        public string BuildMachineRoot(bool isMainMachine)
+        {
+            string productionDate = DateTime.Now.ToString("yyyy.MM.dd");
+            string mainSlaveMachineName = isMainMachine ? "MainMachine" : "SlaveMachine";
+            return initProdDataPath + $"{productionDate}{mainSlaveMachineName}" + "\\";
+        }
+
+        /// <summary>
         /// 按当前配方/机型/日期计算生产数据根路径（以反斜杠结尾）。
-        /// 与 UpdateParamPath 共用同一规则，供开始膜卷前的目录判重等场景现场计算；
+        /// 返回 机器根\配方\（不含模卷号、不含类型目录），供换卷前目录判重等场景现场计算；
         /// 不能读 ProductRootPath：它只在 UpdateParamPath 时更新，换配方或跨天后会过期。
         /// </summary>
         public string BuildProductRootPath(string _currentProduct, MaterialCrafEnum _CurrentMaterial, bool isMainMachine)
         {
-            string productionDate = DateTime.Now.ToString("yyyy.MM.dd");
-            string mainSlaveMachineName = isMainMachine ? "MainMachine" : "SlaveMachine";
-            return initProdDataPath + $"{productionDate}{mainSlaveMachineName}" + "\\" + _currentProduct + "\\";
+            return BuildMachineRoot(isMainMachine) + _currentProduct + "\\";
+        }
+
+        /// <summary>
+        /// 某类型根目录：机器根\类型\配方\模卷号\。供换卷前判重、目录准备等现场计算场景使用。
+        /// </summary>
+        public string BuildTypeRoot(string typeFolder, string _currentProduct, string _currentMojuanhao, bool isMainMachine)
+        {
+            return BuildMachineRoot(isMainMachine) + typeFolder + "\\" + _currentProduct + "\\" + _currentMojuanhao + "\\";
         }
 
         /// <summary>
@@ -351,12 +372,13 @@ namespace Frame_Core
             //配方路径
             UpdateCraftPath(_currentProduct, _currentMojuanhao, _CurrentMaterial);
 
-            //生产数据路径
+            //生产数据路径：log / 生产图片 / csv文件 三类目录并列在机器根下，各自 配方\模卷号\
             string productionDate = DateTime.Now.ToString("yyyy.MM.dd");
-            string proDataPathStr = BuildProductRootPath(_currentProduct, _CurrentMaterial, isMainMachine);
-            ProductRootPath = proDataPathStr;
-            ProductMojuanPath = proDataPathStr + _currentMojuanhao + "\\";
-            ProductMojuanMESPath = proDataPathStr + _currentMojuanhao;
+            ProductRootPath = BuildProductRootPath(_currentProduct, _CurrentMaterial, isMainMachine);
+            ProductMojuanPath = BuildTypeRoot("csv文件", _currentProduct, _currentMojuanhao, isMainMachine);
+            ProductImageRootPath = BuildTypeRoot(ImageStorageLayout.ImageRootFolderName, _currentProduct, _currentMojuanhao, isMainMachine);
+            ProductLogRootPath = BuildTypeRoot("log", _currentProduct, _currentMojuanhao, isMainMachine);
+            ProductMojuanMESPath = ProductMojuanPath.TrimEnd('\\');
 
             CamCallbackPathName = ProductMojuanPath + $"{_currentMojuanhao}-海康相机记录日志.ini";
             RunLogDebugPathName = ProductMojuanPath + $"{_currentMojuanhao}-RunDebugLog.ini";
@@ -488,6 +510,10 @@ namespace Frame_Core
 
             if (!Directory.Exists(ProductMojuanPath))
                 Directory.CreateDirectory(ProductMojuanPath);
+            if (!Directory.Exists(ProductImageRootPath))
+                Directory.CreateDirectory(ProductImageRootPath);
+            if (!Directory.Exists(ProductLogRootPath))
+                Directory.CreateDirectory(ProductLogRootPath);
 
 
 
@@ -496,7 +522,7 @@ namespace Frame_Core
             if (!Directory.Exists(CamSizeCheckPointPath))
                 Directory.CreateDirectory(CamSizeCheckPointPath);
 
-            Log4netRecord.ChangeProdLogPath(ProductMojuanPath);//初始化相机回调日志路径
+            Log4netRecord.ChangeProdLogPath(ProductLogRootPath);//初始化相机回调日志路径
 
 
         }

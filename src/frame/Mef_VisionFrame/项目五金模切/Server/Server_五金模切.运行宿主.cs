@@ -133,10 +133,7 @@ namespace Mef_VisionFrame
 
             // 不能复用 ProductRootPath：它只在 NewMujuanhao 时更新，
             // 换配方或跨天后仍是上一次的路径，会把同名膜卷误判为可用。
-            string path = Project.Instance.paramPathSet.BuildProductRootPath(
-                Project.Instance.systemInfo.RecipeName,
-                Project.Instance.systemInfo.CraftType,
-                Project.Instance.systemInfo.IsHostMachine) + filmRollName;
+            string path = Project.Instance.paramPathSet.BuildTypeRoot("csv文件", Project.Instance.systemInfo.RecipeName, filmRollName, Project.Instance.systemInfo.IsHostMachine);
             if (Directory.Exists(path))
             {
                 reason = "膜卷号重复：" + path;
@@ -163,11 +160,10 @@ namespace Mef_VisionFrame
                 Project.Instance.systemInfo.Save();
 
                 // 记录本次新建的目录：开始失败回滚时删掉，否则同名膜卷重试会被判重拒绝
-                string root = Project.Instance.paramPathSet.BuildProductRootPath(
+                _preparedFilmRollPath = Project.Instance.paramPathSet.BuildTypeRoot("csv文件",
                     Project.Instance.systemInfo.RecipeName,
-                    Project.Instance.systemInfo.CraftType,
+                    filmRollName,
                     Project.Instance.systemInfo.IsHostMachine);
-                _preparedFilmRollPath = root + filmRollName + "\\";
                 _preparedFilmRollCreated = !Directory.Exists(_preparedFilmRollPath);
 
                 string mujuanError;
