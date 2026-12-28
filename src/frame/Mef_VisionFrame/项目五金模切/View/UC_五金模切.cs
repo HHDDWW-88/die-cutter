@@ -453,8 +453,8 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>
-        /// 尺寸页：2×2，与激光那一页同结构，按行填满前三格：
-        /// 尺寸1 尺寸2 / 尺寸3 空。第四格留给激光的「裁切定位」，五金没有纠偏工位，留空不摆控件。
+        /// 尺寸页：2×2，按相机名方位对齐摆格（无「左上」相机，左上格留空）：
+        /// 左上格空；右上格放「右上」(Size1/cam2)，左下格放「左下」(Size3/cam4)，右下格放「右下」(Size2/cam3)。
         /// </summary>
         private Control BuildSizePage()
         {
@@ -470,9 +470,9 @@ namespace Mef_VisionFrame
             page.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
             page.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
 
-            page.Controls.Add(winSize1, 0, 0);
-            page.Controls.Add(winSize2, 1, 0);
-            page.Controls.Add(winSize3, 0, 1);
+            page.Controls.Add(winSize1, 1, 0); // 右上格：右上 cam2
+            page.Controls.Add(winSize3, 0, 1); // 左下格：左下 cam4
+            page.Controls.Add(winSize2, 1, 1); // 右下格：右下 cam3
             return page;
         }
 
@@ -1189,6 +1189,9 @@ namespace Mef_VisionFrame
                 ? CamStreamUnit.RotateAt(NewNgPool(camIndex), queues.NgShow, queues.NgSave, queues.NgDispose)
                 : CamStreamUnit.RotateAt(() => null, queues.NgShow, queues.NgSave, queues.NgDispose);
 
+            // 仿真同样走生产显示/保存链路（不再只保留最新帧、不再丢弃原图），便于仿真测试落盘核对；
+            // 保存/截图是否落盘仍由界面 IsSave/IsScreenshot 开关控制。
+            /* 仿真分流（LatestWins 只留最新帧、原图直接释放）已停用，仿真与真机同一条 FIFO 链路：
             if (Project.Instance.Is_simulation)
             {
                 // 仿真主图/EA 只保留最新帧；原图只存不显直接释放；NG 轮播保持 FIFO。
@@ -1201,6 +1204,7 @@ namespace Mef_VisionFrame
                     unit.Ea.SimSlot = CreateSimSlot(eaDisplay);
                 }
             }
+            */
 
             units.Add(unit);
         }

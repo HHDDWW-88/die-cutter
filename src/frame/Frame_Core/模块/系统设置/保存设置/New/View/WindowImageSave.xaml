@@ -266,7 +266,7 @@
                         Style="{StaticResource CheckBoxStyle}" />
                 </Grid>
 
-                <!--  截图  -->
+                <!--  渲染图  -->
                 <Grid
                     x:Name="ScreenshotRow"
                     Grid.Row="1"
@@ -281,7 +281,7 @@
 
                     <Label
                         Grid.Column="0"
-                        Content="截图"
+                        Content="渲染图"
                         Style="{StaticResource LabelStyle}" />
                     <ComboBox
                         x:Name="ScreenshotFormatComboBox"
@@ -414,7 +414,7 @@
                         Style="{StaticResource CheckBoxStyle}" />
                 </Grid>
 
-                <!--  产品截图  -->
+                <!--  产品渲染图  -->
                 <Grid
                     x:Name="ProductScreenshotRow"
                     Grid.Row="3"
@@ -429,7 +429,7 @@
 
                     <Label
                         Grid.Column="0"
-                        Content="产品截图"
+                        Content="产品渲染图"
                         Style="{StaticResource LabelStyle}" />
                     <ComboBox
                         x:Name="ProductScreenshotFormatComboBox"

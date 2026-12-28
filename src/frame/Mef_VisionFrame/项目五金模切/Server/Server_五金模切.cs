@@ -746,6 +746,9 @@ namespace Mef_VisionFrame
             ImageSaveFormat imageFormat;
             bool isShow;
             ImageSaveSelect saveMode;
+            ImageSaveFormat screenshotFormat;
+            bool screenshotHighDef;
+            ImageSaveSelect screenshotSaveMode;
             switch (flow)
             {
                 case 图像流.大图:
@@ -762,6 +765,25 @@ namespace Mef_VisionFrame
                     imageFormat = saveParam.SourceImageSaveParamer.ImageFormat;
                     isShow = saveParam.SourceImageSaveParamer.IsShow;
                     saveMode = saveParam.SourceImageSaveParamer.SaveMode;
+                    break;
+            }
+            // 截图参数按图分流：原图→渲染图行，大图→大图截图行，EA图→产品渲染图行
+            switch (flow)
+            {
+                case 图像流.大图:
+                    screenshotFormat = saveParam.BigScreenshotSaveParamer.ImageFormat;
+                    screenshotHighDef = saveParam.BigScreenshotSaveParamer.IsHighDefinitionCapture;
+                    screenshotSaveMode = saveParam.BigScreenshotSaveParamer.SaveMode;
+                    break;
+                case 图像流.EA图:
+                    screenshotFormat = saveParam.EAScreenshotSaveParamer.ImageFormat;
+                    screenshotHighDef = saveParam.EAScreenshotSaveParamer.IsHighDefinitionCapture;
+                    screenshotSaveMode = saveParam.EAScreenshotSaveParamer.SaveMode;
+                    break;
+                default:
+                    screenshotFormat = saveParam.ScreenshotSaveParamer.ImageFormat;
+                    screenshotHighDef = saveParam.ScreenshotSaveParamer.IsHighDefinitionCapture;
+                    screenshotSaveMode = saveParam.ScreenshotSaveParamer.SaveMode;
                     break;
             }
 
@@ -825,8 +847,11 @@ namespace Mef_VisionFrame
                     : flow == 图像流.EA图 ? ImageStream.EA图 : ImageStream.原图;
 
                 imageDir = ImageStorageLayout.GetImageDirectory(
-                    Project.Instance.paramPathSet.ProductMojuanPath, camIndex, verdict);
-                screenshotDir = imageDir;
+                    Project.Instance.paramPathSet.ProductMojuanPath, camIndex, verdict,
+                    ImageStorageLayout.GetCategoryFolderName(stream));
+                screenshotDir = ImageStorageLayout.GetImageDirectory(
+                    Project.Instance.paramPathSet.ProductMojuanPath, camIndex, verdict,
+                    ImageStorageLayout.ScreenshotCategoryFolderName);
 
                 fileName = ImageStorageLayout.BuildImageFileName(
                     window.m_nImageFrameID, window.m_nProductID, stream, verdict, sampledForName, now);
@@ -862,10 +887,10 @@ namespace Mef_VisionFrame
 
             window.m_imageSavePathInfo.ScreenshotPath = screenshotDir;
             window.m_imageSavePathInfo.ScreenshotFileName = screenshotFileName;
-            window.m_imageSavePathInfo.ScreenshotFileFormat = saveParam.ScreenshotSaveParamer.ImageFormat;
-            window.m_imageSavePathInfo.IsHighDefinitionCapture = saveParam.ScreenshotSaveParamer.IsHighDefinitionCapture;
+            window.m_imageSavePathInfo.ScreenshotFileFormat = screenshotFormat;
+            window.m_imageSavePathInfo.IsHighDefinitionCapture = screenshotHighDef;
             window.m_imageSavePathInfo.IsScreenshot = isReview ||
-                (SaveImageTool.GetIsSave(saveParam.ScreenshotSaveParamer.SaveMode, window.m_bIsNG) &&
+                (SaveImageTool.GetIsSave(screenshotSaveMode, window.m_bIsNG) &&
                  (window.m_bIsNG || screenshotSampleAllow));
 
             showQueue.DataQueue.Enqueue(window);

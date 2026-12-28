@@ -225,7 +225,8 @@ namespace Mef_VisionFrame
                     if (newLayout)
                     {
                         item.T_Path = ImageStorageLayout.GetImageDirectory(
-                            Project.Instance.paramPathSet.ProductMojuanPath, camIndex, verdict);
+                            Project.Instance.paramPathSet.ProductMojuanPath, camIndex, verdict,
+                            ImageStorageLayout.DefectCategoryFolderName);
                     }
                     else
                     {

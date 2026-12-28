@@ -146,15 +146,39 @@ namespace Frame_Core
             }
         }
 
-        /// <summary>新布局图片目录：生产图片\{工位}\{相机}\{判定}。</summary>
+        /// <summary>新布局图片目录：生产图片\{工位}\{相机}\{判定}\{类型}。类型文件夹名与保存设置界面标签一一对应。</summary>
         public static string GetImageDirectory(string rollPath, int camIndex, ImageVerdict verdict)
+            => GetImageDirectory(rollPath, camIndex, verdict, null);
+
+        /// <summary>新布局图片目录；categoryFolder 为空时不加类型层（兼容旧调用）。</summary>
+        public static string GetImageDirectory(string rollPath, int camIndex, ImageVerdict verdict, string categoryFolder)
         {
-            return Path.Combine(
+            string dir = Path.Combine(
                 rollPath,
                 ImageRootFolderName,
                 GetStationDirectoryName(camIndex),
                 GetCameraDirectoryName(camIndex),
                 GetVerdictDirectoryName(verdict));
+            return string.IsNullOrWhiteSpace(categoryFolder)
+                ? dir
+                : Path.Combine(dir, SanitizeToken(categoryFolder, 24));
+        }
+
+        /// <summary>截图类型文件夹名（界面对应“渲染图”行）。</summary>
+        public const string ScreenshotCategoryFolderName = "渲染图";
+
+        /// <summary>缺陷小图类型文件夹名（界面对应“缺陷小图”行）。</summary>
+        public const string DefectCategoryFolderName = "缺陷小图";
+
+        /// <summary>整图流类型 → 界面类型文件夹名：原图→原图，大图→大图，EA图→产品图。</summary>
+        public static string GetCategoryFolderName(ImageStream stream)
+        {
+            switch (stream)
+            {
+                case ImageStream.大图: return "大图";
+                case ImageStream.EA图: return "产品图";
+                default: return "原图";
+            }
         }
 
         /// <summary>膜卷下的生产图片根路径（不创建目录）。</summary>
@@ -167,20 +191,20 @@ namespace Frame_Core
         public static string BuildImageFileName(long frameId, long productId, ImageStream stream,
             ImageVerdict verdict, bool sampled, DateTime time)
         {
-            return string.Format("{0:D8}_{1:D5}_{2}_{3}{4}_{5}",
+            // 帧号_时间；片号/流/判定/抽样标记不进文件名（目录已按类型、判定分层）
+            return string.Format("{0:D8}_{1}",
                 frameId,
-                productId,
-                stream,
-                GetVerdictToken(verdict),
-                sampled ? "_S" : "",
                 time.ToString("yyyyMMdd-HHmmss-fff"));
         }
 
-        /// <summary>截图的文件名：同判定目录，加“_截图”后缀。</summary>
+        /// <summary>截图的文件名：同判定目录，加“_渲染图”后缀。</summary>
         public static string BuildScreenshotFileName(long frameId, long productId, ImageStream stream,
             ImageVerdict verdict, bool sampled, DateTime time)
         {
-            return BuildImageFileName(frameId, productId, stream, verdict, sampled, time) + "_截图";
+            // 帧号_时间_渲染图；片号/流/判定/抽样标记不进文件名
+            return string.Format("{0:D8}_{1}_渲染图",
+                frameId,
+                time.ToString("yyyyMMdd-HHmmss-fff"));
         }
 
         /// <summary>缺陷小图文件名，插件和分类进文件名，避免再建两层目录。</summary>
@@ -188,15 +212,11 @@ namespace Frame_Core
             string plugin, string className, double area, double width, double height,
             int index, DateTime time)
         {
-            return string.Format("{0:D8}_{1:D5}_缺陷小图_{2}_{3}_{4}_A{5}_W{6}_H{7}_{8:D3}_{9}",
+            // 帧号_插件_分类_序号__时间；片号/判定/面积宽高不再进文件名，序号保留防同帧同类多缺陷覆盖
+            return string.Format("{0:D8}_{1}_{2}_{3:D3}__{4}",
                 frameId,
-                productId,
-                GetVerdictToken(verdict),
                 SanitizeToken(plugin, 16),
                 SanitizeToken(className, 24),
-                area.ToString("0.##"),
-                width.ToString("0.##"),
-                height.ToString("0.##"),
                 index,
                 time.ToString("yyyyMMdd-HHmmss-fff"));
         }
