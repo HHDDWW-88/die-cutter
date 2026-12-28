@@ -338,7 +338,7 @@ namespace Frame_Core
         {
             string productionDate = DateTime.Now.ToString("yyyy.MM.dd");
             string mainSlaveMachineName = isMainMachine ? "MainMachine" : "SlaveMachine";
-            return initProdDataPath + $"{productionDate}{mainSlaveMachineName}" + "\\" + _CurrentMaterial.GetDescription() + "\\" + _currentProduct + "\\";
+            return initProdDataPath + $"{productionDate}{mainSlaveMachineName}" + "\\" + _currentProduct + "\\";
         }
 
         /// <summary>
