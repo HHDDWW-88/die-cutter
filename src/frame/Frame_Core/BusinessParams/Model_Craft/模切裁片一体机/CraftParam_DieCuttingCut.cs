@@ -203,7 +203,7 @@ namespace Frame_Core
 
             targetList.AddVariableByOrder(M_GlobalVariable.l_GlobalVariableItems, "PieWidth", "(缺陷相机)极片宽度(mm)", DataTypeEnum.Double, "0");
             targetList.AddVariableByOrder(M_GlobalVariable.l_GlobalVariableItems, "PieHeight", "(缺陷相机)极片高度(mm)", DataTypeEnum.Double, "0");
-            targetList.AddVariableByOrder(M_GlobalVariable.l_GlobalVariableItems, "CropCenterOffset", "居中裁图偏移距离(px)", DataTypeEnum.Double, "0");
+            targetList.AddVariableByOrder(M_GlobalVariable.l_GlobalVariableItems, "CropCenterOffset", "极耳定位点到极片上边缘(mm)", DataTypeEnum.Double, "0");
             targetList.AddVariableByOrder(M_GlobalVariable.l_GlobalVariableItems, "CropHeightScale", "裁图高度比例系数", DataTypeEnum.Double, "0");
             targetList.AddVariableByOrder(M_GlobalVariable.l_GlobalVariableItems, "AtWidth", "(缺陷相机)AT宽度(mm)", DataTypeEnum.Double, "0");
             targetList.AddVariableByOrder(M_GlobalVariable.l_GlobalVariableItems, "DefectStation_ContinuousCount", "外观工位连续数量", DataTypeEnum.Int, "0");

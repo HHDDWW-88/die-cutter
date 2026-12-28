@@ -426,12 +426,12 @@ namespace Frame_Core.业务类
                 paramsBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
                 process.AddModuleObj(Plugin);
 
-                pluginName = "Blob分析工具";
+                /* pluginName = "Blob分析工具";
                 Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
                 Plugin.moduleInfo.ModuleName = "极耳涂布内翻检测";
                 Plugin.moduleInfo.PluginName = pluginName;
                 paramsBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
-                process.AddModuleObj(Plugin);
+                process.AddModuleObj(Plugin); */
 
                 pluginName = "Blob分析工具";
                 Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
@@ -491,10 +491,11 @@ namespace Frame_Core.业务类
                 };
                 //默认切刀位置
                 double CutLine = (m_craft.Get_GlobalVariableItem(camID, "DefCutPos")?.Value.ToDouble() ?? 0);
-                //居中裁图偏移距离
-                double midLine = (m_craft.Get_GlobalVariableItem("CropCenterOffset")?.Value.ToDouble() ?? 0);
+                
                 //极片高度
                 double PieHeight = (m_craft.Get_GlobalVariableItem("PieHeight")?.Value.ToDouble() ?? 0) / Calipix_y;
+                //居中裁图偏移距离
+                double midLine = PieHeight/2-(m_craft.Get_GlobalVariableItem("CropCenterOffset")?.Value.ToDouble() ?? 0) / Calipix_y;
 
                 double midLineTemp = 0;
                 double topLineTemp = 0;
@@ -2179,14 +2180,14 @@ namespace Frame_Core.业务类
                     ObservableCollection<NgDefectResult> ngDefect极片有无 = new ObservableCollection<NgDefectResult>();
                     ObservableCollection<NgDefectResult> ngDefect极耳翻折检测 = new ObservableCollection<NgDefectResult>();
                     ObservableCollection<NgDefectResult> ngDefect极耳余料检测 = new ObservableCollection<NgDefectResult>();
-                    ObservableCollection<NgDefectResult> ngDefect极耳涂布内翻检测 = new ObservableCollection<NgDefectResult>();
+                    // ObservableCollection<NgDefectResult> ngDefect极耳涂布内翻检测 = new ObservableCollection<NgDefectResult>(); 
                     ObservableCollection<NgDefectResult> ngDefect圆角翻折检测 = new ObservableCollection<NgDefectResult>();
                     //List<RegionShowInfo> RegionShow左底部V角检测有无 = new List<RegionShowInfo>();
                     List<RegionShowInfo> RegionShow右底部V角检测有无 = new List<RegionShowInfo>();
                     List<RegionShowInfo> RegionShow极片有无 = new List<RegionShowInfo>();
                     List<RegionShowInfo> RegionShow极耳翻折检测 = new List<RegionShowInfo>();
                     List<RegionShowInfo> RegionShow极耳余料检测 = new List<RegionShowInfo>();
-                    List<RegionShowInfo> RegionShow极耳涂布内翻检测 = new List<RegionShowInfo>();
+                    // List<RegionShowInfo> RegionShow极耳涂布内翻检测 = new List<RegionShowInfo>(); 
                     List<RegionShowInfo> RegionShow圆角翻折检测 = new List<RegionShowInfo>();
 
                     //开并行吧，毕竟也耗时间
@@ -2567,10 +2568,10 @@ namespace Frame_Core.业务类
                                             }
                                         }
 
-                                    },
+                                    }
                     #endregion
 
-                    #region 极耳涂布内翻检测
+                    /* #region 极耳涂布内翻检测
                                     () =>
                                     {
 
@@ -2648,7 +2649,7 @@ namespace Frame_Core.业务类
 
 
                                     }
-                                    #endregion
+                                    #endregion */
                                     );
 
                     #region 圆角翻折检测
@@ -2714,7 +2715,7 @@ namespace Frame_Core.业务类
                     Product尺寸.ngDefectResults.AddRange(ngDefect右底部V角检测有无);
                     Product尺寸.ngDefectResults.AddRange(ngDefect极耳翻折检测);
                     Product尺寸.ngDefectResults.AddRange(ngDefect极耳余料检测);
-                    Product尺寸.ngDefectResults.AddRange(ngDefect极耳涂布内翻检测);
+                    /* Product尺寸.ngDefectResults.AddRange(ngDefect极耳涂布内翻检测); */
                     Product尺寸.ngDefectResults.AddRange(ngDefect圆角翻折检测);
                     Product尺寸.ngDefectResults.AddRange(ngDefect极片有无);
 
@@ -2732,7 +2733,7 @@ namespace Frame_Core.业务类
                     ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow右底部V角检测有无);
                     ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow极耳翻折检测);
                     ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow极耳余料检测);
-                    ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow极耳涂布内翻检测);
+                    /* ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow极耳涂布内翻检测); */
                     ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow圆角翻折检测);
                     ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow极片有无);
                     #endregion
