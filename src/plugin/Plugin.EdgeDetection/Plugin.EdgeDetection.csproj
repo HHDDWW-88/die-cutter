@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{53972331-A386-48E5-8671-701C8ACEA42A}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>Plugin.EdgeDetection</RootNamespace>
+    <AssemblyName>Plugin.EdgeDetection</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>..\..\frame\Mef_VisionFrame\bin\Debug\Plugins\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <WarningLevel>4</WarningLevel>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>..\..\frame\Mef_VisionFrame\bin\Release\Plugins\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <WarningLevel>4</WarningLevel>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="CommunityToolkit.Mvvm">
+      <HintPath>..\..\frame\Frame_Core\ChartDLL\CommunityToolkit.Mvvm.dll</HintPath>
+    </Reference>
+    <Reference Include="halcondotnetxl, Version=20.11.1.0, Culture=neutral, PublicKeyToken=4973bed59ddbf2b8, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>..\..\..\dll\HalconDLL\halcondotnetxl.dll</HintPath>
+    </Reference>
+    <Reference Include="log4net, Version=2.0.8.0, Culture=neutral, PublicKeyToken=669e0ddf0bb1aa2a" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="System" />
+    <Reference Include="System.ComponentModel.Composition" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.Xml" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="WindowsFormsIntegration" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="EdgeDetectionObj.cs" />
+    <Compile Include="Core\EdgeDetectionEngine.cs" />
+    <Compile Include="Core\EdgeDetectionFollowTransformer.cs" />
+    <Compile Include="Core\EdgeDetectionParamsMapper.cs" />
+    <Compile Include="Models\EdgeDetectionParams.cs" />
+    <Compile Include="Models\EdgeDetectionResult.cs" />
+    <Compile Include="Models\BlobEnums.cs" />
+    <Compile Include="Models\FilterRuleParam.cs" />
+    <Compile Include="Models\RoiParam.cs" />
+    <Compile Include="Services\HalconViewRoiAdapter.cs" />
+    <Compile Include="ViewModels\BindableBase.cs" />
+    <Compile Include="ViewModels\EdgeDetectionViewModel.cs" />
+    <Compile Include="ViewModels\FilterRuleParamViewModel.cs" />
+    <Compile Include="ViewModels\RoiParamViewModel.cs" />
+    <Compile Include="WPF架构\AddFilterRuleDialog.xaml.cs">
+      <DependentUpon>AddFilterRuleDialog.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="WPF架构\WPFEdgeDetection.xaml.cs">
+      <DependentUpon>WPFEdgeDetection.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Page Include="WPF架构\AddFilterRuleDialog.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="WPF架构\WPFEdgeDetection.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\frame\Frame_Core\Frame_Core.csproj">
+      <Project>{01127398-2CC7-4124-B966-FBFF69A7A0E5}</Project>
+      <Name>Frame_Core</Name>
+      <Private>False</Private>
+    </ProjectReference>
+    <!-- 对话框要用 ThemeScope 注入令牌字典；宿主独占程序集，不随插件发布。 -->
+    <ProjectReference Include="..\..\ui\Frame_UI.Wpf\Frame_UI.Wpf.csproj">
+      <Project>{A1B2C3D4-0002-4E00-9000-000000000002}</Project>
+      <Name>Frame_UI.Wpf</Name>
+      <Private>False</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\..\frame\FrameCommunity\FrameCommunity.csproj">
+      <Project>{2E0BC248-E72A-4833-A851-20069A232648}</Project>
+      <Name>FrameCommunity</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\..\infrastructure\LogTool\LogTool.csproj">
+      <Project>{ee6d8f10-4cb8-4312-8847-5d7568be4fa0}</Project>
+      <Name>LogTool</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\..\ui\ViewROI\ViewROI.csproj">
+      <Project>{F4CE0BCA-BD30-45EE-9685-6731B3E958C5}</Project>
+      <Name>ViewROI</Name>
+      <Private>False</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\..\frame\Frame_PluginHost\Frame_PluginHost.csproj">
+      <Project>{A1B2C3D4-0004-4E00-9000-000000000004}</Project>
+      <Name>Frame_PluginHost</Name>
+      <Private>False</Private>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

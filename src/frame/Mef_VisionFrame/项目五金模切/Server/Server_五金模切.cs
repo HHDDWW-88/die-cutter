@@ -586,7 +586,8 @@ namespace Mef_VisionFrame
                 // 本片外观结论直接回传 PLC：上线/下线各写各的，不需要等合片、也不需要 PLC 请求。
                 // 宁可先给结论再落盘，机构在等这个值。
                 // 认领失败说明这帧已由别的路径结案，发送日志也不能再记一行
-                if (EnqueueAppearanceResult(isUp, frameId, verdict))
+                bool accepted = EnqueueAppearanceResult(isUp, frameId, verdict);
+                if (accepted)
                 {
                     WriteAppearanceSendLog(isUp, verdict, frameId);
 
@@ -610,13 +611,32 @@ namespace Mef_VisionFrame
                     }
                 }
 
-                // 明细落盘：这一帧检出的每个缺陷一行（没有缺陷时为空表，与激光一致）
-                string detailPath = role == CamRole.模切主相机 ? Data.Station1_ALineCamPath_Defect : Data.Station1_BLineCamPath_Defect;
-                FileOperationCSV.WriteData_CSV(detailPath, Data.Station1_DefectTitle.ToArray(), product.productDataResult.DefectData, Service_Camera.GetCam_Name(camIndex));
+                // 明细落盘：这一帧检出的每个缺陷一行；帧级回传结论插到帧号后一列（index 2）。
+                List<List<RowData>> defectRows = product.productDataResult.DefectData;
+                ResultType defectVerdictType = verdict == Frame_Core.业务参数类.FrameSettlementState.Ng ? ResultType.NG
+                    : verdict == Frame_Core.业务参数类.FrameSettlementState.Review ? ResultType.Warn : ResultType.OK;
+                string defectVerdictText = VerdictToText(verdict);
+                foreach (List<RowData> row in defectRows)
+                {
+                    row.Insert(2, new RowData { dataStr = defectVerdictText, resultType = defectVerdictType });
+                }
+                // 无缺陷帧的占位行只承载帧级回传结论：不进 DefectData、不进缺陷明细面板。
+                // 只有认领成功的帧才写占位，避免重复/迟到帧写出与实际结算结论冲突的 OK 行。
+                List<List<RowData>> csvRows = defectRows;
+                if (accepted && defectRows.Count == 0)
+                {
+                    csvRows = new List<List<RowData>>
+                    {
+                        BuildDefectPlaceholderRow(frameId, window.m_nProductID, defectVerdictText, isNG, defectVerdictType)
+                    };
+                }
 
-                // 右侧"EA 缺陷明细"面板：与 CSV 同一批行，界面线程取走显示
+                string detailPath = role == CamRole.模切主相机 ? Data.Station1_ALineCamPath_Defect : Data.Station1_BLineCamPath_Defect;
+                FileOperationCSV.WriteData_CSV(detailPath, Data.Station1_DefectTitle.ToArray(), csvRows, Service_Camera.GetCam_Name(camIndex));
+
+                // 右侧"EA 缺陷明细"面板只显示真实缺陷行，界面线程取走显示
                 QueuePackage<List<RowData>> detailQueue = role == CamRole.模切主相机 ? Data.UpCamDefectShowQueue : Data.DownCamDefectShowQueue;
-                foreach (List<RowData> row in product.productDataResult.DefectData)
+                foreach (List<RowData> row in defectRows)
                 {
                     detailQueue.Enqueue(row, 200);
                 }

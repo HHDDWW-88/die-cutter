@@ -80,11 +80,15 @@ namespace Mef_VisionFrame
                 string imagePath = GetField(f, map, "路径");
                 string className = GetField(f, map, "名称");
                 string plugin = GetField(f, map, "插件");
+                // 无缺陷帧占位行（名称与路径均为空）只承载帧级回传结论，不属于缺陷记录；
+                // 跳过它，避免数据分析页为每片 OK 生成无图“缺失”记录并挤掉真实缺陷。
+                if (string.IsNullOrEmpty(className) && string.IsNullOrEmpty(imagePath)) continue;
                 string camera = sizeFile ? GetField(f, map, "相机") : fileCam;
                 if (string.IsNullOrEmpty(camera)) camera = fileCam;
 
                 string station = InferStation(roll.Path, imagePath, camera, sizeFile);
                 string verdict = InferVerdict(imagePath,
+                    GetField(f, map, "回传结果"),
                     GetField(f, map, "是否NG"),
                     GetField(f, map, "是否保存"));
 
@@ -345,19 +349,26 @@ namespace Mef_VisionFrame
             return "未知工位";
         }
 
-        private static string InferVerdict(string imagePath, string isNgText, string isSaveText)
+        private static string InferVerdict(string imagePath, string verdictText, string isNgText, string isSaveText)
         {
             if (!string.IsNullOrEmpty(imagePath))
             {
+                // 处置/复检目录记录的是图片最终去向，优先于原始回传结论
                 if (imagePath.IndexOf("\\待检\\", StringComparison.OrdinalIgnoreCase) >= 0) return "待检";
                 if (imagePath.IndexOf("\\复检OK\\", StringComparison.OrdinalIgnoreCase) >= 0) return "复检OK";
                 if (imagePath.IndexOf("\\复检NG\\", StringComparison.OrdinalIgnoreCase) >= 0) return "复检NG";
                 if (imagePath.IndexOf("\\已忽略\\", StringComparison.OrdinalIgnoreCase) >= 0) return "已忽略";
                 if (imagePath.IndexOf("\\无工艺\\", StringComparison.OrdinalIgnoreCase) >= 0) return "无工艺";
+            }
+
+            // 新版 CSV 的“回传结果”是帧级三态结论，优先于按目录/是否NG 的旧推断；旧表无此列时自动回落
+            if (!string.IsNullOrEmpty(verdictText)) return verdictText.Trim();
+
+            if (!string.IsNullOrEmpty(imagePath))
+            {
                 if (imagePath.IndexOf("\\NG\\", StringComparison.OrdinalIgnoreCase) >= 0) return "NG";
                 if (imagePath.IndexOf("\\OK\\", StringComparison.OrdinalIgnoreCase) >= 0) return "OK";
             }
-
             if (string.Equals(isNgText, "True", StringComparison.OrdinalIgnoreCase)) return "NG";
             return "OK";
         }

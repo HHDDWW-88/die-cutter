@@ -31,6 +31,14 @@ namespace Frame_Core
         [Description("PLC品牌")]
         public string PLCType { get; set; } = PLCTypeEnum.Omron.ToString();
 
+        /// <summary>通讯断开后是否按延时自动重连（仅真机；仿真断链不参与）。</summary>
+        [Description("通讯重连")]
+        public bool AutoReconnect { get; set; } = false;
+
+        /// <summary>自动重连延时（ms）：断开后等待该时长再尝试，失败顺延一个周期重试。</summary>
+        [Description("通讯重连延时(ms)")]
+        public int ReconnectDelayMs { get; set; } = 1000;
+
         /// <summary>
         /// 取 PLC 品牌。配置里没写或写错时按欧姆龙处理，保证老配置行为不变。
         /// </summary>

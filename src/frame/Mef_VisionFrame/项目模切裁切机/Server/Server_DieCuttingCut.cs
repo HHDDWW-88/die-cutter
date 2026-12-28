@@ -3116,6 +3116,8 @@ namespace Mef_VisionFrame
 
             ExecuteMethodClass.ExecuteMethod(() =>
             {
+                // 自动重连看门狗：只排期不阻塞，真机断开且开启重连时由后台线程尝试
+                Project.Instance.server_DiecuttingCutPLC?.CheckAutoReconnect();
                 // 心跳与运行状态无关：空闲也按配方周期翻转，与五金共用同一套节拍与状态上报。
                 _heartbeat?.Tick(Frame_Core.业务参数类.MonotonicClock.NowMs());
 

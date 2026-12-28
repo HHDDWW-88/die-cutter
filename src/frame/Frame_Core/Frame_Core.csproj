@@ -238,6 +238,7 @@
     <Compile Include="pluginParams\ParamsFindMark.cs" />
     <Compile Include="pluginParams\ParamsFindModel.cs" />
     <Compile Include="pluginParams\ParamsBlobAnalysis.cs" />
+    <Compile Include="pluginParams\ParamsEdgeDetection.cs" />
     <Compile Include="pluginParams\ParamsReusableMeasureDetect.cs" />
     <Compile Include="pluginParams\ParamsTemplateMatch.cs" />
     <Compile Include="Plugin\PluginBase\WPF\IPluginWpfView.cs" />

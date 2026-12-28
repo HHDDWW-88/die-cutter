@@ -286,6 +286,34 @@ namespace Frame_Core.pluginParams
         [Description("默认参考灰度")]
         public int ReferenceGray { get; set; } = 128;
 
+        /// <summary>标准灰度。平均灰度越出灰度上下限范围时，回退采用的基准灰度。</summary>
+        [Description("标准灰度")]
+        public int StandardGray { get; set; } = 128;
+
+        /// <summary>灰度上限：平均灰度允许的上界，超过则平均灰度回退为标准灰度。</summary>
+        [Description("灰度上限")]
+        public int GrayUpperLimit { get; set; } = 255;
+
+        /// <summary>灰度下限：平均灰度允许的下界，低于则平均灰度回退为标准灰度。</summary>
+        [Description("灰度下限")]
+        public int GrayLowerLimit { get; set; } = 0;
+
+        /// <summary>平均灰度：由检测 ROI 区域灰度均值自动计算并回填；运行时以此值作为参考灰度参与阈值分割。</summary>
+        [Description("平均灰度(自动回填)")]
+        public int AverageGray { get; set; } = 128;
+
+        /// <summary>检测灰度上限（亮偏差）：亮缺陷阈值下限 = 平均灰度 + 检测灰度上限。</summary>
+        [Description("检测灰度上限")]
+        public int DetectUpperGray { get; set; } = 35;
+
+        /// <summary>检测灰度下限（暗偏差）：暗缺陷阈值上限 = 平均灰度 - 检测灰度下限。</summary>
+        [Description("检测灰度下限")]
+        public int DetectLowerGray { get; set; } = 35;
+
+        /// <summary>干扰剔除比例(%)：众数峰两侧各剔除该比例的极端灰度像素，0 表示不剔除。</summary>
+        [Description("干扰剔除比例(%)")]
+        public int GrayTrimPercent { get; set; } = 5;
+
         /// <summary>默认亮缺陷灰度上偏差。生成新分区时拷贝到分区参数。</summary>
         [Description("默认亮缺陷灰度上偏差")]
         public int UpGrayOffset { get; set; } = 35;

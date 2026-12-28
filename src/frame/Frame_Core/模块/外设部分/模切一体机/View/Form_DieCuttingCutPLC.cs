@@ -107,6 +107,9 @@ namespace Frame_Core
                 tbx_Local_IP.Text = Server.m_pLCDevParam.LocalPC_IP;
                 tbx_Dev_IP.Text = Server.m_pLCDevParam.PLC_IP;
                 num_DevPort.Value = Server.m_pLCDevParam.DevPort;
+                chk_Reconnect.Checked = Server.m_pLCDevParam.AutoReconnect;
+                num_ReconnectDelayMs.Value = Math.Max((int)num_ReconnectDelayMs.Minimum,
+                    Math.Min((int)num_ReconnectDelayMs.Maximum, Server.m_pLCDevParam.ReconnectDelayMs));
 
                 // 端到端超时只对五金有意义：激光通道不显示也不保存。
                 PLCDevParam_五金 five = Server.m_pLCDevParam as PLCDevParam_五金;
@@ -136,6 +139,8 @@ namespace Frame_Core
                 Server.m_pLCDevParam.LocalPC_IP = tbx_Local_IP.Text.Replace(" ", "");
                 Server.m_pLCDevParam.PLC_IP = tbx_Dev_IP.Text.Replace(" ", "");
                 Server.m_pLCDevParam.DevPort = (int)num_DevPort.Value;
+                Server.m_pLCDevParam.AutoReconnect = chk_Reconnect.Checked;
+                Server.m_pLCDevParam.ReconnectDelayMs = (int)num_ReconnectDelayMs.Value;
 
                 PLCDevParam_五金 five = Server.m_pLCDevParam as PLCDevParam_五金;
                 if (five != null) five.EndToEndTimeoutMs = (int)num_EndToEndTimeout.Value;
@@ -174,7 +179,7 @@ namespace Frame_Core
         {
             IPlcChannel channel = Project.Instance.ActivePlcChannel;
             if (channel != null) channel.Disconnect(Project.Instance);
-            else Server.Disconnect();
+            else Server.DisconnectManual();
             RefreshHeartbeatLamp();
         }
     }

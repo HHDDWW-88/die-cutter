@@ -23,6 +23,7 @@ namespace Frame_Core
         public const string 极耳翻折检测 = "极耳翻折检测";
         public const string 极耳余料检测 = "极耳余料检测";
         public const string 极耳涂布内翻检测 = "极耳涂布内翻检测";
+        public const string 圆角翻折检测 = "圆角翻折检测";
 
         /// <summary>工位3运行期实际会产生、且需要配工艺规则的类名。</summary>
         public static readonly string[] Station3DefectNames =
@@ -32,6 +33,7 @@ namespace Frame_Core
             极耳翻折检测,
             极耳余料检测,
             极耳涂布内翻检测,
+            圆角翻折检测,
         };
 
         #endregion
@@ -39,6 +41,8 @@ namespace Frame_Core
         #region 工位1：EA 外观流程固定类名
 
         public const string 边缘破损 = "边缘破损";
+
+        public const string 边缘漏箔 = "边缘漏箔";
         public const string AT漏金属 = "AT漏金属";
         public const string 涂布不良 = "涂布不良";
         public const string 未分类 = "未分类";
@@ -47,6 +51,7 @@ namespace Frame_Core
         public static readonly string[] CommonStation1FixedNames =
         {
             边缘破损,
+            边缘漏箔,
             AT漏金属,
             涂布不良,
             未分类,
@@ -248,8 +253,8 @@ namespace Frame_Core
         static DieCutDefectCatalog()
         {
             // 纯逻辑自检：不依赖界面和文件。
-            System.Diagnostics.Debug.Assert(Station3DefectNames.Length == 5, "工位3类名数量应为5");
-            System.Diagnostics.Debug.Assert(Station3DefectNames.Distinct(StringComparer.Ordinal).Count() == 5, "工位3类名不应重复");
+            System.Diagnostics.Debug.Assert(Station3DefectNames.Length == 6, "工位3类名数量应为6");
+            System.Diagnostics.Debug.Assert(Station3DefectNames.Distinct(StringComparer.Ordinal).Count() == 6, "工位3类名不应重复");
             System.Diagnostics.Debug.Assert(NormalizeName(" 极片有无 ") == 极片有无, "名称应去首尾空格");
             System.Diagnostics.Debug.Assert(IsDuplicateName(" 极片有无 ", Station3DefectNames), "查重应忽略首尾空格");
             System.Diagnostics.Debug.Assert(FindInvalidStation3Names(new[] { 极片有无, "空泊", "" }).Count == 2, "应筛选出2个无效项");

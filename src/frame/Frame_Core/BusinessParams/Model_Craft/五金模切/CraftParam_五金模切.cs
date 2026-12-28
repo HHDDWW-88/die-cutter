@@ -276,8 +276,9 @@ namespace Frame_Core
         /// 以及那一路建了哪些模块——不按"第几路"装。
         ///
         /// 模块名是硬约束（见 五金模切ProDevice.流程内容.cs）：
-        /// 极耳左侧交点 / 极片右侧抓边 / 极片AT抓边 / 极耳右侧组合交点 / 左侧与右侧V角凸点
+        /// 极耳左侧交点 / 极片右侧抓边 / 极片AT抓边 / 极耳右侧组合交点 / 右侧V角凸点
         /// 只在带极耳侧建；不带极耳侧只有 粗定位工具 / V角凸点1 / V角凸点2。
+        /// 左侧V角凸点流程已停用，默认项不再生成，老配方中残留的依赖项由 ExcludeSizeCraftAtRuntime 排除。
         /// 挂错的唯一表现是该项恒 -999（数据源未找到），界面上看不出来，所以按流程分派。
         ///
         /// 第三路尺寸相机没有默认测量项：它的流程与另一路 plain 完全相同，只做缺陷检测。
@@ -313,9 +314,7 @@ namespace Frame_Core
             int plain_0 = plainCams.Count > 0 ? plainCams[0] : plan.TabCam;
             int plain_1 = plainCams.Count > 1 ? plainCams[1] : plain_0;
 
-            // 带极耳侧
-            l_SizeCraftStation_3.AppVariableByOrder("下左V宽X", CalcFormulaEnum.点线, tab, "左侧V角凸点2", tab, "粗定位工具.抓边1", overwrite);
-            l_SizeCraftStation_3.AppVariableByOrder("下左V深Y", CalcFormulaEnum.点线, tab, "左侧V角凸点1", tab, "粗定位工具.抓边2", overwrite);
+            // 带极耳侧（左侧V角凸点流程已停用，不再生成下左V宽X/下左V深Y默认项）
             l_SizeCraftStation_3.AppVariableByOrder("下右V宽X", CalcFormulaEnum.点线, tab, "右侧V角凸点2", tab, "极片右侧抓边", overwrite);
             l_SizeCraftStation_3.AppVariableByOrder("下右V深Y", CalcFormulaEnum.点线, tab, "右侧V角凸点1", tab, "粗定位工具.抓边2", overwrite);
 
@@ -400,6 +399,9 @@ namespace Frame_Core
             target.AddVariableByOrder(loaded, "极耳在左侧", "左侧为1右侧为0", DataTypeEnum.Int, "1");
             // V角总开关：1=启用，0=禁用。老配方缺项按 1 补齐，升级前后行为一致。
             target.AddVariableByOrder(loaded, V角检测开关名, "是否启用V角检测（1=启用，0=禁用）", DataTypeEnum.Int, "1");
+            // 圆角翻折检测为新增模块：老配方缺项按 0（禁用）补齐，避免升级后自动按默认参数参与检测；
+            // 需要启用的配方在界面/工艺里显式改成 1，新配方也默认关闭。
+            target.AddVariableByOrder(loaded, 圆角翻折检测开关名, "是否启用圆角翻折检测（1=启用，0=禁用）", DataTypeEnum.Int, "0");
             target.AddVariableByOrder(loaded, "带AT", "带AT（1=启用，0=禁用）", DataTypeEnum.Bool, "0");
             target.AddVariableByOrder(loaded, "PulseWidth", "脉冲宽度(ms)", DataTypeEnum.Int, "10");
 
@@ -480,6 +482,10 @@ namespace Frame_Core
             {
                 return true;
             }
+            if (!圆角翻折检测启用 && Array.IndexOf(圆角翻折检测模块名, moduleName) >= 0)
+            {
+                return true;
+            }
             return base.IsModuleDisabledByCraft(moduleName);
         }
 
@@ -497,19 +503,64 @@ namespace Frame_Core
         }
 
         /// <summary>
-        /// 尺寸项运行期排除：V角关闭时剔除依赖 V角凸点的项。
-        /// AT 依赖项的排除由共享扩展统一处理。
+        /// 尺寸项运行期排除：左侧V角凸点模块流程已停用，依赖它的老配方项始终剔除（避免恒 -999）；
+        /// V角关闭时再剔除其余依赖 V角凸点的项。AT 依赖项的排除由共享扩展统一处理。
         /// </summary>
         public override bool ExcludeSizeCraftAtRuntime(SizeCraftStation_DieCuttingCut item)
         {
+            if (UsesRemovedLeftVModule(item)) return true;
             return !V角检测启用 && IsV角测量项(item);
+        }
+
+        /// <summary>尺寸项是否仍引用已停用的左侧V角凸点模块（老配方残留绑定）。</summary>
+        private static bool UsesRemovedLeftVModule(SizeCraftStation_DieCuttingCut item)
+        {
+            if (item == null) return false;
+            return IsRemovedLeftVDataSource(item.DataSource1) || IsRemovedLeftVDataSource(item.DataSource2);
+        }
+
+        private static bool IsRemovedLeftVDataSource(string dataSource)
+        {
+            return !string.IsNullOrEmpty(dataSource)
+                && dataSource.IndexOf("左侧V角凸点", StringComparison.Ordinal) >= 0;
         }
 
         /// <summary>缺陷项运行期排除：V角关闭时剔除“V角检测有无”。</summary>
         public override bool ExcludeDefectNameAtRuntime(string name)
         {
-            return !V角检测启用 && name == V角缺陷项名;
+            if (!V角检测启用 && name == V角缺陷项名) return true;
+            if (!圆角翻折检测启用 && name == 圆角翻折缺陷项名) return true;
+            return false;
         }
+
+        #region 圆角翻折检测开关
+
+        /// <summary>全局变量键。1=启用，0=禁用。</summary>
+        public const string 圆角翻折检测开关名 = "是否启用圆角翻折检测";
+
+        /// <summary>缺陷项名，必须与流程 emit 的 NgDefectResult.ClassName 逐字一致。</summary>
+        private const string 圆角翻折缺陷项名 = DieCutDefectCatalog.圆角翻折检测;
+
+        /// <summary>流程中的圆角翻折 Blob 模块名。</summary>
+        public static readonly string[] 圆角翻折检测模块名 =
+        {
+            "圆角翻折检测",
+        };
+
+        /// <summary>
+        /// 是否启用圆角翻折检测。1=启用，0=禁用。
+        /// 缺项/空值/非数字一律按禁用（默认 0）处理，保证老配方升级后不会自动启用新增模块。
+        /// </summary>
+        public bool 圆角翻折检测启用
+        {
+            get
+            {
+                GlobalVariableItem item = this.Get_GlobalVariableItem(圆角翻折检测开关名);
+                return item != null && item.Value.ToTryInt(0) == 1;
+            }
+        }
+
+        #endregion
 
         #endregion
 

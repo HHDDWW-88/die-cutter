@@ -363,6 +363,8 @@ namespace Mef_VisionFrame
             {
                 long nowMs = Frame_Core.业务参数类.MonotonicClock.NowMs();
                 ResetOnConnectEdge();
+                // 自动重连看门狗：断开且勾选重连时，按参数延时排期重连；手动断开/仿真断链不接管。
+                Plc?.CheckAutoReconnect();
                 HeartbeatTick(nowMs);
                 _upNgChannel?.Tick(nowMs);
                 _downNgChannel?.Tick(nowMs);

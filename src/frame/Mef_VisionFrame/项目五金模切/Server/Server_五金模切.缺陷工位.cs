@@ -572,6 +572,36 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>
+        /// 无缺陷帧的明细占位行：时间/帧号/回传结果/EA 补齐，其余缺陷项列留空，
+        /// 列数与 Station1_DefectTitle（外观表头）对齐；只写 CSV 承载帧级回传结论，不当缺陷行展示。
+        /// </summary>
+        private static List<RowData> BuildDefectPlaceholderRow(int frameId, long productId,
+            string verdictText, bool isNg, ResultType verdictType)
+        {
+            List<RowData> row = new List<RowData>
+            {
+                new RowData { dataStr = DateTime.Now.ToString("yyyy-MM-dd_HH_mm_ss_fff"), resultType = ResultType.OK },
+                new RowData { dataStr = frameId.ToString(), resultType = verdictType },
+                new RowData { dataStr = verdictText, resultType = verdictType },
+                new RowData { dataStr = productId.ToString(), resultType = verdictType },
+                // 名称 / 插件 / 面积 / 宽度 / 高度 / 是否超规格 / 是否重度 留空
+                new RowData { dataStr = "", resultType = verdictType },
+                new RowData { dataStr = "", resultType = verdictType },
+                new RowData { dataStr = "", resultType = verdictType },
+                new RowData { dataStr = "", resultType = verdictType },
+                new RowData { dataStr = "", resultType = verdictType },
+                new RowData { dataStr = "", resultType = verdictType },
+                new RowData { dataStr = "", resultType = verdictType },
+                // 是否NG：按帧级结论填，保证数据分析口径一致
+                new RowData { dataStr = isNg ? "True" : "False", resultType = verdictType },
+                // 是否保存 / 路径 留空
+                new RowData { dataStr = "", resultType = verdictType },
+                new RowData { dataStr = "", resultType = verdictType },
+            };
+            return row;
+        }
+
+        /// <summary>
         /// 一行缺陷明细。外观工位多一列"是否重度"，尺寸工位第二列是相机名——
         /// 列顺序必须与 Model 里两张表的表头一致，否则 CSV 会错列。
         /// </summary>

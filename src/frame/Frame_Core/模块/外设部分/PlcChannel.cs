@@ -105,7 +105,7 @@ namespace Frame_Core
 
         public void Disconnect(Project project)
         {
-            if (Service != null) Service.Disconnect();
+            if (Service != null) Service.DisconnectManual();
             _appliedKey = null;
         }
 
@@ -119,7 +119,7 @@ namespace Frame_Core
 
             if (!p.IsConnect)
             {
-                Service.Disconnect();
+                Service.DisconnectManual();
                 _appliedKey = key;
                 return;
             }
@@ -159,7 +159,7 @@ namespace Frame_Core
 
         public void Disconnect(Project project)
         {
-            if (Service != null) Service.Disconnect();
+            if (Service != null) Service.DisconnectManual();
             _appliedKey = null;
         }
 
@@ -178,7 +178,7 @@ namespace Frame_Core
 
             if (!p.IsConnect)
             {
-                Service.Disconnect();
+                Service.DisconnectManual();
                 _appliedKey = key;
                 return;
             }

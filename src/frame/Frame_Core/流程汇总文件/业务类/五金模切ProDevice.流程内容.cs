@@ -1,10 +1,10 @@
+using DefectRuleClassifier.Core.Models;
+using Extensions;
 using Frame_Core;
 using Frame_Core.pluginParams;
 using Frame_Core.业务参数类;
 using Frame_Core.流程汇总文件.产品类;
 using FrameCommunity.Data;
-using DefectRuleClassifier.Core.Models;
-using Extensions;
 using HalconDotNet;
 using LogTool;
 using System;
@@ -162,12 +162,12 @@ namespace Frame_Core.业务类
 
 
 
-                pluginName = "Blob分析工具";
+              /*  pluginName = "Blob分析工具";
                 Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
                 Plugin.moduleInfo.ModuleName = "边缘破损检测模块";
                 Plugin.moduleInfo.PluginName = pluginName;
                 ParamsBlobAnalysis paramsBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
-                process.AddModuleObj(Plugin);
+                process.AddModuleObj(Plugin);*/
 
 
 
@@ -176,6 +176,12 @@ namespace Frame_Core.业务类
                 Plugin.moduleInfo.ModuleName = "涂布检测";
                 Plugin.moduleInfo.PluginName = pluginName;
                 ParamsDefectCoat paramsDefectCoat = Plugin.PluginParams as ParamsDefectCoat; //里氏转换
+                process.AddModuleObj(Plugin);
+
+                pluginName = "边缘检测工具";
+                Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
+                Plugin.moduleInfo.ModuleName = "边缘破损检测";
+                Plugin.moduleInfo.PluginName = pluginName;
                 process.AddModuleObj(Plugin);
 
 
@@ -242,17 +248,19 @@ namespace Frame_Core.业务类
                 paramsBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
                 process.AddModuleObj(Plugin);
 
+                pluginName = "Blob分析工具";
+                Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
+                Plugin.moduleInfo.ModuleName = "圆角翻折检测";
+                Plugin.moduleInfo.PluginName = pluginName;
+                paramsBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
+                process.AddModuleObj(Plugin);
+
             }
             catch (Exception ee)
             {
                 MessageNotify.AddErrorLog($"流程{ProcessID}__InitSizeProcess()方法异常\n+{ee.ToString()}");
                 // throw;
             }
-
-
-
-
-
 
         }
 
@@ -351,25 +359,25 @@ namespace Frame_Core.业务类
                 paramsCombPoint = Plugin.PluginParams as ParamsCombPoint;
                 process.AddModuleObj(Plugin);
 
-                pluginName = "凸点测量检测";
-                Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
-                Plugin.moduleInfo.ModuleName = "左侧V角凸点1";
-                Plugin.moduleInfo.PluginName = pluginName;
-                ParamsReusableMeasureDetect paramsReusableMeasureDetect = Plugin.PluginParams as ParamsReusableMeasureDetect; //里氏转换
-                process.AddModuleObj(Plugin);
+                //pluginName = "凸点测量检测";
+                //Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
+                //Plugin.moduleInfo.ModuleName = "左侧V角凸点1";
+                //Plugin.moduleInfo.PluginName = pluginName;
+                //ParamsReusableMeasureDetect paramsReusableMeasureDetect = Plugin.PluginParams as ParamsReusableMeasureDetect; //里氏转换
+                //process.AddModuleObj(Plugin);
 
-                pluginName = "凸点测量检测";
-                Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
-                Plugin.moduleInfo.ModuleName = "左侧V角凸点2";
-                Plugin.moduleInfo.PluginName = pluginName;
-                paramsReusableMeasureDetect = Plugin.PluginParams as ParamsReusableMeasureDetect; //里氏转换
-                process.AddModuleObj(Plugin);
+                //pluginName = "凸点测量检测";
+                //Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
+                //Plugin.moduleInfo.ModuleName = "左侧V角凸点2";
+                //Plugin.moduleInfo.PluginName = pluginName;
+                //paramsReusableMeasureDetect = Plugin.PluginParams as ParamsReusableMeasureDetect; //里氏转换
+                //process.AddModuleObj(Plugin);
 
                 pluginName = "凸点测量检测";
                 Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
                 Plugin.moduleInfo.ModuleName = "右侧V角凸点1";
                 Plugin.moduleInfo.PluginName = pluginName;
-                paramsReusableMeasureDetect = Plugin.PluginParams as ParamsReusableMeasureDetect; //里氏转换
+                ParamsReusableMeasureDetect paramsReusableMeasureDetect = Plugin.PluginParams as ParamsReusableMeasureDetect; //里氏转换
                 process.AddModuleObj(Plugin);
 
                 pluginName = "凸点测量检测";
@@ -379,21 +387,18 @@ namespace Frame_Core.业务类
                 paramsReusableMeasureDetect = Plugin.PluginParams as ParamsReusableMeasureDetect; //里氏转换
                 process.AddModuleObj(Plugin);
 
-
-
-
-                pluginName = "Blob分析工具";
-                Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
-                Plugin.moduleInfo.ModuleName = "左底部V角检测有无";
-                Plugin.moduleInfo.PluginName = pluginName;
-                ParamsBlobAnalysis paramsBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
-                process.AddModuleObj(Plugin);
+                //pluginName = "Blob分析工具";
+                //Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
+                //Plugin.moduleInfo.ModuleName = "左底部V角检测有无";
+                //Plugin.moduleInfo.PluginName = pluginName;
+                //ParamsBlobAnalysis paramsBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
+                //process.AddModuleObj(Plugin);
 
                 pluginName = "Blob分析工具";
                 Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
                 Plugin.moduleInfo.ModuleName = "右底部V角检测有无";
                 Plugin.moduleInfo.PluginName = pluginName;
-                paramsBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
+                ParamsBlobAnalysis paramsBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
                 process.AddModuleObj(Plugin);
 
                 pluginName = "Blob分析工具";
@@ -422,6 +427,13 @@ namespace Frame_Core.业务类
                 pluginName = "Blob分析工具";
                 Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
                 Plugin.moduleInfo.ModuleName = "极耳涂布内翻检测";
+                Plugin.moduleInfo.PluginName = pluginName;
+                paramsBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
+                process.AddModuleObj(Plugin);
+
+                pluginName = "Blob分析工具";
+                Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
+                Plugin.moduleInfo.ModuleName = "圆角翻折检测";
                 Plugin.moduleInfo.PluginName = pluginName;
                 paramsBlobAnalysis = Plugin.PluginParams as ParamsBlobAnalysis; //里氏转换
                 process.AddModuleObj(Plugin);
@@ -535,7 +547,6 @@ namespace Frame_Core.业务类
                         ProParam相机模切业务.imageInfos[0].ho_image?.Dispose();
                         ProParam相机模切业务.imageInfos.RemoveAt(0);
                     }
-
 
 
                     Product模切帧图.showHalconGroup = new System.Collections.ObjectModel.ObservableCollection<ShowHalconWindow>();
@@ -1320,12 +1331,13 @@ namespace Frame_Core.业务类
                     }
                     #endregion
 
-                    #region 边缘破损检测模块
+                  
+                   #region 边缘破损检测模块
 
                     //检测边缘破损//位置跟随一定要启用//用的就是左侧抓边跟随定位//检测区域用offsetX默认不跟随
 
                     LineInfo Line破损基准 = isAT ? LineAT抓边定位 : Line左侧涂层抓边定位;
-
+                  /*
                     IPlugin Plugin边缘破损检测模块 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"边缘破损检测模块");
                     ParamsBlobAnalysis params边缘破损检测模块 = Plugin边缘破损检测模块.PluginParams as ParamsBlobAnalysis;
                     params边缘破损检测模块.ho_Image = EAimageInfo.ho_image;
@@ -1338,7 +1350,7 @@ namespace Frame_Core.业务类
                     /*params边缘破损检测模块.TopOffsetRow = BrokenTopRow;
                     params边缘破损检测模块.BottomOffsetRow = BrokenBottomRow;
                     params边缘破损检测模块.LeftOffsetCol = BrokenLeftCol;
-                    params边缘破损检测模块.RightOffsetCol = BrokenRightCol;*/
+                    params边缘破损检测模块.RightOffsetCol = BrokenRightCol;
 
                     //params边缘破损检测模块.m_fBaseCol = point基准.Col;
                     params边缘破损检测模块.m_fBaseCol = 0;
@@ -1413,8 +1425,129 @@ namespace Frame_Core.业务类
                         }
                     }
 
+*/
+                    #endregion     
+                    
 
-                    #endregion
+                    //检测边缘破损//用的就是左侧抓边跟随定位//检测区域用offsetX默认不跟随
+
+                    IPlugin Plugin边缘破损检测 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"边缘破损检测");
+                    ParamsEdgeDetection params边缘破损检测 = Plugin边缘破损检测 == null ? null : Plugin边缘破损检测.PluginParams as ParamsEdgeDetection;
+                    if (params边缘破损检测 == null)
+                    {
+                        // 插件未部署或标准模块被误删时给出明确停机告警，避免空引用直接打断 EA 流程
+                        ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = "边缘破损检测", describe = "未找到边缘破损检测模块或参数类型不匹配，需排查插件与流程配置" });
+                        Product极片EA.ForceNg = true;
+                        Product极片EA.ForceNgReason = "边缘破损检测模块缺失";
+                        HOperatorSet.CountSeconds(out Product极片EA.detectionTime.Image_EndTime);
+                        ProParm模切业务.ProductCallBackCraft(Product极片EA); eaDelivered = true;
+                        return;
+                    }
+                    params边缘破损检测.ho_Image = EAimageInfo.ho_image;
+
+                    // 局部 ROI 模式，显式启用两个检测区域（ROI1 左边缘、ROI2 右边缘）
+                    params边缘破损检测.m_nDetectMode = 1;
+                    params边缘破损检测.m_bUseLocalRoi1 = true;
+                    params边缘破损检测.m_bUseLocalRoi2 = true;
+
+                    double 破损基准Col = (Line破损基准.ColBegin + Line破损基准.ColEnd) / 2;
+
+                    // ROI1：左边缘破损带；沿用旧单 ROI 语义，宽度扣除右偏移，避免区域越过配置宽度
+                    params边缘破损检测.m_fLocalRoi1Col1 = 破损基准Col + BrokenLeftCol;
+                    params边缘破损检测.m_fLocalRoi1Col2 = params边缘破损检测.m_fLocalRoi1Col1 + Math.Max(0, BrokenWidth - BrokenRightCol);
+                    params边缘破损检测.m_fLocalRoi1Row1 = 1 + BrokenTopRow;
+                    params边缘破损检测.m_fLocalRoi1Row2 = EAimageInfo.imageHeight - 1 - BrokenBottomRow;
+
+                    // ROI2：右边缘破损带；右边界从右边缘内缩 BrokenRightCol，再向极片内侧展开 BrokenWidth
+                    params边缘破损检测.m_fLocalRoi2Col2 = 破损基准Col + PieWidth - BrokenRightCol;
+                    params边缘破损检测.m_fLocalRoi2Col1 = params边缘破损检测.m_fLocalRoi2Col2 - BrokenWidth;
+                    params边缘破损检测.m_fLocalRoi2Row1 = 1 + BrokenTopRow;
+                    params边缘破损检测.m_fLocalRoi2Row2 = EAimageInfo.imageHeight - 1 - BrokenBottomRow;
+
+                    // 区域按图像绝对坐标定位，默认不跟随；基准/当前点归零，避免配置残留导致跟随误偏
+                    params边缘破损检测.m_bUsePositionFollow = false;
+                    params边缘破损检测.m_fBaseRow = 0;
+                    params边缘破损检测.m_fBaseCol = 0;
+                    params边缘破损检测.m_fBaseAngle = 0;
+
+
+
+                    params边缘破损检测.m_fCurrentRow = 0;
+                    params边缘破损检测.m_fCurrentCol = 0;
+                    params边缘破损检测.m_fCurrentAngle = 0;
+           
+                    if (params边缘破损检测.m_bIsEnable)
+                    {
+                        if (Plugin边缘破损检测.ExecuteObj())
+                        {
+                            ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = params边缘破损检测.m_ho_OutLocalRoiRegion.CopyObj(1, -1), m_stuGetColor = HalconColor.orange });
+                            if (params边缘破损检测.m_lMaskRoiParams.Count > 0 && params边缘破损检测.m_ho_OutMaskRoiRegion != null)
+                            {
+                                ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = params边缘破损检测.m_ho_OutMaskRoiRegion.CopyObj(1, -1), m_stuGetColor = HalconColor.orange });
+                            }
+
+                            // 遍历边缘检测模块输出的缺陷区域结果（破损/漏箔合并后的同一列表）
+                            foreach (var item in params边缘破损检测.m_lOutRegionResults)
+                            {
+                                try
+                                {
+                                    // 按结果项索引从输出区域集合中取出当前缺陷区域（索引与区域集合一一对应，Halcon 为 1 基）
+                                    HOperatorSet.SelectObj(params边缘破损检测.m_ho_OutSelectedRegion, out HObject temp, item.m_nIndex);
+                                    // 求该区域的最小外接正矩形，得到上下左右边界 row1/col1/row2/col2
+                                    HOperatorSet.SmallestRectangle1(temp, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
+                                    // 以缺陷质心为中心裁取 NG 小图；宽/高取外接框尺寸与 68px 的较大值，保证小图留有余边
+                                    HOperatorSet.CropPart(EAimageInfo.ho_image, out HObject imagePart, item.m_fCenterRow, item.m_fCenterCol, (col1 - col2).TupleAbs() > 68 ? (col1 - col2).TupleAbs() : (HTuple)68, (row1 - row2).TupleAbs() * 1.1 > 68 ? (row1 - row2).TupleAbs() * 1.1 : (HTuple)68);
+                                    NgDefectResult ngDefect = new NgDefectResult();
+                                    // 类别标签：1=边缘漏箔，0=边缘破损；分别回填模块名与缺陷类别
+                                    bool 漏箔 = item.m_nDefectKind == 1;
+                                    ngDefect.T_ModuleName = 漏箔 ? "边缘漏箔检测" : "边缘破损检测";
+                                    ngDefect.ClassName = 漏箔 ? DieCutDefectCatalog.边缘漏箔 : DieCutDefectCatalog.边缘破损;
+                                    // 像素面积按像元尺寸换算为 mm²
+                                    ngDefect.Area = item.m_fArea * Calipix_x * Calipix_y;
+                                    ngDefect.HeightPx = (row1 - row2).TupleAbs();
+                                    ngDefect.WidthPx = (col1 - col2).TupleAbs();
+                                    // 像素长宽按像元尺寸换算为 mm
+                                    ngDefect.Height = (row1 - row2).TupleAbs() * Calipix_y;
+                                    ngDefect.Width = (col1 - col2).TupleAbs() * Calipix_x;
+                                    ngDefect.PixelToMmH = Calipix_x;
+                                    ngDefect.PixelToMmV = Calipix_y;
+                                    // 保留缺陷区域对象与裁出的小图
+                                    ngDefect.Region = temp;
+                                    ngDefect.CropImage = imagePart;
+                                    // 加入本极片的缺陷结果列表
+                                    Product极片EA.ngDefectResults.Add(ngDefect);
+                                }
+                                catch (Exception ee)
+                                {
+                                    //边缘破损模块输出问题，需排查原因，不能开机，停机处理
+                                    ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = "边缘破损模块输出问题", describe = "边缘破损模块输出问题，需排查原因，不能开机，停机处理" });
+
+                                    Product极片EA.ForceNg = true;
+                                    Product极片EA.ForceNgReason = "边缘破损模块输出异常";
+                                    HOperatorSet.CountSeconds(out Product极片EA.detectionTime.Image_EndTime);
+                                    ProParm模切业务.ProductCallBackCraft(Product极片EA); eaDelivered = true;
+
+                                    return;
+                                    //throw;
+                                }
+
+
+                            }
+                        }
+                        else
+                        {
+                            //边缘破损检测出问题，需排查原因，不能开机，停机处理
+                            ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = "边缘破损检测", describe = "边缘破损检测，需排查原因，不能开机，停机处理" });
+
+                            Product极片EA.ForceNg = true;
+                            Product极片EA.ForceNgReason = "边缘破损检测执行失败";
+                            HOperatorSet.CountSeconds(out Product极片EA.detectionTime.Image_EndTime);
+                            ProParm模切业务.ProductCallBackCraft(Product极片EA); eaDelivered = true;
+
+                            return;
+                        }
+                    }
+
 
                     #region AT漏金属检测模块
                     if (isAT)
@@ -1616,6 +1749,8 @@ namespace Frame_Core.业务类
                 // V角总开关：每帧读取并同步插件启用位，配方改动无需重启流程
                 bool v角检测启用 = ReadV角检测启用();
                 SyncV角插件启用(process, v角检测启用);
+                bool 圆角翻折检测启用 = Read圆角翻折检测启用();
+                Sync圆角翻折插件启用(process, 圆角翻折检测启用);
 
                 //标定系数
                 double Calipix_y = Service_Camera.GetCam_CalibrationValue_Y(camID);
@@ -1675,7 +1810,7 @@ namespace Frame_Core.业务类
                     //极耳左侧交点//默认line2为水平方向
 
                     PluginIntersection = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"极耳左侧交点");
-                    success = ProcessCoarseLocation(InfoImgInfo, PluginIntersection, ProcessID, Product尺寸.CrossPointInfos, ShowHalconWindow, out OutCrossGroup Cross极耳左侧交点Info, point基准, Cross粗定位工具PointInfo.point, 基准点, "极耳左侧交点", true, true);
+                    success = ProcessCoarseLocation(InfoImgInfo, PluginIntersection, ProcessID, Product尺寸.CrossPointInfos, ShowHalconWindow, out OutCrossGroup Cross极耳左侧交点Info, point基准, Cross粗定位工具PointInfo.point, 基准点, "极耳左侧交点", true, false);
                     if (!success)
                     {
                         LogAlgorithmFailure($"流程{PluginIntersection.moduleInfo.ProcessID}的{PluginIntersection.moduleInfo.ModuleName}执行失败");
@@ -1861,15 +1996,15 @@ namespace Frame_Core.业务类
                     // 总开关关闭：整段 V角凸点测量都不执行（不建点、不进 PointResults、不画十字）
                     if (v角检测启用)
                     {
-                        PointInfo point左侧V角凸点1 = new PointInfo() { nProcessID = ProcessID, ModuleName = "左侧V角凸点1" };
-                        PointInfo point左侧V角凸点2 = new PointInfo() { nProcessID = ProcessID, ModuleName = "左侧V角凸点2" };
+                        //PointInfo point左侧V角凸点1 = new PointInfo() { nProcessID = ProcessID, ModuleName = "左侧V角凸点1" };
+                        //PointInfo point左侧V角凸点2 = new PointInfo() { nProcessID = ProcessID, ModuleName = "左侧V角凸点2" };
                         PointInfo point右侧V角凸点1 = new PointInfo() { nProcessID = ProcessID, ModuleName = "右侧V角凸点1" };
                         PointInfo point右侧V角凸点2 = new PointInfo() { nProcessID = ProcessID, ModuleName = "右侧V角凸点2" };
-                        HOperatorSet.GenCrossContourXld(out HObject cross, point左侧V角凸点1.Row, point左侧V角凸点1.Col, 10, 45);
-                        ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
-                        HOperatorSet.GenCrossContourXld(out cross, point左侧V角凸点2.Row, point左侧V角凸点2.Col, 10, 45);
-                        ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
-                        HOperatorSet.GenCrossContourXld(out cross, point右侧V角凸点1.Row, point右侧V角凸点1.Col, 10, 45);
+                        //HOperatorSet.GenCrossContourXld(out HObject cross, point左侧V角凸点1.Row, point左侧V角凸点1.Col, 10, 45);
+                        //ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
+                        //HOperatorSet.GenCrossContourXld(out cross, point左侧V角凸点2.Row, point左侧V角凸点2.Col, 10, 45);
+                        //ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
+                        HOperatorSet.GenCrossContourXld(out HObject cross, point右侧V角凸点1.Row, point右侧V角凸点1.Col, 10, 45);
                         ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
                         HOperatorSet.GenCrossContourXld(out cross, point右侧V角凸点2.Row, point右侧V角凸点2.Col, 10, 45);
                         ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
@@ -1877,83 +2012,84 @@ namespace Frame_Core.业务类
 
                         //开下并行//减少耗时
                         Parallel.Invoke(
-                        #region point左侧V角凸点1
-                        () =>
+                     //#region point左侧V角凸点1
+                        //() =>
 
-                        {
-                            IPlugin Plugin左侧V角凸点1 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"左侧V角凸点1");
-                            ParamsReusableMeasureDetect Params左侧V角凸点1 = Plugin左侧V角凸点1.PluginParams as ParamsReusableMeasureDetect;
-                            Params左侧V角凸点1.ho_Image = InfoImgInfo.ho_image;
-                            Params左侧V角凸点1.EnableJumpDetection = true;
-                            Params左侧V角凸点1.m_bUsePositionFollow = true;
-                            Params左侧V角凸点1.m_bCurrentPoseValid = true;
-                            Params左侧V角凸点1.m_fBaseCol = point基准.Col;
-                            Params左侧V角凸点1.m_fBaseRow = point基准.Row;
-                            Params左侧V角凸点1.m_fBaseAngle = 0;
-                            Params左侧V角凸点1.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
-                            Params左侧V角凸点1.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
+                        //{
+                            //IPlugin Plugin左侧V角凸点1 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"左侧V角凸点1");
+                            //ParamsReusableMeasureDetect Params左侧V角凸点1 = Plugin左侧V角凸点1.PluginParams as ParamsReusableMeasureDetect;
+                            //Params左侧V角凸点1.ho_Image = InfoImgInfo.ho_image;
+                            //Params左侧V角凸点1.EnableJumpDetection = true;
+                            //Params左侧V角凸点1.m_bUsePositionFollow = true;
+                            //Params左侧V角凸点1.m_bCurrentPoseValid = true;
+                            //Params左侧V角凸点1.m_fBaseCol = point基准.Col;
+                            //Params左侧V角凸点1.m_fBaseRow = point基准.Row;
+                            //Params左侧V角凸点1.m_fBaseAngle = 0;
+                            //Params左侧V角凸点1.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                            //Params左侧V角凸点1.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                             // Params左侧V角凸点1.m_fCurrentRow = 0;
-                            if (Plugin左侧V角凸点1.ExecuteObj())
-                            {
-                                if (Params左侧V角凸点1.EnableJumpDetection)
-                                {
-                                    point左侧V角凸点1.Col = Params左侧V角凸点1.JumpOutput.IntersectionCol;
-                                    point左侧V角凸点1.Row = Params左侧V角凸点1.JumpOutput.IntersectionRow;
-                                    point左侧V角凸点1.ModuleName = "左侧V角凸点1";
-                                    point左侧V角凸点1.nProcessID = ProcessID;
-                                    point左侧V角凸点1.bIsSuccess = true;
+                            //if (Plugin左侧V角凸点1.ExecuteObj())
+                            //{
+                                //if (Params左侧V角凸点1.EnableJumpDetection)
+                                //{
+                                    //point左侧V角凸点1.Col = Params左侧V角凸点1.JumpOutput.IntersectionCol;
+                                    //point左侧V角凸点1.Row = Params左侧V角凸点1.JumpOutput.IntersectionRow;
+                                    //point左侧V角凸点1.ModuleName = "左侧V角凸点1";
+                                    //point左侧V角凸点1.nProcessID = ProcessID;
+                                    //point左侧V角凸点1.bIsSuccess = true;
 
-                                }
+                                //}
 
 
 
-                            }
-                            else
-                            {
+                            //}
+                            //else
+                            //{
 
-                                LogAlgorithmFailure($"流程{Plugin左侧V角凸点1.moduleInfo.ProcessID}&&{Plugin左侧V角凸点1.moduleInfo.ModuleName}---{Params左侧V角凸点1.m_strRunMessage}");
-                            }
-                        },
-                        #endregion, 
-                        #region point左侧V角凸点2
-                        () =>
+                                //LogAlgorithmFailure($"流程{Plugin左侧V角凸点1.moduleInfo.ProcessID}&&{Plugin左侧V角凸点1.moduleInfo.ModuleName}---{Params左侧V角凸点1.m_strRunMessage}");
+                            //}
+                        //},
+                        //#endregion, 
+                        //#region point左侧V角凸点2
+                        //() =>
 
-                        {
+                        //{
 
-                            IPlugin Plugin左侧V角凸点2 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"左侧V角凸点2");
-                            ParamsReusableMeasureDetect Params左侧V角凸点2 = Plugin左侧V角凸点2.PluginParams as ParamsReusableMeasureDetect;
-                            Params左侧V角凸点2.ho_Image = InfoImgInfo.ho_image;
-                            Params左侧V角凸点2.EnableJumpDetection = true;
-                            Params左侧V角凸点2.m_bUsePositionFollow = true;
-                            Params左侧V角凸点2.m_bCurrentPoseValid = true;
-                            Params左侧V角凸点2.m_fBaseCol = point基准.Col;
-                            Params左侧V角凸点2.m_fBaseRow = point基准.Row;
-                            Params左侧V角凸点2.m_fBaseAngle = 0;
-                            Params左侧V角凸点2.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
-                            Params左侧V角凸点2.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
+                            //IPlugin Plugin左侧V角凸点2 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"左侧V角凸点2");
+                            //ParamsReusableMeasureDetect Params左侧V角凸点2 = Plugin左侧V角凸点2.PluginParams as ParamsReusableMeasureDetect;
+                            //Params左侧V角凸点2.ho_Image = InfoImgInfo.ho_image;
+                            //Params左侧V角凸点2.EnableJumpDetection = true;
+                            //Params左侧V角凸点2.m_bUsePositionFollow = true;
+                            //Params左侧V角凸点2.m_bCurrentPoseValid = true;
+                            //Params左侧V角凸点2.m_fBaseCol = point基准.Col;
+                            //Params左侧V角凸点2.m_fBaseRow = point基准.Row;
+                            //Params左侧V角凸点2.m_fBaseAngle = 0;
+                            //Params左侧V角凸点2.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                            //Params左侧V角凸点2.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                             //Params左侧V角凸点2.m_fCurrentRow = 0;
-                            if (Plugin左侧V角凸点2.ExecuteObj())
-                            {
-                                if (Params左侧V角凸点2.EnableJumpDetection)
-                                {
-                                    point左侧V角凸点2.Col = Params左侧V角凸点2.JumpOutput.IntersectionCol;
-                                    point左侧V角凸点2.Row = Params左侧V角凸点2.JumpOutput.IntersectionRow;
-                                    point左侧V角凸点2.ModuleName = "左侧V角凸点2";
-                                    point左侧V角凸点2.nProcessID = ProcessID;
-                                    point左侧V角凸点2.bIsSuccess = true;
+                            //if (Plugin左侧V角凸点2.ExecuteObj())
+                            //{
+                                //if (Params左侧V角凸点2.EnableJumpDetection)
+                                //{
+                                    //point左侧V角凸点2.Col = Params左侧V角凸点2.JumpOutput.IntersectionCol;
+                                    //point左侧V角凸点2.Row = Params左侧V角凸点2.JumpOutput.IntersectionRow;
+                                    //point左侧V角凸点2.ModuleName = "左侧V角凸点2";
+                                    //point左侧V角凸点2.nProcessID = ProcessID;
+                                    //point左侧V角凸点2.bIsSuccess = true;
 
-                                }
+                                //}
 
 
 
-                            }
-                            else
-                            {
+                            //}
+                            //else
+                            //{
 
-                                LogAlgorithmFailure($"流程{Plugin左侧V角凸点2.moduleInfo.ProcessID}&&{Plugin左侧V角凸点2.moduleInfo.ModuleName}---{Params左侧V角凸点2.m_strRunMessage}");
-                            }
-                        },
-                        #endregion
+                                //LogAlgorithmFailure($"流程{Plugin左侧V角凸点2.moduleInfo.ProcessID}&&{Plugin左侧V角凸点2.moduleInfo.ModuleName}---{Params左侧V角凸点2.m_strRunMessage}");
+                            //}
+                        //},
+                        //#endregion
+                     //
                         #region point右侧V角凸点1
                         () =>
                         {
@@ -2029,14 +2165,14 @@ namespace Frame_Core.业务类
                         #endregion
                         );
 
-                        Product尺寸.PointResults.Add(point左侧V角凸点1);
-                        Product尺寸.PointResults.Add(point左侧V角凸点2);
+                        // Product尺寸.PointResults.Add(point左侧V角凸点1);
+                        //Product尺寸.PointResults.Add(point左侧V角凸点2);
                         Product尺寸.PointResults.Add(point右侧V角凸点1);
                         Product尺寸.PointResults.Add(point右侧V角凸点2);
-                        HOperatorSet.GenCrossContourXld(out cross, point左侧V角凸点1.Row, point左侧V角凸点1.Col, 10, 45);
-                        ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
-                        HOperatorSet.GenCrossContourXld(out cross, point左侧V角凸点2.Row, point左侧V角凸点2.Col, 10, 45);
-                        ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
+                       // HOperatorSet.GenCrossContourXld(out cross, point左侧V角凸点1.Row, point左侧V角凸点1.Col, 10, 45);
+                       //ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
+                       // HOperatorSet.GenCrossContourXld(out cross, point左侧V角凸点2.Row, point左侧V角凸点2.Col, 10, 45);
+                       // ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
                         HOperatorSet.GenCrossContourXld(out cross, point右侧V角凸点1.Row, point右侧V角凸点1.Col, 10, 45);
                         ShowHalconWindow.m_regionShowInfos.Add(new RegionShowInfo() { m_hRegion = cross, m_stuGetColor = HalconColor.gold });
                         HOperatorSet.GenCrossContourXld(out cross, point右侧V角凸点2.Row, point右侧V角凸点2.Col, 10, 45);
@@ -2046,98 +2182,100 @@ namespace Frame_Core.业务类
                     #endregion
 
                     #region Blob模块执行
-                    ObservableCollection<NgDefectResult> ngDefect左底部V角检测有无 = new ObservableCollection<NgDefectResult>();
+                    //ObservableCollection<NgDefectResult> ngDefect左底部V角检测有无 = new ObservableCollection<NgDefectResult>();
                     ObservableCollection<NgDefectResult> ngDefect右底部V角检测有无 = new ObservableCollection<NgDefectResult>();
                     ObservableCollection<NgDefectResult> ngDefect极片有无 = new ObservableCollection<NgDefectResult>();
                     ObservableCollection<NgDefectResult> ngDefect极耳翻折检测 = new ObservableCollection<NgDefectResult>();
                     ObservableCollection<NgDefectResult> ngDefect极耳余料检测 = new ObservableCollection<NgDefectResult>();
                     ObservableCollection<NgDefectResult> ngDefect极耳涂布内翻检测 = new ObservableCollection<NgDefectResult>();
-                    List<RegionShowInfo> RegionShow左底部V角检测有无 = new List<RegionShowInfo>();
+                    ObservableCollection<NgDefectResult> ngDefect圆角翻折检测 = new ObservableCollection<NgDefectResult>();
+                    //List<RegionShowInfo> RegionShow左底部V角检测有无 = new List<RegionShowInfo>();
                     List<RegionShowInfo> RegionShow右底部V角检测有无 = new List<RegionShowInfo>();
                     List<RegionShowInfo> RegionShow极片有无 = new List<RegionShowInfo>();
                     List<RegionShowInfo> RegionShow极耳翻折检测 = new List<RegionShowInfo>();
                     List<RegionShowInfo> RegionShow极耳余料检测 = new List<RegionShowInfo>();
                     List<RegionShowInfo> RegionShow极耳涂布内翻检测 = new List<RegionShowInfo>();
+                    List<RegionShowInfo> RegionShow圆角翻折检测 = new List<RegionShowInfo>();
 
                     //开并行吧，毕竟也耗时间
                     Parallel.Invoke(
-                    #region 左底部V角检测有无
-                        () =>
-                        {
-                            if (!v角检测启用) return;
-                            IPlugin Plugin左底部V角检测有无 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"左底部V角检测有无");
-                            ParamsBlobAnalysis params左底部V角检测有无 = Plugin左底部V角检测有无.PluginParams as ParamsBlobAnalysis;
-                            params左底部V角检测有无.ho_Image = InfoImgInfo.ho_image;
-                            params左底部V角检测有无.m_fBaseCol = point基准.Col;
-                            params左底部V角检测有无.m_fBaseRow = point基准.Row;
+                  //#region 左底部V角检测有无
+                        //() =>
+                        //{
+                            //if (!v角检测启用) return;
+                            //IPlugin Plugin左底部V角检测有无 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"左底部V角检测有无");
+                            //ParamsBlobAnalysis params左底部V角检测有无 = Plugin左底部V角检测有无.PluginParams as ParamsBlobAnalysis;
+                            //params左底部V角检测有无.ho_Image = InfoImgInfo.ho_image;
+                            //params左底部V角检测有无.m_fBaseCol = point基准.Col;
+                            //params左底部V角检测有无.m_fBaseRow = point基准.Row;
                             // paramsBlobAnalysis.m_fBaseAngle = 0;
-                            params左底部V角检测有无.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
-                            params左底部V角检测有无.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
+                            //params左底部V角检测有无.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                            //params左底部V角检测有无.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
                             // paramsBlobAnalysis.m_fCurrentAngle = 0;
-                            params左底部V角检测有无.m_bUsePositionFollow = true;
-                            if (params左底部V角检测有无.m_bIsEnable)
-                            {
-                                if (Plugin左底部V角检测有无.ExecuteObj())
-                                {
-                                    RegionShow左底部V角检测有无.Add(new RegionShowInfo() { m_hRegion = params左底部V角检测有无.m_ho_OutLocalRoiRegion.CopyObj(1, -1), m_stuGetColor = HalconColor.orange });
-                                    if (params左底部V角检测有无.m_lMaskRoiParams.Count > 0 && params左底部V角检测有无.m_ho_OutMaskRoiRegion != null)
-                                    {
-                                        RegionShow左底部V角检测有无.Add(new RegionShowInfo() { m_hRegion = params左底部V角检测有无.m_ho_OutMaskRoiRegion.CopyObj(1, -1), m_stuGetColor = HalconColor.orange });
-                                    }
+                            //params左底部V角检测有无.m_bUsePositionFollow = true;
+                            //if (params左底部V角检测有无.m_bIsEnable)
+                            //{
+                                //if (Plugin左底部V角检测有无.ExecuteObj())
+                                //{
+                                    //RegionShow左底部V角检测有无.Add(new RegionShowInfo() { m_hRegion = params左底部V角检测有无.m_ho_OutLocalRoiRegion.CopyObj(1, -1), m_stuGetColor = HalconColor.orange });
+                                    //if (params左底部V角检测有无.m_lMaskRoiParams.Count > 0 && params左底部V角检测有无.m_ho_OutMaskRoiRegion != null)
+                                    //{
+                                        //RegionShow左底部V角检测有无.Add(new RegionShowInfo() { m_hRegion = params左底部V角检测有无.m_ho_OutMaskRoiRegion.CopyObj(1, -1), m_stuGetColor = HalconColor.orange });
+                                    //}
 
-                                    foreach (var item in params左底部V角检测有无.m_lOutRegionResults)
-                                    {
-                                        try
-                                        {
+                                    //foreach (var item in params左底部V角检测有无.m_lOutRegionResults)
+                                    //{
+                                        //try
+                                        //{
 
-                                            HOperatorSet.SelectObj(params左底部V角检测有无.m_ho_OutSelectedRegion, out HObject temp, item.m_nIndex);
-                                            HOperatorSet.SmallestRectangle1(temp, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
-                                            HOperatorSet.CropPart(InfoImgInfo.ho_image, out HObject imagePart, item.m_fCenterRow, item.m_fCenterCol, (col1 - col2).TupleAbs() > 68 ? (col1 - col2).TupleAbs() : (HTuple)68, (row1 - row2).TupleAbs() * 1.1 > 68 ? (row1 - row2).TupleAbs() * 1.1 : (HTuple)68);
-                                            NgDefectResult ngDefect = new NgDefectResult();
-                                            ngDefect.T_ModuleName = "左底部V角检测";
-                                            ngDefect.ClassName = DieCutDefectCatalog.V角检测有无;
-                                            ngDefect.Area = item.m_fArea * Calipix_x * Calipix_y;
-                                            ngDefect.HeightPx = (row1 - row2).TupleAbs();
-                                            ngDefect.WidthPx = (col1 - col2).TupleAbs();
-                                            ngDefect.Height = (row1 - row2).TupleAbs() * Calipix_y;
-                                            ngDefect.Width = (col1 - col2).TupleAbs() * Calipix_x;
-                                            ngDefect.PixelToMmH = Calipix_x;
-                                            ngDefect.PixelToMmV = Calipix_y;
-                                            ngDefect.Region = temp;
-                                            ngDefect.CropImage = imagePart;
-                                            ngDefect左底部V角检测有无.Add(ngDefect);
+                                            //HOperatorSet.SelectObj(params左底部V角检测有无.m_ho_OutSelectedRegion, out HObject temp, item.m_nIndex);
+                                            //HOperatorSet.SmallestRectangle1(temp, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
+                                            //HOperatorSet.CropPart(InfoImgInfo.ho_image, out HObject imagePart, item.m_fCenterRow, item.m_fCenterCol, (col1 - col2).TupleAbs() > 68 ? (col1 - col2).TupleAbs() : (HTuple)68, (row1 - row2).TupleAbs() * 1.1 > 68 ? (row1 - row2).TupleAbs() * 1.1 : (HTuple)68);
+                                            //NgDefectResult ngDefect = new NgDefectResult();
+                                            //ngDefect.T_ModuleName = "左底部V角检测";
+                                            //ngDefect.ClassName = DieCutDefectCatalog.V角检测有无;
+                                            //ngDefect.Area = item.m_fArea * Calipix_x * Calipix_y;
+                                            //ngDefect.HeightPx = (row1 - row2).TupleAbs();
+                                            //ngDefect.WidthPx = (col1 - col2).TupleAbs();
+                                            //ngDefect.Height = (row1 - row2).TupleAbs() * Calipix_y;
+                                            //ngDefect.Width = (col1 - col2).TupleAbs() * Calipix_x;
+                                            //ngDefect.PixelToMmH = Calipix_x;
+                                            //ngDefect.PixelToMmV = Calipix_y;
+                                            //ngDefect.Region = temp;
+                                            //ngDefect.CropImage = imagePart;
+                                            //ngDefect左底部V角检测有无.Add(ngDefect);
 
 
-                                        }
-                                        catch (Exception ee)
-                                        {
+                                        //}
+                                        //catch (Exception ee)
+                                        //{
 
-                                            ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"结果__流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}", describe = $"流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
-                                            HTuple end1 = (Product尺寸.detectionTime.Image_EndTime - Product尺寸.detectionTime.Image_StartTime) * 1000;
-                                            ShowHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"当前耗时：{end1.D.ToString("0.00")}" });
-                                            HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
-                                            failure.Fail(SizeBranchFailed);
-                                            return;
+                                            //ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"结果__流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}", describe = $"流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                            //HTuple end1 = (Product尺寸.detectionTime.Image_EndTime - Product尺寸.detectionTime.Image_StartTime) * 1000;
+                                            //ShowHalconWindow.m_messageShowInfos.Add(new MessageShowInfo() { m_strMessage = $"当前耗时：{end1.D.ToString("0.00")}" });
+                                            //HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
+                                            //failure.Fail(SizeBranchFailed);
+                                            //return;
                                             //throw;
-                                        }
+                                        //}
 
 
-                                    }
-                                }
-                                else
-                                {
-                                    ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}", describe = $"流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
-                                    HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
-                                    failure.Fail(SizeBranchFailed);
-                                    return;
-                                }
-                            }
+                                    //}
+                                //}
+                                //else
+                                //{
+                                    //ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}", describe = $"流程{Plugin左底部V角检测有无.moduleInfo.ProcessID}&&{Plugin左底部V角检测有无.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                    //HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
+                                    //failure.Fail(SizeBranchFailed);
+                                    //return;
+                                //}
+                            //}
 
 
 
-                        },
-                    #endregion
-
+                        //},
+                    //#endregion
+                  //
                     #region 右底部V角检测有无
                             () =>
                             {
@@ -2521,11 +2659,71 @@ namespace Frame_Core.业务类
                                     #endregion
                                     );
 
-                    Product尺寸.ngDefectResults.AddRange(ngDefect左底部V角检测有无);
+                    #region 圆角翻折检测
+                    if (圆角翻折检测启用)
+                    {
+                        IPlugin Plugin圆角翻折检测 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"圆角翻折检测");
+                        ParamsBlobAnalysis params圆角翻折检测 = Plugin圆角翻折检测.PluginParams as ParamsBlobAnalysis;
+                        params圆角翻折检测.ho_Image = InfoImgInfo.ho_image;
+                        params圆角翻折检测.m_fBaseCol = point基准.Col;
+                        params圆角翻折检测.m_fBaseRow = point基准.Row;
+                        params圆角翻折检测.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                        params圆角翻折检测.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
+                        params圆角翻折检测.m_bUsePositionFollow = true;
+                        if (params圆角翻折检测.m_bIsEnable)
+                        {
+                            if (Plugin圆角翻折检测.ExecuteObj())
+                            {
+                                RegionShow圆角翻折检测.Add(new RegionShowInfo() { m_hRegion = params圆角翻折检测.m_ho_OutLocalRoiRegion.CopyObj(1, -1), m_stuGetColor = HalconColor.orange });
+                                if (params圆角翻折检测.m_lMaskRoiParams.Count > 0 && params圆角翻折检测.m_ho_OutMaskRoiRegion != null)
+                                {
+                                    RegionShow圆角翻折检测.Add(new RegionShowInfo() { m_hRegion = params圆角翻折检测.m_ho_OutMaskRoiRegion.CopyObj(1, -1), m_stuGetColor = HalconColor.orange });
+                                }
+
+                                foreach (var item in params圆角翻折检测.m_lOutRegionResults)
+                                {
+                                    try
+                                    {
+                                        HOperatorSet.SelectObj(params圆角翻折检测.m_ho_OutSelectedRegion, out HObject temp, item.m_nIndex);
+                                        HOperatorSet.SmallestRectangle1(temp, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
+                                        HOperatorSet.CropPart(InfoImgInfo.ho_image, out HObject imagePart, item.m_fCenterRow, item.m_fCenterCol, (col1 - col2).TupleAbs() > 68 ? (col1 - col2).TupleAbs() : (HTuple)68, (row1 - row2).TupleAbs() * 1.1 > 68 ? (row1 - row2).TupleAbs() * 1.1 : (HTuple)68);
+                                        NgDefectResult ngDefect = new NgDefectResult();
+                                        ngDefect.T_ModuleName = "圆角翻折检测";
+                                        ngDefect.ClassName = DieCutDefectCatalog.圆角翻折检测;
+                                        ngDefect.Area = item.m_fArea * Calipix_x * Calipix_y;
+                                        ngDefect.HeightPx = (row1 - row2).TupleAbs();
+                                        ngDefect.WidthPx = (col1 - col2).TupleAbs();
+                                        ngDefect.Height = (row1 - row2).TupleAbs() * Calipix_y;
+                                        ngDefect.Width = (col1 - col2).TupleAbs() * Calipix_x;
+                                        ngDefect.PixelToMmH = Calipix_x;
+                                        ngDefect.PixelToMmV = Calipix_y;
+                                        ngDefect.Region = temp;
+                                        ngDefect.CropImage = imagePart;
+                                        ngDefect圆角翻折检测.Add(ngDefect);
+                                    }
+                                    catch (Exception ee)
+                                    {
+                                        ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin圆角翻折检测.moduleInfo.ProcessID}&&{Plugin圆角翻折检测.moduleInfo.ModuleName}", describe = $"流程{Plugin圆角翻折检测.moduleInfo.ProcessID}&&{Plugin圆角翻折检测.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                        HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
+                                        failure.Fail(SizeBranchFailed);
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin圆角翻折检测.moduleInfo.ProcessID}&&{Plugin圆角翻折检测.moduleInfo.ModuleName}", describe = $"流程{Plugin圆角翻折检测.moduleInfo.ProcessID}——出问题，需排查原因，不能开机，停机处理" });
+                                HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
+                                failure.Fail(SizeBranchFailed);
+                            }
+                        }
+                    }
+                    #endregion
+                   // Product尺寸.ngDefectResults.AddRange(ngDefect左底部V角检测有无);
                     Product尺寸.ngDefectResults.AddRange(ngDefect右底部V角检测有无);
                     Product尺寸.ngDefectResults.AddRange(ngDefect极耳翻折检测);
                     Product尺寸.ngDefectResults.AddRange(ngDefect极耳余料检测);
                     Product尺寸.ngDefectResults.AddRange(ngDefect极耳涂布内翻检测);
+                    Product尺寸.ngDefectResults.AddRange(ngDefect圆角翻折检测);
                     Product尺寸.ngDefectResults.AddRange(ngDefect极片有无);
 
                     // 并行分支里任何一路失败都不能当成 OK：数据不完整，交 Server 判 NG
@@ -2538,11 +2736,12 @@ namespace Frame_Core.业务类
                         LogAlgorithmFailure($"尺寸流程并行检测失败：{failure.Reason}");
                     }
 
-                    ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow左底部V角检测有无);
+                   // ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow左底部V角检测有无);
                     ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow右底部V角检测有无);
                     ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow极耳翻折检测);
                     ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow极耳余料检测);
                     ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow极耳涂布内翻检测);
+                    ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow圆角翻折检测);
                     ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow极片有无);
                     #endregion
 
@@ -2720,6 +2919,8 @@ namespace Frame_Core.业务类
                 // V角总开关：每帧读取并同步插件启用位，配方改动无需重启流程
                 bool v角检测启用 = ReadV角检测启用();
                 SyncV角插件启用(process, v角检测启用);
+                bool 圆角翻折检测启用 = Read圆角翻折检测启用();
+                Sync圆角翻折插件启用(process, 圆角翻折检测启用);
 
                 //标定系数
                 double Calipix_y = Service_Camera.GetCam_CalibrationValue_Y(camID);
@@ -2868,8 +3069,10 @@ namespace Frame_Core.业务类
                     #region Blob模块执行
                     ObservableCollection<NgDefectResult> ngDefect极片有无 = new ObservableCollection<NgDefectResult>();
                     ObservableCollection<NgDefectResult> ngDefect顶部V角检测有无 = new ObservableCollection<NgDefectResult>();
+                    ObservableCollection<NgDefectResult> ngDefect圆角翻折检测 = new ObservableCollection<NgDefectResult>();
                     List<RegionShowInfo> RegionShow极片有无 = new List<RegionShowInfo>();
                     List<RegionShowInfo> RegionShow顶部V角检测有无 = new List<RegionShowInfo>();
+                    List<RegionShowInfo> RegionShow圆角翻折检测 = new List<RegionShowInfo>();
                     Parallel.Invoke(
 
                     #region 极片有无
@@ -3028,8 +3231,68 @@ namespace Frame_Core.业务类
                       );
                     #endregion
 
+                    #region 圆角翻折检测
+                    if (圆角翻折检测启用)
+                    {
+                        IPlugin Plugin圆角翻折检测 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"圆角翻折检测");
+                        ParamsBlobAnalysis params圆角翻折检测 = Plugin圆角翻折检测.PluginParams as ParamsBlobAnalysis;
+                        params圆角翻折检测.ho_Image = InfoImgInfo.ho_image;
+                        params圆角翻折检测.m_fBaseCol = point基准.Col;
+                        params圆角翻折检测.m_fBaseRow = point基准.Row;
+                        params圆角翻折检测.m_fCurrentCol = Cross粗定位工具PointInfo.point.Col - 基准点.Col;
+                        params圆角翻折检测.m_fCurrentRow = Cross粗定位工具PointInfo.point.Row - 基准点.Row;
+                        params圆角翻折检测.m_bUsePositionFollow = true;
+                        if (params圆角翻折检测.m_bIsEnable)
+                        {
+                            if (Plugin圆角翻折检测.ExecuteObj())
+                            {
+                                RegionShow圆角翻折检测.Add(new RegionShowInfo() { m_hRegion = params圆角翻折检测.m_ho_OutLocalRoiRegion.CopyObj(1, -1), m_stuGetColor = HalconColor.orange });
+                                if (params圆角翻折检测.m_lMaskRoiParams.Count > 0 && params圆角翻折检测.m_ho_OutMaskRoiRegion != null)
+                                {
+                                    RegionShow圆角翻折检测.Add(new RegionShowInfo() { m_hRegion = params圆角翻折检测.m_ho_OutMaskRoiRegion.CopyObj(1, -1), m_stuGetColor = HalconColor.orange });
+                                }
+
+                                foreach (var item in params圆角翻折检测.m_lOutRegionResults)
+                                {
+                                    try
+                                    {
+                                        HOperatorSet.SelectObj(params圆角翻折检测.m_ho_OutSelectedRegion, out HObject temp, item.m_nIndex);
+                                        HOperatorSet.SmallestRectangle1(temp, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
+                                        HOperatorSet.CropPart(InfoImgInfo.ho_image, out HObject imagePart, item.m_fCenterRow, item.m_fCenterCol, (col1 - col2).TupleAbs() > 68 ? (col1 - col2).TupleAbs() : (HTuple)68, (row1 - row2).TupleAbs() * 1.1 > 68 ? (row1 - row2).TupleAbs() * 1.1 : (HTuple)68);
+                                        NgDefectResult ngDefect = new NgDefectResult();
+                                        ngDefect.T_ModuleName = "圆角翻折检测";
+                                        ngDefect.ClassName = DieCutDefectCatalog.圆角翻折检测;
+                                        ngDefect.Area = item.m_fArea * Calipix_x * Calipix_y;
+                                        ngDefect.HeightPx = (row1 - row2).TupleAbs();
+                                        ngDefect.WidthPx = (col1 - col2).TupleAbs();
+                                        ngDefect.Height = (row1 - row2).TupleAbs() * Calipix_y;
+                                        ngDefect.Width = (col1 - col2).TupleAbs() * Calipix_x;
+                                        ngDefect.PixelToMmH = Calipix_x;
+                                        ngDefect.PixelToMmV = Calipix_y;
+                                        ngDefect.Region = temp;
+                                        ngDefect.CropImage = imagePart;
+                                        ngDefect圆角翻折检测.Add(ngDefect);
+                                    }
+                                    catch (Exception ee)
+                                    {
+                                        ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin圆角翻折检测.moduleInfo.ProcessID}&&{Plugin圆角翻折检测.moduleInfo.ModuleName}", describe = $"流程{Plugin圆角翻折检测.moduleInfo.ProcessID}&&{Plugin圆角翻折检测.moduleInfo.ModuleName}——出问题，需排查原因，不能开机，停机处理" });
+                                        HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
+                                        failure.Fail(SizeBranchFailed);
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = $"流程{Plugin圆角翻折检测.moduleInfo.ProcessID}&&{Plugin圆角翻折检测.moduleInfo.ModuleName}", describe = $"流程{Plugin圆角翻折检测.moduleInfo.ProcessID}——出问题，需排查原因，不能开机，停机处理" });
+                                HOperatorSet.CountSeconds(out Product尺寸.detectionTime.Image_EndTime);
+                                failure.Fail(SizeBranchFailed);
+                            }
+                        }
+                    }
+                    #endregion
                     Product尺寸.ngDefectResults.AddRange(ngDefect极片有无);
                     Product尺寸.ngDefectResults.AddRange(ngDefect顶部V角检测有无);
+                    Product尺寸.ngDefectResults.AddRange(ngDefect圆角翻折检测);
 
                     // 并行分支里任何一路失败都不能当成 OK：数据不完整，交 Server 判 NG
                     if (failure.Failed)
@@ -3043,6 +3306,7 @@ namespace Frame_Core.业务类
 
                     ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow极片有无);
                     ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow顶部V角检测有无);
+                    ShowHalconWindow.m_regionShowInfos.AddRange(RegionShow圆角翻折检测);
 
                     #region 棋盘格坐标转换
                     IPlugin plugin棋盘格标定 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"棋盘格标定");
@@ -3242,6 +3506,24 @@ namespace Frame_Core.业务类
 
         #endregion
 
+        #region 圆角翻折检测开关
+
+        /// <summary>读取五金配方的圆角翻折总开关；配方未加载时按启用处理。</summary>
+        private bool Read圆角翻折检测启用()
+        {
+            CraftParam_五金模切 craft = m_craft as CraftParam_五金模切;
+            return craft == null || craft.圆角翻折检测启用;
+        }
+
+        /// <summary>同步单个流程的圆角翻折插件启用位。</summary>
+        private static void Sync圆角翻折插件启用(Process process, bool enabled)
+        {
+            if (process?.m_ModuleObjList == null) return;
+            SyncV角模块启用(process, CraftParam_五金模切.圆角翻折检测模块名, enabled);
+        }
+
+        #endregion
+
         /// <summary>
         /// 取一张可用图像的副本。
         ///
@@ -3274,7 +3556,7 @@ namespace Frame_Core.业务类
                     "左侧V角凸点1", "左侧V角凸点2", "右侧V角凸点1", "右侧V角凸点2",
                     "左底部V角检测有无", "右底部V角检测有无", "极片有无",
                     "极耳翻折检测", "极耳余料检测", "极耳涂布内翻检测",
-                    "V角凸点1", "V角凸点2", "顶部V角检测有无");
+                    "V角凸点1", "V角凸点2", "顶部V角检测有无", "圆角翻折检测");
             }
         }
     }

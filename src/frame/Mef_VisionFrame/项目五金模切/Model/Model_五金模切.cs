@@ -321,7 +321,7 @@ namespace Mef_VisionFrame
         {
             get
             {
-                List<string> titles = new List<string> { "时间", "帧号" };
+                List<string> titles = new List<string> { "时间", "帧号", "回传结果" };
                 if (Craft != null) titles.AddRange(Craft.Get_Station3_SizeNames_Runtime());
                 return titles;
             }
@@ -372,7 +372,7 @@ namespace Mef_VisionFrame
         /// <summary>缺陷明细 CSV 的表头（与激光模切一致）。</summary>
         public List<string> Station1_DefectTitle { get; } = new List<string>
         {
-            "时间", "帧号", "EA", "名称", "插件", "面积", "宽度", "高度", "是否超规格", "是否重度", "是否NG", "是否保存", "路径"
+            "时间", "帧号", "回传结果", "EA", "名称", "插件", "面积", "宽度", "高度", "是否超规格", "是否重度", "是否NG", "是否保存", "路径"
         };
 
         public List<string> Station3_DefectTitle { get; } = new List<string>

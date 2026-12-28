@@ -1,0 +1,339 @@
+<UserControl x:Class="Plugin.EdgeDetection.WPFArchitecture.WPFEdgeDetection"
+             x:Name="Root"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:wfi="clr-namespace:System.Windows.Forms.Integration;assembly=WindowsFormsIntegration"
+             Background="{DynamicResource Surface.Canvas}" Foreground="{DynamicResource Text.Primary}" FontFamily="{DynamicResource Font.Family}"
+             Loaded="OnLoaded"
+             Unloaded="OnUnloaded">
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="PanelBg" Color="{DynamicResource Surface.Panel.Color}"/>
+        <SolidColorBrush x:Key="PanelBg2" Color="{DynamicResource Surface.PanelDeep.Color}"/>
+        <SolidColorBrush x:Key="LineCyan" Color="{DynamicResource Accent.Primary.Color}"/>
+        <SolidColorBrush x:Key="LinePink" Color="{DynamicResource Accent.Secondary.Color}"/>
+        <SolidColorBrush x:Key="InputBg" Color="{DynamicResource Surface.PanelDeep.Color}"/>
+
+        <Style x:Key="GroupBoxStyle" TargetType="GroupBox">
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line.Normal}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="10">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.65*" MinWidth="760"/>
+            <ColumnDefinition Width="8"/>
+            <ColumnDefinition Width="0.82*" MinWidth="440"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="58"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="120"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.ColumnSpan="3" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource LineCyan}" BorderThickness="1" CornerRadius="6" Padding="12,8">
+            <DockPanel LastChildFill="False">
+                <TextBlock DockPanel.Dock="Left" Text=" 边缘检测工具" FontWeight="Bold"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="加载图像" Click="OnLoadImageClick"/>
+                    <Button Content="图像适应" Click="OnFitImageClick"/>
+                    <Button Content="运行分析" Click="OnRunClick"/>
+                    <Button Content="保存参数" Click="OnSaveParamsClick" Visibility="Collapsed"/>
+                    <Button Content="读取参数" Click="OnLoadParamsClick" Visibility="Collapsed"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1" Grid.Column="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="1*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="8"/>
+                <RowDefinition Height="0.72*"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.RowSpan="3" Background="Black" BorderBrush="{StaticResource LineCyan}" BorderThickness="1" CornerRadius="4" ClipToBounds="True">
+                <Grid>
+                    <TextBlock Text="运行图" Margin="8" FontWeight="Bold" Panel.ZIndex="2"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,12,0" Panel.ZIndex="2">
+                        <TextBlock Text="{Binding MouseInfo}" Foreground="{DynamicResource State.Ok}" Margin="0,0,18,0"/>
+                        <TextBlock Text="{Binding ImageInfo}"/>
+                    </StackPanel>
+                    <Border Margin="4,34,4,4">
+                        <wfi:WindowsFormsHost x:Name="MainHost"/>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="2" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource LinePink}" BorderThickness="1" CornerRadius="4">
+                <Grid>
+                    <TextBlock Text="当前选中 Region 预览" Margin="10,6" FontWeight="Bold"/>
+                    <Button Content="适应" Width="58" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,8,0" Click="OnFitPreviewClick"/>
+                    <Border Margin="6,38,6,6" Background="Black">
+                        <wfi:WindowsFormsHost x:Name="PreviewHost"/>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="2" Grid.Row="2" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource LineCyan}" BorderThickness="1" CornerRadius="4">
+                <Grid>
+                    <TextBlock Text="过滤后区域显示" Margin="10,6" FontWeight="Bold"/>
+                    <Button Content="适应" Width="58" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,8,0" Click="OnFitResultClick"/>
+                    <Border Margin="6,38,6,6" Background="Black">
+                        <wfi:WindowsFormsHost x:Name="ResultHost"/>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="2" Grid.Column="0" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+            <Border Background="{StaticResource PanelBg}" BorderBrush="{DynamicResource Line.Normal}" BorderThickness="1" CornerRadius="4" Padding="12">
+                <StackPanel>
+                    <TextBlock Text="图像/鼠标" Foreground="{StaticResource LineCyan}" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding ImageInfo}" Margin="0,10,0,0"/>
+                    <TextBlock Text="{Binding MouseInfo}" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Background="{StaticResource PanelBg}" BorderBrush="{DynamicResource Line.Normal}" BorderThickness="1" CornerRadius="4" Padding="12">
+                <StackPanel>
+                    <TextBlock Text="运行输出" Foreground="{StaticResource LinePink}" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding RunSummary}" Margin="0,10,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="4" Background="{StaticResource PanelBg}" BorderBrush="{DynamicResource Line.Normal}" BorderThickness="1" CornerRadius="4" Padding="12">
+                <StackPanel>
+                    <TextBlock Text="状态" Foreground="{DynamicResource State.Ok}" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding StatusText}" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border Grid.Column="2" Grid.Row="1" Grid.RowSpan="2" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource LinePink}" BorderThickness="1" CornerRadius="6" Padding="14">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <TextBlock Text="参数与输出" FontWeight="Bold" Margin="0,0,0,10"/>
+                <TabControl Grid.Row="1">
+                    <TabItem Header="基础参数">
+                        <Border Background="{StaticResource PanelBg2}" Padding="10">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <GroupBox Header="检测范围" Style="{StaticResource GroupBoxStyle}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="96"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="检测模式"/>
+                                            <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding DetectModeItems}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding DetectMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="ROI 功能"/>
+                                            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding RoiRoleItems}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding EditRole, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <WrapPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="0,6,0,0">
+                                                <CheckBox Content="模块启用" IsChecked="{Binding m_bIsEnable, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <CheckBox Content="启用屏蔽 ROI" IsChecked="{Binding EnableMaskRoi, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <CheckBox Content="显示 ViewROI" IsChecked="{Binding ShowViewRoi, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </WrapPanel>
+                                        </Grid>
+                                    </GroupBox>
+
+                                    <GroupBox Header="阈值与形态学" Style="{StaticResource GroupBoxStyle}">
+                                        <UniformGrid Columns="2">
+                                            <TextBlock Text="正常下限(破损低于此值)"/>
+                                            <TextBox Text="{Binding ThresholdMin, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <TextBlock Text="正常上限(漏箔高于此值)"/>
+                                            <TextBox Text="{Binding ThresholdMax, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <TextBlock Text="形态学方式"/>
+                                            <ComboBox ItemsSource="{Binding MorphModeItems}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding MorphMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <TextBlock Text="形态学半径"/>
+                                            <TextBox Text="{Binding MorphRadius, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </UniformGrid>
+                                    </GroupBox>
+
+                                    <GroupBox Header="排序输出" Style="{StaticResource GroupBoxStyle}">
+                                        <UniformGrid Columns="2">
+                                            <TextBlock Text="排序特征"/>
+                                            <ComboBox ItemsSource="{Binding SortFeatureItems}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding SortFeature, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <TextBlock Text="排序方向"/>
+                                            <ComboBox ItemsSource="{Binding SortDirectionItems}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding SortDirection, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </UniformGrid>
+                                    </GroupBox>
+
+                                    <GroupBox Header="位置跟随" Style="{StaticResource GroupBoxStyle}">
+                                        <StackPanel>
+                                            <WrapPanel>
+                                                <CheckBox Content="启用位置跟随" IsChecked="{Binding EnablePositionFollow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </WrapPanel>
+                                            <StackPanel Margin="0,8,0,0">
+                                                <TextBlock Text="基准点来源" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                <TextBlock Text="{Binding ReferenceSourceText}" Margin="0,0,0,2"/>
+                                                <TextBlock Text="{Binding ReferenceStatusText}" Margin="0,0,0,8"/>
+                                            </StackPanel>
+                                            <UniformGrid Columns="2" Margin="0,8,0,0">
+                                                <TextBlock Text="Current Row"/><TextBlock Text="{Binding CurrentRow, StringFormat={}{0:F2}}"/>
+                                                <TextBlock Text="Current Col"/><TextBlock Text="{Binding CurrentCol, StringFormat={}{0:F2}}"/>
+                                                <TextBlock Text="Current Angle"/><TextBlock Text="{Binding CurrentAngle, StringFormat={}{0:F2}}"/>
+                                            </UniformGrid>
+                                        </StackPanel>
+                                    </GroupBox>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </TabItem>
+
+                    <TabItem Header="ROI设置">
+                        <Border Background="{StaticResource PanelBg2}" Padding="10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,6">
+                                        <TextBlock Text="画布编辑区域" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <ComboBox Width="150" ItemsSource="{Binding ActiveLocalIndexItems}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding ActiveLocalIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+
+                                    <GroupBox Grid.Row="1" Header="检测区域 1" Style="{StaticResource GroupBoxStyle}">
+                                        <StackPanel>
+                                            <CheckBox Content="启用区域1" IsChecked="{Binding EnableLocalRoi1, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <UniformGrid Columns="4" Margin="0,6,0,0">
+                                                <TextBlock Text="Row1"/><TextBox Text="{Binding Roi1Row1, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="Col1"/><TextBox Text="{Binding Roi1Col1, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="Row2"/><TextBox Text="{Binding Roi1Row2, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="Col2"/><TextBox Text="{Binding Roi1Col2, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="上偏移Row"/><TextBox Text="{Binding Roi1TopOffsetRow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="下偏移Row"/><TextBox Text="{Binding Roi1BottomOffsetRow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="左偏移Col"/><TextBox Text="{Binding Roi1LeftOffsetCol, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="右偏移Col"/><TextBox Text="{Binding Roi1RightOffsetCol, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </UniformGrid>
+                                        </StackPanel>
+                                    </GroupBox>
+
+                                    <GroupBox Grid.Row="2" Header="检测区域 2" Style="{StaticResource GroupBoxStyle}">
+                                        <StackPanel>
+                                            <CheckBox Content="启用区域2" IsChecked="{Binding EnableLocalRoi2, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <UniformGrid Columns="4" Margin="0,6,0,0">
+                                                <TextBlock Text="Row1"/><TextBox Text="{Binding Roi2Row1, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="Col1"/><TextBox Text="{Binding Roi2Col1, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="Row2"/><TextBox Text="{Binding Roi2Row2, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="Col2"/><TextBox Text="{Binding Roi2Col2, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="上偏移Row"/><TextBox Text="{Binding Roi2TopOffsetRow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="下偏移Row"/><TextBox Text="{Binding Roi2BottomOffsetRow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="左偏移Col"/><TextBox Text="{Binding Roi2LeftOffsetCol, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <TextBlock Text="右偏移Col"/><TextBox Text="{Binding Roi2RightOffsetCol, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </UniformGrid>
+                                        </StackPanel>
+                                    </GroupBox>
+
+                                    <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,8">
+                                        <Button Content="新增屏蔽 ROI" Command="{Binding AddMaskRoiCommand}"/>
+                                        <Button Content="删除屏蔽 ROI" Command="{Binding DeleteMaskRoiCommand}"/>
+                                    </StackPanel>
+
+                                    <DataGrid Grid.Row="4" ItemsSource="{Binding MaskRois}" SelectedItem="{Binding SelectedMaskRoi, Mode=TwoWay}" AutoGenerateColumns="False">
+                                        <DataGrid.Columns>
+                                            <DataGridCheckBoxColumn Header="启用" Binding="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="52"/>
+                                            <DataGridTextColumn Header="#" Binding="{Binding Index, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="38"/>
+                                            <DataGridTextColumn Header="名称" Binding="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="90"/>
+                                            <DataGridTextColumn Header="Row1" Binding="{Binding Row1, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                            <DataGridTextColumn Header="Col1" Binding="{Binding Col1, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                            <DataGridTextColumn Header="Row2" Binding="{Binding Row2, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                            <DataGridTextColumn Header="Col2" Binding="{Binding Col2, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </Grid>
+                        </Border>
+                    </TabItem>
+
+                    <TabItem Header="过滤条件">
+                        <Border Background="{StaticResource PanelBg2}" Padding="10">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <Button Content="新增过滤" Command="{Binding AddFilterCommand}"/>
+                                    <Button Content="删除过滤" Command="{Binding DeleteFilterCommand}"/>
+                                </StackPanel>
+                                <DataGrid Grid.Row="1" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter, Mode=TwoWay}" AutoGenerateColumns="False">
+                                    <DataGrid.Columns>
+                                        <DataGridCheckBoxColumn Header="启用" Binding="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="55"/>
+                                        <DataGridTemplateColumn Header="属性" Width="150">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <ComboBox ItemsSource="{Binding DataContext.FilterFeatureItems, RelativeSource={RelativeSource AncestorType=UserControl}}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Feature, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="最小值" Binding="{Binding Min, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
+                                        <DataGridTextColumn Header="最大值" Binding="{Binding Max, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
+                                        <DataGridTemplateColumn Header="逻辑" Width="92">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <ComboBox ItemsSource="{Binding DataContext.FilterOperationItems, RelativeSource={RelativeSource AncestorType=UserControl}}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Operation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </Grid>
+                        </Border>
+                    </TabItem>
+
+                    <TabItem Header="输出结果">
+                        <Border Background="{StaticResource PanelBg2}" Padding="10">
+                            <DataGrid ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedRegion, Mode=TwoWay}" AutoGenerateColumns="False">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="#" Binding="{Binding Index}" Width="45"/>
+                                    <DataGridTextColumn Header="面积" Binding="{Binding Area, StringFormat=0.###}" Width="78"/>
+                                    <DataGridTextColumn Header="质心Row" Binding="{Binding Row, StringFormat=0.###}" Width="82"/>
+                                    <DataGridTextColumn Header="质心Col" Binding="{Binding Col, StringFormat=0.###}" Width="82"/>
+                                    <DataGridTextColumn Header="矩形Row" Binding="{Binding Rect2Row, StringFormat=0.###}" Width="82"/>
+                                    <DataGridTextColumn Header="矩形Col" Binding="{Binding Rect2Col, StringFormat=0.###}" Width="82"/>
+                                    <DataGridTextColumn Header="长轴Ra" Binding="{Binding Ra, StringFormat=0.###}" Width="78"/>
+                                    <DataGridTextColumn Header="短轴Rb" Binding="{Binding Rb, StringFormat=0.###}" Width="78"/>
+                                    <DataGridTextColumn Header="半长边L1" Binding="{Binding Length1, StringFormat=0.###}" Width="86"/>
+                                    <DataGridTextColumn Header="半短边L2" Binding="{Binding Length2, StringFormat=0.###}" Width="86"/>
+                                    <DataGridTextColumn Header="长宽比" Binding="{Binding Ratio, StringFormat=0.###}" Width="78"/>
+                                    <DataGridTextColumn Header="Phi(rad)" Binding="{Binding Phi, StringFormat=0.###}" Width="78"/>
+                                    <DataGridTextColumn Header="角度Deg" Binding="{Binding AngleDeg, StringFormat=0.###}" Width="82"/>
+                                    <DataGridTextColumn Header="圆度" Binding="{Binding Circularity, StringFormat=0.###}" Width="68"/>
+                                    <DataGridTextColumn Header="矩形度" Binding="{Binding Rectangularity, StringFormat=0.###}" Width="78"/>
+                                    <DataGridTextColumn Header="均灰度" Binding="{Binding MeanGray, StringFormat=0.###}" Width="78"/>
+                                    <DataGridTextColumn Header="灰度偏差" Binding="{Binding DeviationGray, StringFormat=0.###}" Width="88"/>
+                                    <DataGridTextColumn Header="最小灰度" Binding="{Binding MinGray, StringFormat=0.###}" Width="88"/>
+                                    <DataGridTextColumn Header="最大灰度" Binding="{Binding MaxGray, StringFormat=0.###}" Width="88"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
+                    </TabItem>
+                </TabControl>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

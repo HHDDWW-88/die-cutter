@@ -153,7 +153,7 @@ namespace Mef_VisionFrame
 
         #region 回传日志
 
-        /// <summary>外观每一次回传写一行：哪条线、哪一帧、给了什么值。发和写的时机相同，便于对账。</summary>
+        /// <summary>外观回传行喂给界面“通讯数据”面板；落盘已并入外观缺陷明细表，不再单独写过程发送 CSV。</summary>
         private void WriteAppearanceSendLog(bool isUp,
             Frame_Core.业务参数类.FrameSettlementState verdict, long frameId)
         {
@@ -169,11 +169,12 @@ namespace Mef_VisionFrame
                 new RowData { dataStr = frameId.ToString() },
                 new RowData { dataStr = text },
             };
-            FileOperationCSV.WriteData_CSV(Data.Station1_DefectCamSendPath, Data.Station1_CamSendTitle.ToArray(), row.ToArray(), "缺陷工位");
+            // 独立“过程发送数据_缺陷检测工位.csv”已停用：回传结果并入外观缺陷明细表（帧号后一列）。
+            // 这里仅把回传行喂给界面“通讯数据”面板，不再单独落盘。
             Data.Station1_SendShowQueue.Enqueue(row, 200);
         }
 
-        /// <summary>尺寸每一次回传写一行。一个 SN 一行，等齐失败也记一行 NG。</summary>
+        /// <summary>尺寸回传行喂给界面“通讯数据”面板；落盘已并入尺寸过程数据表，不再单独写过程发送 CSV。</summary>
         private void WriteSizeSendLog(long frameId, Frame_Core.业务参数类.FrameSettlementState verdict)
         {
             string text =
@@ -187,7 +188,8 @@ namespace Mef_VisionFrame
                 new RowData { dataStr = frameId.ToString() },
                 new RowData { dataStr = text },
             };
-            FileOperationCSV.WriteData_CSV(Data.Station3_SizeCamSendPath, Data.Station3_CamSendTitle.ToArray(), row.ToArray(), "尺寸工位");
+            // 独立“过程发送数据_极片尺寸工位.csv”已停用：回传结果并入尺寸过程数据表（帧号后一列）。
+            // 这里仅把回传行喂给界面“通讯数据”面板，不再单独落盘。
             Data.Station3_SendShowQueue.Enqueue(row, 200);
         }
 

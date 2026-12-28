@@ -1,4 +1,4 @@
-﻿namespace Frame_Core
+namespace Frame_Core
 {
     partial class Form_DieCuttingCutPLC
     {
@@ -49,8 +49,13 @@
             this.timer_HeartbeatLamp = new System.Windows.Forms.Timer();
             this.num_EndToEndTimeout = new System.Windows.Forms.NumericUpDown();
             this.label_EndToEndTimeout = new System.Windows.Forms.Label();
+            this.chk_Reconnect = new System.Windows.Forms.CheckBox();
+            this.num_ReconnectDelayMs = new System.Windows.Forms.NumericUpDown();
+            this.label_Reconnect = new System.Windows.Forms.Label();
+            this.label_ReconnectUnit = new System.Windows.Forms.Label();
             ((System.ComponentModel.ISupportInitialize)(this.num_DevPort)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.num_EndToEndTimeout)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.num_ReconnectDelayMs)).BeginInit();
             this.groupBox1.SuspendLayout();
             this.SuspendLayout();
             // 
@@ -290,6 +295,58 @@
             // 
             this.timer_HeartbeatLamp.Interval = 250;
             this.timer_HeartbeatLamp.Tick += new System.EventHandler(this.timer_HeartbeatLamp_Tick);
+            //
+            // label_Reconnect
+            //
+            this.label_Reconnect.AutoSize = true;
+            this.label_Reconnect.Font = new System.Drawing.Font("宋体", 10.5F);
+            this.label_Reconnect.Location = new System.Drawing.Point(200, 378);
+            this.label_Reconnect.Name = "label_Reconnect";
+            this.label_Reconnect.Size = new System.Drawing.Size(77, 14);
+            this.label_Reconnect.TabIndex = 126;
+            this.label_Reconnect.Text = "通信重连：";
+            //
+            // chk_Reconnect
+            //
+            this.chk_Reconnect.AutoSize = true;
+            this.chk_Reconnect.Font = new System.Drawing.Font("宋体", 10.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
+            this.chk_Reconnect.Location = new System.Drawing.Point(288, 376);
+            this.chk_Reconnect.Name = "chk_Reconnect";
+            this.chk_Reconnect.Size = new System.Drawing.Size(15, 18);
+            this.chk_Reconnect.TabIndex = 127;
+            this.chk_Reconnect.UseVisualStyleBackColor = true;
+            //
+            // num_ReconnectDelayMs
+            //
+            this.num_ReconnectDelayMs.Location = new System.Drawing.Point(315, 374);
+            this.num_ReconnectDelayMs.Maximum = new decimal(new int[] {
+            600000,
+            0,
+            0,
+            0});
+            this.num_ReconnectDelayMs.Minimum = new decimal(new int[] {
+            200,
+            0,
+            0,
+            0});
+            this.num_ReconnectDelayMs.Name = "num_ReconnectDelayMs";
+            this.num_ReconnectDelayMs.Size = new System.Drawing.Size(80, 21);
+            this.num_ReconnectDelayMs.TabIndex = 128;
+            this.num_ReconnectDelayMs.Value = new decimal(new int[] {
+            1000,
+            0,
+            0,
+            0});
+            //
+            // label_ReconnectUnit
+            //
+            this.label_ReconnectUnit.AutoSize = true;
+            this.label_ReconnectUnit.Font = new System.Drawing.Font("宋体", 10.5F);
+            this.label_ReconnectUnit.Location = new System.Drawing.Point(402, 378);
+            this.label_ReconnectUnit.Name = "label_ReconnectUnit";
+            this.label_ReconnectUnit.Size = new System.Drawing.Size(21, 14);
+            this.label_ReconnectUnit.TabIndex = 129;
+            this.label_ReconnectUnit.Text = "ms";
             // 
             // Form_DieCuttingCutPLC
             // 
@@ -300,6 +357,10 @@
             this.Controls.Add(this.panel_HeartbeatLamp);
             this.Controls.Add(this.label_HeartbeatState);
             this.Controls.Add(this.groupBox1);
+            this.Controls.Add(this.label_Reconnect);
+            this.Controls.Add(this.chk_Reconnect);
+            this.Controls.Add(this.num_ReconnectDelayMs);
+            this.Controls.Add(this.label_ReconnectUnit);
             this.Controls.Add(this.btn_Save);
             this.Name = "Form_DieCuttingCutPLC";
             this.Text = "Form_DieCuttingCutPLC";
@@ -307,6 +368,7 @@
             this.Load += new System.EventHandler(this.Form_DieCuttingCutPLC_Load);
             ((System.ComponentModel.ISupportInitialize)(this.num_DevPort)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.num_EndToEndTimeout)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.num_ReconnectDelayMs)).EndInit();
             this.groupBox1.ResumeLayout(false);
             this.groupBox1.PerformLayout();
             this.ResumeLayout(false);
@@ -336,5 +398,9 @@
         private System.Windows.Forms.Panel panel_HeartbeatLamp;
         private System.Windows.Forms.Label label_HeartbeatState;
         private System.Windows.Forms.Timer timer_HeartbeatLamp;
+        private System.Windows.Forms.CheckBox chk_Reconnect;
+        private System.Windows.Forms.NumericUpDown num_ReconnectDelayMs;
+        private System.Windows.Forms.Label label_Reconnect;
+        private System.Windows.Forms.Label label_ReconnectUnit;
     }
 }

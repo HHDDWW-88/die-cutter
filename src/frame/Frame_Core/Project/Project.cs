@@ -352,8 +352,9 @@ namespace Frame_Core
                 M_CamParam.l_CameraDevs.CloseAllCam();
                 if (UsesLight) M_LightControllerParam.l_LightControllerDevs.CloseAllDev();
 
-                server_DiecuttingCutPLC?.Disconnect();
-                server_五金模切PLC?.Disconnect();
+                // 退出关闭走人工断开语义：清掉自动重连排期并置位人工断开，防止看门狗把连接拉回
+                server_DiecuttingCutPLC?.DisconnectManual();
+                server_五金模切PLC?.DisconnectManual();
 
                 ServiceCardManage.Instance.GetIControlCard()?.Board_Close();
                 //if (cutOverlayPLCManage != null)

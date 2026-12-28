@@ -32,9 +32,9 @@ namespace Mef_VisionFrame
     public partial class Form_Main : Form
     {
         /// <summary>
-        /// 获取软件编译时间，作用：用作软件界面版本时间
+        /// 软件编译时间标识，窗体加载时按程序集文件时间刷新
         /// </summary>
-        public string Str_LatestTimeProgram = "20200202-xxxx";
+        public string Str_LatestTimeProgram = string.Empty;
 
         static Form_Main form_Main;
 
