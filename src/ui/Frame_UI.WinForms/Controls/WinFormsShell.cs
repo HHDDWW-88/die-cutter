@@ -59,6 +59,8 @@ namespace Frame_UI.WinForms
             if (form == null) throw new ArgumentNullException(nameof(form));
 
             var shell = new WinFormsShell(form, mode);
+            // 插件窗体在基类构造期就接入工作区夹紧（子类 InitializeComponent 之后才显示）。
+            if (mode == ShellMode.Standalone) WindowBoundsGuard.Ensure(form);
             shell.Build();
             return shell;
         }

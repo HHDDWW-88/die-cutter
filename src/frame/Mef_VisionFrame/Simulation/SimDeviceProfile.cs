@@ -36,6 +36,8 @@ namespace Mef_VisionFrame.Simulation
 
         public bool UsesControlCard { get { return _real.UsesControlCard; } }
 
+        public bool UsesLight { get { return _real.UsesLight; } }
+
         public IReadOnlyList<ProcessSpec> BuildProcessList() { return _real.BuildProcessList(); }
 
         public CraftBase ReadCraft(CraftBase baseCraft, string craftBasePath, string recipeName, int cameraCount)

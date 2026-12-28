@@ -38,6 +38,8 @@ namespace Mef_VisionFrame
             ApplyToolGlyphs();
             ApplyToolTips();
             ApplyAutoModeVisibility();
+            // 不需要光源的机型（五金）隐藏光源开关
+            switch_LightOnOff.Visible = Project.Instance.UsesLight;
             Frame_UI.ThemeService.ThemeChanged += OnThemeChanged;
             // 派生按钮状态需要兜底刷新：流程线程在 Stop 后完成最后一帧时不会再次触发 RefreshToolView。
             modeSwitchStateTimer.Tick += delegate
@@ -96,8 +98,7 @@ namespace Mef_VisionFrame
         /// </summary>
         private void ApplyToolGlyphs()
         {
-            bool dark = Frame_UI.ThemeService.CurrentThemeName == Frame_UI.UiThemeCatalog.DarkThemeName;
-            Color ink = dark ? Color.FromArgb(232, 251, 255) : Color.FromArgb(20, 32, 44);
+            Color ink = Frame_UI.WinForms.ColorBridge.TextPrimary;
 
             // 五金启动键改为文字“继续/暂停”，始终显示；激光保留绿/红图标。
             if (Project.Instance.Is五金模切)

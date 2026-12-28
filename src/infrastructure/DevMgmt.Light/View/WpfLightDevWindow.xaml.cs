@@ -132,7 +132,7 @@ namespace DevMgmt.Light.View
                         // 左侧分组标题文字
                         TextBlock groupHeader = new TextBlock
                         {
-                            Foreground = (SolidColorBrush)new BrushConverter().ConvertFrom("#E9FBFF"),
+                            Foreground = Frame_UI.Wpf.ThemeScope.Brush("Text.Primary"),
                             FontSize = 14,
                             FontWeight = FontWeights.SemiBold,
                         };
@@ -153,9 +153,9 @@ namespace DevMgmt.Light.View
                             Width = 15,
                             
                             Margin = new Thickness(15, 0, 15, 0),
-                            BorderBrush = new SolidColorBrush(Color.FromRgb(0, 169, 200)),
-                            Background = new SolidColorBrush(Color.FromRgb(16, 37, 54)),
-                            Foreground = new SolidColorBrush(Color.FromRgb(220, 247, 255)),
+                            BorderBrush = Frame_UI.Wpf.ThemeScope.Brush("Button.Border"),
+                            Background = Frame_UI.Wpf.ThemeScope.Brush("Button.Background"),
+                            Foreground = Frame_UI.Wpf.ThemeScope.Brush("Text.Primary"),
                             BorderThickness = new Thickness(1),
                             Command = ViewModel.AddLightChannel,
                             CommandParameter= dev
@@ -168,9 +168,9 @@ namespace DevMgmt.Light.View
                             Content = "-",
                             Width = 15,
                           
-                            BorderBrush = new SolidColorBrush(Color.FromRgb(0, 169, 200)),
-                            Background = new SolidColorBrush(Color.FromRgb(16, 37, 54)),
-                            Foreground = new SolidColorBrush(Color.FromRgb(220, 247, 255)),
+                            BorderBrush = Frame_UI.Wpf.ThemeScope.Brush("Button.Border"),
+                            Background = Frame_UI.Wpf.ThemeScope.Brush("Button.Background"),
+                            Foreground = Frame_UI.Wpf.ThemeScope.Brush("Text.Primary"),
                             BorderThickness = new Thickness(1),
                             Command = ViewModel.RemoveLightChannel,
                             CommandParameter = dev
@@ -188,7 +188,7 @@ namespace DevMgmt.Light.View
                         // 其他普通分组，保持原有纯文字标题
                         TextBlock groupHeader = new TextBlock
                         {
-                            Foreground = (SolidColorBrush)new BrushConverter().ConvertFrom("#E9FBFF"),
+                            Foreground = Frame_UI.Wpf.ThemeScope.Brush("Text.Primary"),
                             FontSize = 14,
                             Margin = new Thickness(0, 15, 0, 8),
                             FontWeight = FontWeights.SemiBold,
@@ -209,7 +209,7 @@ namespace DevMgmt.Light.View
                     // 单行参数标签（DisplayName）
                     TextBlock title = new TextBlock
                     {
-                        Foreground = (SolidColorBrush)new BrushConverter().ConvertFrom("#DCF8FF"),
+                        Foreground = Frame_UI.Wpf.ThemeScope.Brush("Text.Primary"),
 
                     };
                     title.SetBinding(TextBlock.TextProperty, new Binding(nameof(ControlDisplayBase.DisplayName))
@@ -242,7 +242,7 @@ namespace DevMgmt.Light.View
                                 {
                                     Width = 16,
                                     Height = 16,
-                                    Fill = (SolidColorBrush)new BrushConverter().ConvertFrom("#DCF8FF"),
+                                    Fill = Frame_UI.Wpf.ThemeScope.Brush("Text.Primary"),
                                     Data = Geometry.Parse("M5,3 H31 V9 H9 L5,6 Z M9,9 H33 V31 H9 Z")
                                 };
                                 btn.Content = icon;
@@ -332,7 +332,7 @@ namespace DevMgmt.Light.View
                             {
                                 VerticalAlignment = VerticalAlignment.Center,
                                 FontSize = 13,
-                                Foreground = new SolidColorBrush(Color.FromRgb(220, 247, 255))
+                                Foreground = Frame_UI.Wpf.ThemeScope.Brush("Text.Primary")
                             };
                             tbTitle.SetBinding(TextBlock.TextProperty, new Binding(nameof(LightChannelItem.DisplayName)) { Source = channelItem });
                             Grid.SetRow(tbTitle, 0);
@@ -345,9 +345,9 @@ namespace DevMgmt.Light.View
                                 Height = height,
                                 Padding = new Thickness(0),
                                 VerticalAlignment = VerticalAlignment.Center,
-                                BorderBrush = new SolidColorBrush(Color.FromRgb(0, 169, 200)),
+                                BorderBrush = Frame_UI.Wpf.ThemeScope.Brush("Button.Border"),
                                 BorderThickness = new Thickness(1),
-                                Foreground = new SolidColorBrush(Color.FromRgb(220, 247, 255)),
+                                Foreground = Frame_UI.Wpf.ThemeScope.Brush("Text.Primary"),
                                 Command = ViewModel.OepnClosingLight
                             };
                             Grid.SetRow(btnSwitch, 1);

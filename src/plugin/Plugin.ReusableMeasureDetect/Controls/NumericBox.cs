@@ -50,20 +50,18 @@ namespace Plugin.ReusableMeasureDetect.Controls
 
             Border border = new Border
             {
-                BorderBrush = new SolidColorBrush(Color.FromRgb(43, 120, 146)),
                 BorderThickness = new Thickness(1),
-                Background = new SolidColorBrush(Color.FromRgb(7, 17, 28)),
                 CornerRadius = new CornerRadius(2)
             };
             Grid.SetColumnSpan(border, 2);
             root.Children.Add(border);
+            border.SetResourceReference(Border.BorderBrushProperty, "Line.Normal");
+            border.SetResourceReference(Border.BackgroundProperty, "Surface.Canvas");
 
             editor = new TextBox
             {
                 BorderThickness = new Thickness(0),
                 Background = Brushes.Transparent,
-                Foreground = new SolidColorBrush(Color.FromRgb(234, 251, 255)),
-                CaretBrush = new SolidColorBrush(Color.FromRgb(37, 217, 255)),
                 Padding = new Thickness(6, 1, 4, 1),
                 HorizontalContentAlignment = HorizontalAlignment.Right,
                 VerticalContentAlignment = VerticalAlignment.Center,
@@ -80,6 +78,8 @@ namespace Plugin.ReusableMeasureDetect.Controls
             DataObject.AddPastingHandler(editor, OnPaste);
             Grid.SetColumn(editor, 0);
             root.Children.Add(editor);
+            editor.SetResourceReference(Control.ForegroundProperty, "Text.Primary");
+            editor.SetResourceReference(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "Accent.Primary");
 
             Grid buttons = new Grid();
             buttons.RowDefinitions.Add(new RowDefinition());
@@ -178,15 +178,16 @@ namespace Plugin.ReusableMeasureDetect.Controls
         /// </summary>
         private Button CreateButton(string content)
         {
-            return new Button
+            Button button = new Button
             {
                 Content = content,
                 Padding = new Thickness(0),
                 FontSize = 8,
-                Foreground = new SolidColorBrush(Color.FromRgb(191, 234, 255)),
-                Background = new SolidColorBrush(Color.FromRgb(18, 48, 68)),
                 BorderThickness = new Thickness(0)
             };
+            button.SetResourceReference(Control.ForegroundProperty, "Text.Primary");
+            button.SetResourceReference(Control.BackgroundProperty, "Button.Background");
+            return button;
         }
 
         /// <summary>

@@ -4,8 +4,8 @@
         xmlns:wfi="clr-namespace:System.Windows.Forms.Integration;assembly=WindowsFormsIntegration"
         xmlns:localModelsComm="clr-namespace:FrameCommunity.公共类;assembly=FrameCommunity"
         xmlns:ctrl="clr-namespace:FrameCommunity.UserControls;assembly=FrameCommunity"
+        xmlns:coatControls="clr-namespace:Plugin.DefectCoat.Controls"
         xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
-        MinWidth="1200" MinHeight="720"
         HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
         Background="{DynamicResource Surface.Canvas}" Foreground="{DynamicResource Text.Primary}">
     <UserControl.Resources>
@@ -14,6 +14,7 @@
         <SolidColorBrush x:Key="LineCyan" Color="{DynamicResource Accent.Primary.Color}"/>
         <SolidColorBrush x:Key="LinePink" Color="{DynamicResource Accent.Secondary.Color}"/>
         <SolidColorBrush x:Key="InputBg" Color="{DynamicResource Surface.PanelDeep.Color}"/>
+        <coatControls:NaNToEmptyConverter x:Key="NaNToEmptyConverter"/>
 
         <Style x:Key="GraySurfaceIconStyle" TargetType="ToggleButton">
             <Setter Property="Width" Value="28"/>
@@ -67,33 +68,39 @@
             <Setter Property="Padding" Value="10"/>
             <Setter Property="Margin" Value="0,0,0,10"/>
         </Style>
+        <Style x:Key="ParamLabel" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
     </UserControl.Resources>
 
     <Grid Margin="10">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="1.6*" MinWidth="760"/>
+            <ColumnDefinition Width="1.6*" MinWidth="560"/>
             <ColumnDefinition Width="8"/>
-            <ColumnDefinition Width="0.82*" MinWidth="450"/>
+            <ColumnDefinition Width="0.82*" MinWidth="340"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-            <RowDefinition Height="54"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="118"/>
         </Grid.RowDefinitions>
 
-        <Border Grid.ColumnSpan="3" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource LineCyan}" BorderThickness="1" CornerRadius="6" Padding="12,8">
+        <Border Grid.ColumnSpan="3" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource LineCyan}" BorderThickness="1" CornerRadius="6" Padding="12,6">
             <DockPanel LastChildFill="False">
-                <TextBlock DockPanel.Dock="Left" Text="缺陷检测工具" FontWeight="Bold"/>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="加载图像" Command="{Binding LoadImageCommand}"/>
-                    <Button Content="图像适应" Click="OnFitImageClick"/>
-                    <Button Content="绘制ROI" Command="{Binding DrawRoiCommand}"/>
-                    <Button Content="执行检测" Command="{Binding DetectCommand}"/>
-                    <Button Content="分类规则设置" Command="{Binding ShowRuleSettingsCommand}"/>
-                    <Button Content="Show分类结果" Command="{Binding ShowClassifyCommand}"/>
-                    <Button Content="保存参数" Command="{Binding SaveParamsCommand}"/>
-                    <Button Content="读取参数" Command="{Binding LoadParamsCommand}"/>
-                </StackPanel>
+                <TextBlock DockPanel.Dock="Left" Text="缺陷检测工具" FontWeight="Bold" VerticalAlignment="Center"/>
+                <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource Button.Toolbar}" Content="加载图像" Command="{Binding LoadImageCommand}"/>
+                    <Button Style="{StaticResource Button.Toolbar}" Content="图像适应" Click="OnFitImageClick"/>
+                    <Button Style="{StaticResource Button.Toolbar}" Content="绘制ROI" Command="{Binding DrawRoiCommand}"/>
+                    <Button Style="{StaticResource Button.Toolbar}" Content="执行检测" Command="{Binding DetectCommand}"/>
+                    <Border Width="1" Height="18" VerticalAlignment="Center" Margin="2,0,8,0" Background="{DynamicResource Line.Divider}"/>
+                    <Button Style="{StaticResource Button.Toolbar}" Content="分类规则设置" Command="{Binding ShowRuleSettingsCommand}"/>
+                    <Button Style="{StaticResource Button.Toolbar}" Content="Show分类结果" Command="{Binding ShowClassifyCommand}"/>
+                    <Border Width="1" Height="18" VerticalAlignment="Center" Margin="2,0,8,0" Background="{DynamicResource Line.Divider}"/>
+                    <Button Style="{StaticResource Button.Toolbar}" Content="保存参数" Command="{Binding SaveParamsCommand}"/>
+                    <Button Style="{StaticResource Button.Toolbar}" Content="读取参数" Command="{Binding LoadParamsCommand}"/>
+                </WrapPanel>
             </DockPanel>
         </Border>
 
@@ -370,58 +377,76 @@
                                     <StackPanel DockPanel.Dock="Top">
                                         <TextBlock Text="检测统一按分区参数执行：设置为 1 分区就是单区域检测；设置多个分区时，按所选方向切分检测 ROI。" TextWrapping="Wrap" Margin="0,0,0,8"/>
                                         <GroupBox Header="全局默认检测参数" Style="{StaticResource GroupBoxStyle}">
-                                            <StackPanel>
-                                                <UniformGrid Columns="4">
-                                                    <TextBlock Text="参考灰(gray)"/>
-                                                    <ctrl:NumericBox Value="{Binding Params.ReferenceGray, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="255" Increment="1" DecimalPlaces="0"/>
-                                                    <TextBlock Text="亮偏差(gray)"/>
-                                                    <ctrl:NumericBox Value="{Binding Params.UpGrayOffset, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="255" Increment="1" DecimalPlaces="0"/>
-                                                    <TextBlock Text="暗偏差(gray)"/>
-                                                    <ctrl:NumericBox Value="{Binding Params.DownGrayOffset, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="255" Increment="1" DecimalPlaces="0"/>
-                                                    <TextBlock Text="最小面积(mm²)"/>
-                                                    <ctrl:NumericBox Value="{Binding Params.MinCandidateArea, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Increment="0.1" DecimalPlaces="4"/>
-                                                    <TextBlock Text="开半径(px)"/>
-                                                    <ctrl:NumericBox Value="{Binding Params.OpenRadius, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Increment="1" DecimalPlaces="0"/>
-                                                    <TextBlock Text="闭半径(px)"/>
-                                                    <ctrl:NumericBox Value="{Binding Params.CloseRadius, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Increment="1" DecimalPlaces="0"/>
-                                                    <TextBlock Text="最大缩放倍率"/>
-                                                    <ctrl:NumericBox Value="{Binding Params.MaxGrayScaleAbs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="1" Increment="1" DecimalPlaces="2"/>
-                                                    <TextBlock Text="合并最大面积(px²)"/>
-                                                    <ctrl:NumericBox Value="{Binding Params.SmallRegionMergeMaxArea, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Increment="1" DecimalPlaces="2"/>
-                                                    <TextBlock Text="合并宽(px)"/>
-                                                    <ctrl:NumericBox Value="{Binding Params.SmallRegionMergeWidth, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Increment="1" DecimalPlaces="0"/>
-                                                    <TextBlock Text="合并高(px)"/>
-                                                    <ctrl:NumericBox Value="{Binding Params.SmallRegionMergeHeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Increment="1" DecimalPlaces="0"/>
-                                                </UniformGrid>
-                                                <WrapPanel Margin="0,4,0,0">
-                                                    <CheckBox Content="背景归一化" IsChecked="{Binding Params.EnableBackgroundGrayScale, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                    <CheckBox Content="小区域合并" IsChecked="{Binding Params.EnableSmallRegionMerge, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                </WrapPanel>
-                                            </StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource ParamLabel}" Text="参考灰(gray)"/>
+                                                <ctrl:NumericBox Grid.Row="0" Grid.Column="1" Value="{Binding Params.ReferenceGray, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="255" Increment="1" DecimalPlaces="0"/>
+                                                <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource ParamLabel}" Text="亮偏差(gray)"/>
+                                                <ctrl:NumericBox Grid.Row="0" Grid.Column="3" Value="{Binding Params.UpGrayOffset, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="255" Increment="1" DecimalPlaces="0"/>
+                                                <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource ParamLabel}" Text="暗偏差(gray)"/>
+                                                <ctrl:NumericBox Grid.Row="1" Grid.Column="1" Value="{Binding Params.DownGrayOffset, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Maximum="255" Increment="1" DecimalPlaces="0"/>
+                                                <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource ParamLabel}" Text="最小面积(mm²)"/>
+                                                <ctrl:NumericBox Grid.Row="1" Grid.Column="3" Value="{Binding Params.MinCandidateArea, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Increment="0.1" DecimalPlaces="4"/>
+                                                <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource ParamLabel}" Text="开半径(px)"/>
+                                                <ctrl:NumericBox Grid.Row="2" Grid.Column="1" Value="{Binding Params.OpenRadius, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Increment="1" DecimalPlaces="0"/>
+                                                <TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource ParamLabel}" Text="闭半径(px)"/>
+                                                <ctrl:NumericBox Grid.Row="2" Grid.Column="3" Value="{Binding Params.CloseRadius, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Increment="1" DecimalPlaces="0"/>
+                                                <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource ParamLabel}" Text="合并最大面积(px²)"/>
+                                                <ctrl:NumericBox Grid.Row="3" Grid.Column="1" Value="{Binding Params.SmallRegionMergeMaxArea, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Increment="1" DecimalPlaces="2"/>
+                                                <TextBlock Grid.Row="3" Grid.Column="2" Style="{StaticResource ParamLabel}" Text="合并宽(px)"/>
+                                                <ctrl:NumericBox Grid.Row="3" Grid.Column="3" Value="{Binding Params.SmallRegionMergeWidth, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Increment="1" DecimalPlaces="0"/>
+                                                <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource ParamLabel}" Text="合并高(px)"/>
+                                                <ctrl:NumericBox Grid.Row="4" Grid.Column="1" Value="{Binding Params.SmallRegionMergeHeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0" Increment="1" DecimalPlaces="0"/>
+                                                <CheckBox Grid.Row="4" Grid.Column="2" Grid.ColumnSpan="2" Content="小区域合并" VerticalAlignment="Center" IsChecked="{Binding Params.EnableSmallRegionMerge, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </Grid>
                                         </GroupBox>
-                                        <UniformGrid Columns="4">
-                                            <TextBlock Text="分段方向"/>
-                                            <ComboBox ItemsSource="{Binding PartitionDirections}" DisplayMemberPath="DisplayName" SelectedValuePath="Value" SelectedValue="{Binding Params.PartitionDirection, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                            <TextBlock Text="分区数"/>
-                                            <ctrl:NumericBox Value="{Binding Params.PartitionCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="1" Maximum="50" Increment="1" DecimalPlaces="0"/>
-                                            <TextBlock Text="长度输入单位"/>
-                                            <ComboBox SelectedValue="{Binding Params.PartitionLengthUnit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" SelectedValuePath="Tag">
+                                        <Grid Margin="0,2,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource ParamLabel}" Text="分段方向"/>
+                                            <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding PartitionDirections}" DisplayMemberPath="DisplayName" SelectedValuePath="Value" SelectedValue="{Binding Params.PartitionDirection, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource ParamLabel}" Text="分区数"/>
+                                            <ctrl:NumericBox Grid.Row="0" Grid.Column="3" Value="{Binding Params.PartitionCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="1" Maximum="50" Increment="1" DecimalPlaces="0"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource ParamLabel}" Text="长度输入单位"/>
+                                            <ComboBox Grid.Row="1" Grid.Column="1" SelectedValue="{Binding Params.PartitionLengthUnit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" SelectedValuePath="Tag">
                                                 <ComboBoxItem Content="像素(px)" Tag="{x:Static localModelsComm:PartitionLengthUnit.Pixel}"/>
                                                 <ComboBoxItem Content="实际尺寸(mm)" Tag="{x:Static localModelsComm:PartitionLengthUnit.Millimeter}"/>
                                             </ComboBox>
-                                            <TextBlock Text="总分段长度"/>
-                                            <TextBlock Text="{Binding PartitionTotalLengthText}" Foreground="{DynamicResource State.Ok}"/>
-                                            <TextBlock Text="固定宽度"/>
-                                            <TextBlock Text="{Binding PartitionFixedWidthText}" Foreground="{DynamicResource State.Ok}"/>
-                                            <TextBlock Text="横向单量(mm/pixel)"/>
-                                            <ctrl:NumericBox Value="{Binding Params.PixelToMmH, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0.000001" Increment="0.001" DecimalPlaces="6"/>
-                                            <TextBlock Text="纵向单量(mm/pixel)"/>
-                                            <ctrl:NumericBox Value="{Binding Params.PixelToMmV, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0.000001" Increment="0.001" DecimalPlaces="6"/>
-                                        </UniformGrid>
-                                        <WrapPanel Margin="0,6,0,8">
-                                            <Button Content="生成分区" Command="{Binding RebuildPartitionsCommand}"/>
-                                            <Button Content="换算长度" Command="{Binding NormalizePartitionsCommand}"/>
-                                        </WrapPanel>
+                                            <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource ParamLabel}" Text="总分段长度"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="3" Text="{Binding PartitionTotalLengthText}" Foreground="{DynamicResource State.Ok}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                            <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource ParamLabel}" Text="固定宽度"/>
+                                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PartitionFixedWidthText}" Foreground="{DynamicResource State.Ok}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                            <TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource ParamLabel}" Text="横向单量(mm/pixel)"/>
+                                            <ctrl:NumericBox Grid.Row="2" Grid.Column="3" Value="{Binding Params.PixelToMmH, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0.000001" Increment="0.001" DecimalPlaces="6"/>
+                                            <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource ParamLabel}" Text="纵向单量(mm/pixel)"/>
+                                            <ctrl:NumericBox Grid.Row="3" Grid.Column="1" Value="{Binding Params.PixelToMmV, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0.000001" Increment="0.001" DecimalPlaces="6"/>
+                                            <WrapPanel Grid.Row="3" Grid.Column="2" Grid.ColumnSpan="2" VerticalAlignment="Center" Margin="0,6,0,8">
+                                                <Button Content="生成分区" Command="{Binding RebuildPartitionsCommand}"/>
+                                                <Button Content="换算长度" Command="{Binding NormalizePartitionsCommand}"/>
+                                            </WrapPanel>
+                                        </Grid>
                                     </StackPanel>
                                     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                                         <DataGrid ItemsSource="{Binding PartitionItems}" AutoGenerateColumns="False" MinHeight="320">
@@ -450,8 +475,6 @@
                                                 <DataGridTextColumn Header="最小面积(mm²)" Binding="{Binding MinCandidateArea, Mode=TwoWay, StringFormat=F4}" Width="108"/>
                                                 <DataGridTextColumn Header="开半径(px)" Binding="{Binding OpenRadius, Mode=TwoWay}" Width="82"/>
                                                 <DataGridTextColumn Header="闭半径(px)" Binding="{Binding CloseRadius, Mode=TwoWay}" Width="82"/>
-                                                <DataGridCheckBoxColumn Header="背景归一化" Binding="{Binding EnableBackgroundGrayScale, Mode=TwoWay}" Width="86"/>
-                                                <DataGridTextColumn Header="最大缩放倍率" Binding="{Binding MaxGrayScaleAbs, Mode=TwoWay, StringFormat=F2}" Width="104"/>
                                                 <DataGridCheckBoxColumn Header="小区域合并" Binding="{Binding EnableSmallRegionMerge, Mode=TwoWay}" Width="86"/>
                                                 <DataGridTextColumn Header="合并最大面积(px²)" Binding="{Binding SmallRegionMergeMaxArea, Mode=TwoWay, StringFormat=F2}" Width="124"/>
                                                 <DataGridTextColumn Header="合并宽(px)" Binding="{Binding SmallRegionMergeWidth, Mode=TwoWay}" Width="88"/>
@@ -527,11 +550,11 @@
                                         <DataGridTextColumn Header="中心Row" Binding="{Binding Row, StringFormat=F2}" Width="78"/>
                                         <DataGridTextColumn Header="中心Col" Binding="{Binding Column, StringFormat=F2}" Width="78"/>
                                         <DataGridTextColumn Header="灰度均值" Binding="{Binding MeanGray, StringFormat=F2}" Width="78"/>
-                                        <DataGridTextColumn Header="对比度" Binding="{Binding Contrast, StringFormat=F2}" Width="72"/>
-                                        <DataGridTextColumn Header="圆度" Binding="{Binding Roundness, StringFormat=F4}" Width="66"/>
-                                        <DataGridTextColumn Header="宽高比" Binding="{Binding WidthHeightRate, StringFormat=F4}" Width="72"/>
-                                        <DataGridTextColumn Header="亮区面积" Binding="{Binding BrightArea, StringFormat=F4}" Width="78"/>
-                                        <DataGridTextColumn Header="暗区面积" Binding="{Binding DarkArea, StringFormat=F4}" Width="78"/>
+                                        <DataGridTextColumn Header="对比度" Binding="{Binding Contrast, Converter={StaticResource NaNToEmptyConverter}, StringFormat=F2}" Width="72"/>
+                                        <DataGridTextColumn Header="圆度" Binding="{Binding Roundness, Converter={StaticResource NaNToEmptyConverter}, StringFormat=F4}" Width="66"/>
+                                        <DataGridTextColumn Header="宽高比" Binding="{Binding WidthHeightRate, Converter={StaticResource NaNToEmptyConverter}, StringFormat=F4}" Width="72"/>
+                                        <DataGridTextColumn Header="亮区面积" Binding="{Binding BrightArea, Converter={StaticResource NaNToEmptyConverter}, StringFormat=F4}" Width="78"/>
+                                        <DataGridTextColumn Header="暗区面积" Binding="{Binding DarkArea, Converter={StaticResource NaNToEmptyConverter}, StringFormat=F4}" Width="78"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
                                 <GridSplitter Grid.Row="2" Height="6" HorizontalAlignment="Stretch" Background="{DynamicResource Line.Normal}"/>

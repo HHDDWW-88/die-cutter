@@ -46,6 +46,20 @@ namespace Frame_Core
         public bool KeepDisplayCopy;
         private HObject m_hDisplayCopy;
 
+        private bool m_clickToEnlarge;
+
+        /// <summary>点击小图弹出大图；只对直接绑 HWindowControl 的显示对象生效（轮播 NG 格用）。开启时自动保留格内副本。</summary>
+        public bool ClickToEnlarge
+        {
+            get { return m_clickToEnlarge; }
+            set
+            {
+                m_clickToEnlarge = value;
+                // 点击放大依赖格内保留副本：轮播格的 ShowWindowInfo 源图会被后续帧释放
+                if (value) KeepDisplayCopy = true;
+            }
+        }
+
         /// <summary>一次显示完成后触发（UI 线程）；没有订阅者时无开销。</summary>
         public event Action<NewDisplayWindowClass> Displayed;
 
@@ -66,6 +80,23 @@ namespace Frame_Core
                 m_hWndCtrl_Display_Cam.setViewState(HWndCtrl.MODE_VIEW_MOVE);
                 m_hWndCtrl_Display_Cam.ReDrawEvent += new HWndCtrl.ReDrawDelegate(ShowRoiResult);     //更改测量矩形，重绘测量结果
 
+                // 单击放大：记录按下位置，位移超过阈值视为 Halcon 拖动平移，不弹大图
+                System.Drawing.Point enlargeDown = System.Drawing.Point.Empty;
+                bool enlargePressed = false;
+                m_hWindowControl_Cam.MouseDown += delegate(object sender, MouseEventArgs e)
+                {
+                    if (e.Button != MouseButtons.Left) return;
+                    enlargeDown = e.Location;
+                    enlargePressed = true;
+                };
+                m_hWindowControl_Cam.MouseUp += delegate(object sender, MouseEventArgs e)
+                {
+                    bool pressed = enlargePressed;
+                    enlargePressed = false;
+                    if (!m_clickToEnlarge || !pressed || e.Button != MouseButtons.Left) return;
+                    if (Math.Abs(e.X - enlargeDown.X) > 4 || Math.Abs(e.Y - enlargeDown.Y) > 4) return;
+                    ShowLargeImage();
+                };
             }
 
         }
@@ -76,6 +107,8 @@ namespace Frame_Core
             pictureBox = hWindowControl.PB_FitWinOutter;
             pictureBox.Click -= btn_Click;
             pictureBox.Click += btn_Click;
+            hWindowControl.PB_ViewLargeOutter.Click -= btn_Large_Click;
+            hWindowControl.PB_ViewLargeOutter.Click += btn_Large_Click;
 
             source = hWindowControl.Name;
             if (hWindowControl != null)
@@ -243,13 +276,12 @@ namespace Frame_Core
             }
         }
 
-        /// <summary>点击放大用：复制当前保留的图，调用方负责 Dispose；无副本返回 false。只在 UI 线程调用。</summary>
-        public bool TryCopyDisplayImage(out HObject image)
+        /// <summary>把当前显示图克隆后交给公共大图层；无图不弹。只在 UI 线程调用。</summary>
+        public void ShowLargeImage()
         {
-            image = null;
-            if (m_hDisplayCopy == null || !m_hDisplayCopy.IsInitialized()) return false;
-            image = m_hDisplayCopy.CopyObj(1, -1);
-            return image != null;
+            // 轮播格必须用格内保留副本：同一流只留最新一张源图，其它格的 ShowWindowInfo 可能已被释放
+            HObject source = m_hDisplayCopy ?? ShowWindowInfo?.DisplayImage;
+            HalconLargeViewer.Show(m_hWindowControl_Cam?.FindForm(), source);
         }
 
         /// <summary>释放保留的显示副本。只在 UI 线程调用。</summary>
@@ -725,6 +757,11 @@ namespace Frame_Core
             catch (Exception)
             {
             }
+        }
+
+        private void btn_Large_Click(object sender, EventArgs e)
+        {
+            ShowLargeImage();
         }
 
         public void Dispose()

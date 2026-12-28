@@ -185,7 +185,6 @@ namespace Mef_VisionFrame
                     ImageStorageLayout.EnsureLayoutMarker(_preparedFilmRollPath);
                 }
 
-                UIDelegate.LightParamChange();
                 return true;
             }
             catch (Exception ex)

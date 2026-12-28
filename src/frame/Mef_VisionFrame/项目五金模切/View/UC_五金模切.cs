@@ -186,8 +186,9 @@ namespace Mef_VisionFrame
 
                     NewDisplayWindowClass display = new NewDisplayWindowClass(ng.Window)
                     {
-                        // 缺陷图片页支持点击放大：每格保留一份当前裁剪图的独立副本
+                        // 缺陷图片页支持点击放大：轮播格要保留本格副本（源图会被后续帧释放），点击弹出公共大图层
                         KeepDisplayCopy = true,
+                        ClickToEnlarge = true,
                     };
                     display.Displayed += OnNgDisplayed;
                     ng.Display = display;
@@ -427,6 +428,7 @@ namespace Mef_VisionFrame
             // 页序与激光模切 tabs1 一致：线扫在前
             tabs.Pages.Add(NewTabPage("线扫", BuildDieScanPage()));
             tabs.Pages.Add(NewTabPage("尺寸", BuildSizePage()));
+            FillTabsWidth(tabs);
             return tabs;
         }
 
@@ -546,11 +548,6 @@ namespace Mef_VisionFrame
         }
 
         private readonly NgSlot[,] ngSlots = new NgSlot[NgStations, NgSlotsPerStation];
-
-        /// <summary>整图查看层单实例：每次点击都新建 Halcon 窗口会在多次点击后黑屏。</summary>
-        private Form ngOverlayForm;
-        private HWindowControl ngOverlayWindow;
-        private HObject ngOverlayImage;
 
         /// <summary>
         /// 尺寸曲线页：所有机型共用 UC_SizeCurveBoard（两组页签、参数页标签在底部）。
@@ -859,19 +856,6 @@ namespace Mef_VisionFrame
                 Name = "NG_" + camIndex + "_" + slot,
             };
 
-            // 单击展开：记录按下位置，位移超过阈值视为 Halcon 拖动平移，不弹大图
-            Point down = Point.Empty;
-            image.MouseDown += delegate(object sender, MouseEventArgs e)
-            {
-                if (e.Button == MouseButtons.Left) down = e.Location;
-            };
-            image.MouseUp += delegate(object sender, MouseEventArgs e)
-            {
-                if (e.Button != MouseButtons.Left) return;
-                if (Math.Abs(e.X - down.X) > 4 || Math.Abs(e.Y - down.Y) > 4) return;
-                ShowNgLargeImage(camIndex, slot);
-            };
-
             tile.Controls.Add(title, 0, 0);
             tile.Controls.Add(image, 0, 1);
 
@@ -973,98 +957,6 @@ namespace Mef_VisionFrame
                 ? name + "：—"
                 : name + "：" + time.ToString("MM-dd") + Environment.NewLine + time.ToString("HH:mm:ss.fff");
             if (ng.Title.Text != text) ng.Title.Text = text;
-        }
-
-        /// <summary>点击小图：把当前保留的整图预览复制一份，交给单实例覆盖层放大。</summary>
-        private void ShowNgLargeImage(int camIndex, int slot)
-        {
-            NgSlot ng = ngSlots[camIndex, slot];
-            HObject image;
-            if (ng?.Display == null || !ng.Display.TryCopyDisplayImage(out image)) return;
-            ShowNgOverlay(image);
-        }
-
-        /// <summary>
-        /// 无边框黑底覆盖主窗体，按比例居中放大；点图片外的黑色区域隐藏。
-        /// 窗体和 HWindowControl 只建一次：反复新建 Halcon 窗口会在多次点击后黑屏。
-        /// 图片是缺陷整图预览（带缺陷标注），不是缺陷小图。
-        /// </summary>
-        private void ShowNgOverlay(HObject image)
-        {
-            if (image == null || !image.IsInitialized())
-            {
-                image?.Dispose();
-                return;
-            }
-
-            if (ngOverlayForm == null || ngOverlayForm.IsDisposed)
-            {
-                ngOverlayWindow = new HWindowControl { BackColor = Color.Black };
-                ngOverlayForm = new Form
-                {
-                    FormBorderStyle = FormBorderStyle.None,
-                    StartPosition = FormStartPosition.Manual,
-                    ShowInTaskbar = false,
-                    BackColor = Color.Black,
-                };
-                ngOverlayForm.Controls.Add(ngOverlayWindow);
-                ngOverlayForm.MouseClick += delegate { ngOverlayForm.Hide(); };
-            }
-
-            Form owner = FindForm();
-            Rectangle area = owner != null
-                ? owner.RectangleToScreen(owner.ClientRectangle)
-                : Screen.PrimaryScreen.Bounds;
-            ngOverlayForm.Bounds = area;
-
-            HOperatorSet.GetImageSize(image, out HTuple imageWidth, out HTuple imageHeight);
-            int imgWidth = imageWidth.I;
-            int imgHeight = imageHeight.I;
-            if (imgWidth <= 0 || imgHeight <= 0)
-            {
-                image.Dispose();
-                return;
-            }
-
-            double scale = Math.Min(area.Width * 0.8 / imgWidth, area.Height * 0.8 / imgHeight);
-            int dispWidth = Math.Max(1, (int)(imgWidth * scale));
-            int dispHeight = Math.Max(1, (int)(imgHeight * scale));
-            ngOverlayWindow.Bounds = new Rectangle(
-                (area.Width - dispWidth) / 2,
-                (area.Height - dispHeight) / 2,
-                dispWidth,
-                dispHeight);
-
-            HObject oldImage = ngOverlayImage;
-            ngOverlayImage = image;
-            oldImage?.Dispose();
-
-            if (!ngOverlayForm.Visible)
-            {
-                if (owner != null) ngOverlayForm.Show(owner);
-                else ngOverlayForm.Show();
-            }
-            else
-            {
-                ngOverlayForm.BringToFront();
-            }
-
-            // 延迟到窗体消息处理后再画：首次 Show 时 HWindowControl 的 Halcon 窗口刚建好。
-            ngOverlayWindow.BeginInvoke((MethodInvoker)(() =>
-            {
-                if (ngOverlayForm == null || ngOverlayForm.IsDisposed) return;
-                if (ngOverlayImage == null || !ngOverlayImage.IsInitialized()) return;
-                try
-                {
-                    HOperatorSet.GetImageSize(ngOverlayImage, out HTuple w, out HTuple h);
-                    HOperatorSet.SetPart(ngOverlayWindow.HalconWindow, 0, 0, h.I - 1, w.I - 1);
-                    HOperatorSet.DispObj(ngOverlayImage, ngOverlayWindow.HalconWindow);
-                }
-                catch
-                {
-                    // 窗体/窗口已销毁时忽略
-                }
-            }));
         }
 
         /// <summary>
@@ -1531,18 +1423,6 @@ namespace Mef_VisionFrame
                         ng.Display.Displayed -= OnNgDisplayed;
                         ng.Display.ReleaseDisplayCopy();
                     }
-                }
-
-                if (ngOverlayImage != null)
-                {
-                    ngOverlayImage.Dispose();
-                    ngOverlayImage = null;
-                }
-                if (ngOverlayForm != null)
-                {
-                    ngOverlayForm.Dispose();
-                    ngOverlayForm = null;
-                    ngOverlayWindow = null;
                 }
             }
 

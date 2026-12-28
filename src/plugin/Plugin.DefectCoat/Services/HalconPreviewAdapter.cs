@@ -1,5 +1,6 @@
 ﻿using HalconDotNet;
 using System;
+using System.Drawing;
 using ViewROI;
 
 namespace Plugin.DefectCoat.Services
@@ -44,6 +45,14 @@ namespace Plugin.DefectCoat.Services
         /// <summary>释放标记，防止重复退订事件或重复释放 HObject。</summary>
         private bool disposed;
 
+        /// <summary>当前图像最近一次自适应显示区域，作为换算相对自适应缩放倍率的基准。</summary>
+        private Rectangle fitRect;
+
+        /// <summary>当前显示图像的宽高，0 表示尚未显示过图像；用于判断保持视口时尺寸是否变化。</summary>
+        private int lastImageWidth;
+
+        private int lastImageHeight;
+
         /// <summary>
         /// 创建预览窗口适配器。
         /// 该构造函数只绑定显示控件和事件，不加载图像，也不接管外部 HObject 生命周期。
@@ -69,6 +78,7 @@ namespace Plugin.DefectCoat.Services
 
         /// <summary>
         /// 显示预览图像。
+        /// fit=true 自适应；fit=false 同尺寸图像保持当前视口，首次显示、清空后或尺寸变化时自适应。
         /// 传入的 hoImage 会被 CopyObj 成本类私有副本，外部仍然负责自己的 HObject 生命周期。
         /// </summary>
         public void ShowImage(HObject hoImage, bool fit)
@@ -82,10 +92,24 @@ namespace Plugin.DefectCoat.Services
             }
 
            
-            viewCtrl.addIconicVar(image);
-            viewCtrl.resetflag = fit;
-            viewCtrl.resetAll();
-            viewCtrl.repaint();
+            RenderImage(fit, false, 0, 0);
+        }
+
+        /// <summary>
+        /// 保持当前缩放比例显示图像，并把视口中心定位到指定的图像坐标（如新候选缺陷中心）。
+        /// 当前未放大或首次显示时等同自适应。
+        /// </summary>
+        public void ShowImageKeepZoomAt(HObject hoImage, double focusRow, double focusCol)
+        {
+            if (disposed) return;
+            ReplaceObject(ref image, hoImage);
+            if (!HasObject(image))
+            {
+                Clear();
+                return;
+            }
+
+            RenderImage(false, true, focusRow, focusCol);
         }
 
         /// <summary>
@@ -106,6 +130,9 @@ namespace Plugin.DefectCoat.Services
         public void Clear()
         {
             if (disposed) return;
+            fitRect = Rectangle.Empty;
+            lastImageWidth = 0;
+            lastImageHeight = 0;
             DisposeObject(ref image);
             DisposeObject(ref overlayBlue);
             DisposeObject(ref overlayYellow);
@@ -227,6 +254,83 @@ namespace Plugin.DefectCoat.Services
             finally
             {
                 channel?.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// 统一渲染入口：先按新图计算自适应区域，再按 fit/keepZoom 决定自适应、保持原视口或保持缩放并居中。
+        /// </summary>
+        private void RenderImage(bool fit, bool keepZoom, double focusRow, double focusCol)
+        {
+            if (!TryGetImageSize(image, out int newWidth, out int newHeight))
+            {
+                Clear();
+                return;
+            }
+
+            bool canKeep = lastImageWidth == newWidth && lastImageHeight == newHeight
+                && fitRect.Width > 0 && fitRect.Height > 0;
+            Rectangle oldView = viewCtrl.rect;
+            Rectangle oldFit = fitRect;
+
+            // 让 addIconicVar 算出新图的自适应区域，既作本次换算基准，也作下次保持缩放的基准
+            viewCtrl.resetflag = true;
+            viewCtrl.addIconicVar(image);
+            fitRect = viewCtrl.rect;
+            lastImageWidth = newWidth;
+            lastImageHeight = newHeight;
+
+            if (!fit && canKeep)
+            {
+                if (keepZoom)
+                {
+                    // 相对自适应倍率大于1说明当前已放大；未放大时保持自适应，避免把整图裁掉
+                    double magX = oldFit.Width / (double)Math.Max(1, oldView.Width);
+                    double magY = oldFit.Height / (double)Math.Max(1, oldView.Height);
+                    if (magX > 1.0001 || magY > 1.0001)
+                    {
+                        double viewWidth = fitRect.Width / Math.Max(1.0, magX);
+                        double viewHeight = fitRect.Height / Math.Max(1.0, magY);
+                        double left = Clamp(focusCol - viewWidth / 2.0, fitRect.Left, fitRect.Right - viewWidth);
+                        double top = Clamp(focusRow - viewHeight / 2.0, fitRect.Top, fitRect.Bottom - viewHeight);
+                        viewCtrl.SetViewPart(top, left, top + viewHeight, left + viewWidth);
+                    }
+                }
+                else
+                {
+                    // 保持原视口：同尺寸图像的坐标直接沿用
+                    viewCtrl.SetViewPart(oldView.Top, oldView.Left, oldView.Bottom, oldView.Right);
+                }
+            }
+
+            viewCtrl.repaint();
+        }
+
+        /// <summary>数值夹紧到区间；区间无效时取中点，避免生成异常视口。</summary>
+        private static double Clamp(double value, double min, double max)
+        {
+            if (max < min) return (min + max) / 2.0;
+            if (value < min) return min;
+            if (value > max) return max;
+            return value;
+        }
+
+        /// <summary>读取图像宽高，失败时返回 false。</summary>
+        private static bool TryGetImageSize(HObject obj, out int width, out int height)
+        {
+            width = 0;
+            height = 0;
+            if (!HasObject(obj)) return false;
+            try
+            {
+                HOperatorSet.GetImageSize(obj, out HTuple w, out HTuple h);
+                width = w.I;
+                height = h.I;
+                return width > 0 && height > 0;
+            }
+            catch
+            {
+                return false;
             }
         }
 

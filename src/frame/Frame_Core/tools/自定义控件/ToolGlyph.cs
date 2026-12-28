@@ -54,40 +54,69 @@ namespace Frame_Core
             return Draw(size, g => DrawSkip(g, size, ink, false));
         }
 
-        /// <summary>循环箭头（相机标题栏的“重置显示/适应画面”）。</summary>
-        public static Image RefreshView(int size, Color ink)
+        /// <summary>眼睛（相机标题栏的“预览”）。</summary>
+        public static Image Preview(int size, Color ink)
         {
             return Draw(size, g =>
             {
-                // 以 32 格为设计网格再按 size 缩放：14px 这种小尺寸下，
-                // 直接用像素算半径/箭头很容易把笔画顶出画布（真机表现是边上被切一刀）。
+                // 以 32 格为设计网格再按 size 缩放，14px 下笔画不出画布
                 float u = size / 32f;
-                float c = 16f * u;
-                float r = 10f * u;
-
                 using (Pen pen = new Pen(ink, Math.Max(1.5f, 2.6f * u)))
                 {
                     pen.StartCap = LineCap.Round;
                     pen.EndCap = LineCap.Round;
                     pen.LineJoin = LineJoin.Round;
-                    // 留一个缺口给箭头，不要画成闭合圆环
-                    g.DrawArc(pen, c - r, c - r, r * 2f, r * 2f, -60f, 290f);
 
-                    double angle = (-60d + 290d) * Math.PI / 180d;
-                    float ex = c + (float)Math.Cos(angle) * r;
-                    float ey = c + (float)Math.Sin(angle) * r;
-                    double tangent = angle + Math.PI / 2d;
-                    float len = 5f * u;
-
-                    for (int i = -1; i <= 1; i += 2)
+                    // 眼廓：上下各一条贝塞尔弧闭合成杏仁形
+                    using (GraphicsPath eye = new GraphicsPath())
                     {
-                        double barb = tangent + 0.85 * i;
-                        g.DrawLine(pen, ex, ey,
-                            ex + (float)Math.Cos(barb) * len,
-                            ey + (float)Math.Sin(barb) * len);
+                        eye.AddBezier(3f * u, 16f * u, 9f * u, 6f * u, 23f * u, 6f * u, 29f * u, 16f * u);
+                        eye.AddBezier(29f * u, 16f * u, 23f * u, 26f * u, 9f * u, 26f * u, 3f * u, 16f * u);
+                        g.DrawPath(pen, eye);
+                    }
+
+                    // 瞳孔
+                    using (SolidBrush pupil = new SolidBrush(ink))
+                    {
+                        g.FillEllipse(pupil, 12.5f * u, 12.5f * u, 7f * u, 7f * u);
                     }
                 }
             });
+        }
+
+        /// <summary>四角外扩箭头（相机标题栏的“适应”）。</summary>
+        public static Image FitWindow(int size, Color ink)
+        {
+            return Draw(size, g =>
+            {
+                float u = size / 32f;
+                using (Pen pen = new Pen(ink, Math.Max(1.5f, 2.6f * u)))
+                {
+                    pen.StartCap = LineCap.Round;
+                    pen.EndCap = LineCap.Round;
+                    pen.LineJoin = LineJoin.Round;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        DrawCornerArrow(g, pen, u, (i & 1) != 0, (i & 2) != 0);
+                    }
+                }
+            });
+        }
+
+        /// <summary>从中心附近指向一个角的箭头（right=右、bottom=下）。</summary>
+        private static void DrawCornerArrow(Graphics g, Pen pen, float u, bool right, bool bottom)
+        {
+            float sx = right ? 1f : -1f;
+            float sy = bottom ? 1f : -1f;
+            float cx = 16f * u;
+            float cy = 16f * u;
+            float tipX = cx + sx * 12f * u;
+            float tipY = cy + sy * 12f * u;
+
+            g.DrawLine(pen, cx + sx * 3f * u, cy + sy * 3f * u, tipX, tipY);
+            // 箭头两翼：从箭尖沿水平/竖直方向折回
+            g.DrawLine(pen, tipX, tipY, tipX - sx * 5f * u, tipY);
+            g.DrawLine(pen, tipX, tipY, tipX, tipY - sy * 5f * u);
         }
 
         /// <summary>齿轮（自动模式：设备自动运行）。</summary>
@@ -265,11 +294,20 @@ namespace Frame_Core
         }
 
         /// <summary>
+        /// 宿主注入的主题墨色解析器：参数为背景色，返回可读的前景墨色。
+        /// Frame_Core 不能引用 Frame_UI，因此由宿主启动时接到 ColorBridge 令牌。
+        /// </summary>
+        public static Func<Color, Color> ContrastInkResolver;
+
+        /// <summary>
         /// 按背景亮度选前景墨色：亮底用深墨、暗底用浅墨。
         /// 启动键绿底配深色箭头、运行键红底配白方块，都由这一条规则统一得出。
         /// </summary>
         public static Color ContrastInk(Color background)
         {
+            Func<Color, Color> resolver = ContrastInkResolver;
+            if (resolver != null) return resolver(background);
+
             double luminance = (0.299 * background.R + 0.587 * background.G + 0.114 * background.B) / 255d;
             return luminance > 0.62 ? Color.FromArgb(6, 16, 24) : Color.White;
         }

@@ -401,7 +401,6 @@ namespace Frame_Core
             // V角总开关：1=启用，0=禁用。老配方缺项按 1 补齐，升级前后行为一致。
             target.AddVariableByOrder(loaded, V角检测开关名, "是否启用V角检测（1=启用，0=禁用）", DataTypeEnum.Int, "1");
             target.AddVariableByOrder(loaded, "带AT", "带AT（1=启用，0=禁用）", DataTypeEnum.Bool, "0");
-            target.AddVariableByOrder(loaded, "防抖时间", "防抖时间(ms)", DataTypeEnum.Int, "10");
             target.AddVariableByOrder(loaded, "PulseWidth", "脉冲宽度(ms)", DataTypeEnum.Int, "10");
 
             target.AddVariableByOrder(loaded, "SizeStationTimeout", "极片尺寸工位超时时间(ms)", DataTypeEnum.Int, "1500");

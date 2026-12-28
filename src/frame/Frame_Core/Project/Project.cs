@@ -209,6 +209,30 @@ namespace Frame_Core
             get { return systemInfo != null && systemInfo.CraftType == MaterialCrafEnum.五金模切; }
         }
 
+        /// <summary>当前机型是否装配控制卡（由设备画像决定；五金模切不装控制卡）。</summary>
+        public bool UsesControlCard
+        {
+            get
+            {
+                IDeviceProfile profile;
+                return systemInfo == null
+                    || !DeviceProfileRegistry.TryResolve(systemInfo.CraftType, out profile)
+                    || profile.UsesControlCard;
+            }
+        }
+
+        /// <summary>当前机型是否配置光源（由设备画像决定；五金模切不需要光源）。</summary>
+        public bool UsesLight
+        {
+            get
+            {
+                IDeviceProfile profile;
+                return systemInfo == null
+                    || !DeviceProfileRegistry.TryResolve(systemInfo.CraftType, out profile)
+                    || profile.UsesLight;
+            }
+        }
+
         /// <summary>
         /// 当前机型生效的 PLC 通道。由 PlcChannelRegistry 按 CraftType 解析，
         /// 本类因此不出现任何机型分支；新增机型只需增加一个 IPlcChannel 实现。
@@ -278,12 +302,16 @@ namespace Frame_Core
                 M_CamParam.l_CameraDevs.StartGrabImage();
             });
 
-            RunDeviceStep("光源", delegate
+            // 不需要光源的机型（五金）不连接、不创建光源 SDK 实例
+            if (profile.UsesLight)
             {
-                M_LightControllerParam.l_LightControllerDevs.ConnectAllDev();
-                M_LightControllerParam.l_LightControllerDevs.OpenAllLight();
-                LightOnOff = M_LightControllerParam.l_LightControllerDevs.GetAllLightOpenState();
-            });
+                RunDeviceStep("光源", delegate
+                {
+                    M_LightControllerParam.l_LightControllerDevs.ConnectAllDev();
+                    M_LightControllerParam.l_LightControllerDevs.OpenAllLight();
+                    LightOnOff = M_LightControllerParam.l_LightControllerDevs.GetAllLightOpenState();
+                });
+            }
 
             // 两种机型的 PLC 地址表不同：五金只连自己的 CIP 符号表，激光只连 D 寄存器表。
             // 同时连会让没接 PLC 的那一路持续触发"主设备连接失败"停机报警。
@@ -322,7 +350,7 @@ namespace Frame_Core
             try
             {
                 M_CamParam.l_CameraDevs.CloseAllCam();
-                M_LightControllerParam.l_LightControllerDevs.CloseAllDev();
+                if (UsesLight) M_LightControllerParam.l_LightControllerDevs.CloseAllDev();
 
                 server_DiecuttingCutPLC?.Disconnect();
                 server_五金模切PLC?.Disconnect();
@@ -416,8 +444,11 @@ namespace Frame_Core
                 //【1】加载相机参数（机型层：相机布局随机型变化）
                 M_CamParam = M_CamParam.ReadExtension<CamParam>(paramPathSet.MachinePath, $"AllCamParam");
 
-                //【2】加载光源参数（机型层）
-                M_LightControllerParam = M_LightControllerParam.ReadExtension<LightControllerParam>(paramPathSet.MachinePath, $"AllLightControllerParam");
+                //【2】加载光源参数（机型层）：不需要光源的机型不读文件、不反序列化光源设备实例
+                if (UsesLight)
+                {
+                    M_LightControllerParam = M_LightControllerParam.ReadExtension<LightControllerParam>(paramPathSet.MachinePath, $"AllLightControllerParam");
+                }
 
                 //【3】加载 配方参数
                 craftBase = Craft_ModelService.GetCraft(paramPathSet.CraftPath, systemInfo.CraftType, systemInfo.RecipeName);
@@ -446,8 +477,11 @@ namespace Frame_Core
                 //【6】加载点检参数（机型层：工位随相机布局变化）
                 M_param_PointInspection = M_param_PointInspection.ReadExtension<Param_PointInspection>(paramPathSet.MachinePath, $"PointInspectionParamer");
 
-                //【7】加载控制卡参数
-                M_ParamControlCord = M_ParamControlCord.ReadExtension<ParamControlCord>(paramPathSet.SystemPath, $"ControlCordParam");
+                //【7】加载控制卡参数：不装控制卡的机型不读文件（五金走 PLC）
+                if (UsesControlCard)
+                {
+                    M_ParamControlCord = M_ParamControlCord.ReadExtension<ParamControlCord>(paramPathSet.SystemPath, $"ControlCordParam");
+                }
 
                 //初始化运行内存及CPU读取功能
                 MyMetrics.GetPrivateWorkingSetMB();

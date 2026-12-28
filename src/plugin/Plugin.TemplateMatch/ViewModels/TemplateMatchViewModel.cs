@@ -859,8 +859,6 @@ namespace Plugin.TemplateMatch.ViewModels
                 form.FormBorderStyle = FormBorderStyle.FixedDialog;
                 form.MaximizeBox = false;
                 form.MinimizeBox = false;
-                form.BackColor = System.Drawing.Color.FromArgb(8, 16, 24);
-                form.ForeColor = System.Drawing.Color.White;
 
                 var table = new TableLayoutPanel
                 {
@@ -891,6 +889,9 @@ namespace Plugin.TemplateMatch.ViewModels
                 table.SetColumnSpan(footer, 2);
                 form.AcceptButton = ok;
                 form.CancelButton = cancel;
+
+                // 统一主题：窗体与控件颜色按令牌下发（含表格、输入框、按钮）
+                FormStylingHook.Style(form);
 
                 if (form.ShowDialog(mainWindow) != DialogResult.OK) return;
                 if (!TryReadFollowInput(baseRow, out double br) ||
@@ -925,15 +926,12 @@ namespace Plugin.TemplateMatch.ViewModels
             {
                 Text = name,
                 Dock = DockStyle.Fill,
-                TextAlign = System.Drawing.ContentAlignment.MiddleLeft,
-                ForeColor = System.Drawing.Color.FromArgb(190, 230, 244)
+                TextAlign = System.Drawing.ContentAlignment.MiddleLeft
             };
             var text = new TextBox
             {
                 Text = value.ToString("0.###"),
                 Dock = DockStyle.Fill,
-                BackColor = System.Drawing.Color.FromArgb(7, 17, 28),
-                ForeColor = System.Drawing.Color.White,
                 BorderStyle = BorderStyle.FixedSingle
             };
             table.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));

@@ -123,13 +123,13 @@ namespace Mef_VisionFrame
 
         /// <summary>
         /// 目前只有"图像显示"这一条线程需要跑：界面每 5ms 取一次显示/保存队列。
-        /// 报警与光源线程沿用基类，保证工具条上的光源开关可用。
+        /// 报警线程沿用基类；五金不需要光源，基类不会启动光源线程。
         /// </summary>
         public override void InitThread()
         {
             base.InitThread();
 
-            // 必须由 Server 启动：基类只启动了报警与光源，UC 里订阅的 PerformWork 不会自己跑
+            // 必须由 Server 启动：基类只启动了报警（激光另含光源），UC 里订阅的 PerformWork 不会自己跑
             thd_ImageShowAndSave.Start(5, "thd_ImageShowAndSave");
 
             // 心跳与结果脉冲：5ms 推进一次状态机，与激光模切同节拍
@@ -1033,8 +1033,8 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>
-        /// 底部状态栏（相机、光源、PLC、内存、CPU、磁盘）。
-        /// 五金走 PLC，不装控制卡，因此没有控制卡条目；
+        /// 底部状态栏（相机、PLC、内存、CPU、磁盘）。
+        /// 五金走 PLC，不装控制卡也不需要光源，因此没有控制卡与光源条目；
         /// PLC 显示的是五金自己的 CIP 实例，不是激光那台 D 寄存器 PLC。
         /// </summary>
         public override List<StatusLabelItem> GetStatusBarInfo()
@@ -1050,11 +1050,6 @@ namespace Mef_VisionFrame
                 foreach (var item in Project.Instance.M_CamParam.l_CameraDevs)
                 {
                     statusLabelItems.Add(new StatusLabelItem() { Text = item.CameraParameter.CameraName, Status = item.ConnStatus ? StatusLevel.Normal : StatusLevel.Alarm });
-                }
-
-                foreach (var item in Project.Instance.M_LightControllerParam.l_LightControllerDevs)
-                {
-                    statusLabelItems.Add(new StatusLabelItem() { Text = item.LightControllerParameter.LightControllerName, Status = item.ConnStatus ? StatusLevel.Normal : StatusLevel.Alarm });
                 }
 
                 // 五金自己的 PLC。取错实例（取到激光那台）会导致状态永远是红的或永远绿，现场极难发现。

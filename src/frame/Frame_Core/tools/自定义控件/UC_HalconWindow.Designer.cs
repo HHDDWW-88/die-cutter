@@ -34,14 +34,16 @@
             this.HWC = new HalconDotNet.HWindowControl();
             this.TB_PositionAndGray = new System.Windows.Forms.TextBox();
             this.PB_FitWin = new System.Windows.Forms.PictureBox();
+            this.PB_ViewLarge = new System.Windows.Forms.PictureBox();
             this.TLPanal_Cam1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.PB_FitWin)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.PB_ViewLarge)).BeginInit();
             this.SuspendLayout();
             // 
             // TLPanal_Cam1
             // 
             this.TLPanal_Cam1.BackColor = System.Drawing.Color.Black;
-            this.TLPanal_Cam1.ColumnCount = 8;
+            this.TLPanal_Cam1.ColumnCount = 9;
             this.TLPanal_Cam1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 30F));
             this.TLPanal_Cam1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20F));
             this.TLPanal_Cam1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20F));
@@ -50,10 +52,12 @@
             this.TLPanal_Cam1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20F));
             this.TLPanal_Cam1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 30F));
             this.TLPanal_Cam1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 25F));
+            this.TLPanal_Cam1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 25F));
             this.TLPanal_Cam1.Controls.Add(this.LB_Process, 0, 0);
             this.TLPanal_Cam1.Controls.Add(this.HWC, 0, 1);
             this.TLPanal_Cam1.Controls.Add(this.TB_PositionAndGray, 3, 0);
-            this.TLPanal_Cam1.Controls.Add(this.PB_FitWin, 7, 0);
+            this.TLPanal_Cam1.Controls.Add(this.PB_FitWin, 8, 0);
+            this.TLPanal_Cam1.Controls.Add(this.PB_ViewLarge, 7, 0);
             this.TLPanal_Cam1.Dock = System.Windows.Forms.DockStyle.Fill;
             this.TLPanal_Cam1.Location = new System.Drawing.Point(0, 0);
             this.TLPanal_Cam1.Margin = new System.Windows.Forms.Padding(0);
@@ -83,7 +87,7 @@
             // 
             this.HWC.BackColor = System.Drawing.Color.White;
             this.HWC.BorderColor = System.Drawing.Color.White;
-            this.TLPanal_Cam1.SetColumnSpan(this.HWC, 8);
+            this.TLPanal_Cam1.SetColumnSpan(this.HWC, 9);
             this.HWC.Dock = System.Windows.Forms.DockStyle.Fill;
             this.HWC.ImagePart = new System.Drawing.Rectangle(0, 0, 640, 480);
             this.HWC.Location = new System.Drawing.Point(0, 25);
@@ -132,6 +136,19 @@
             // 既失真又和“尺寸再小一点”的要求相反。
             this.PB_FitWin.SizeMode = System.Windows.Forms.PictureBoxSizeMode.CenterImage;
             // 
+            // PB_ViewLarge
+            //
+            this.PB_ViewLarge.BackColor = System.Drawing.SystemColors.ControlText;
+            this.PB_ViewLarge.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.PB_ViewLarge.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.PB_ViewLarge.Location = new System.Drawing.Point(613, 0);
+            this.PB_ViewLarge.Margin = new System.Windows.Forms.Padding(0);
+            this.PB_ViewLarge.Name = "PB_ViewLarge";
+            this.PB_ViewLarge.Size = new System.Drawing.Size(25, 25);
+            this.PB_ViewLarge.TabIndex = 11;
+            this.PB_ViewLarge.TabStop = false;
+            this.PB_ViewLarge.SizeMode = System.Windows.Forms.PictureBoxSizeMode.CenterImage;
+            //
             // UC_HalconWindow
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 12F);
@@ -142,6 +159,7 @@
             this.TLPanal_Cam1.ResumeLayout(false);
             this.TLPanal_Cam1.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.PB_FitWin)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.PB_ViewLarge)).EndInit();
             this.ResumeLayout(false);
 
         }
@@ -152,6 +170,7 @@
         public HalconDotNet.HWindowControl HWC;
         public System.Windows.Forms.TextBox TB_PositionAndGray;
         public System.Windows.Forms.PictureBox PB_FitWin;
+        public System.Windows.Forms.PictureBox PB_ViewLarge;
         public System.Windows.Forms.Label LB_Process;
     }
 }

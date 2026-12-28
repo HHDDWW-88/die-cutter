@@ -82,6 +82,22 @@ namespace Mef_VisionFrame
                 // WPF 同理：Frame_Core 只暴露 Action<Window>，实现留在 Frame_UI.Wpf。
                 Frame_Core.WpfStylingHook.OnWindowCreated = Frame_UI.Wpf.ThemeScope.Ensure;
 
+                // 图标对比墨色同样按令牌解析：Frame_Core 不能引用 Frame_UI，走外部注入
+                Frame_Core.ToolGlyph.ContrastInkResolver = delegate(System.Drawing.Color background)
+                {
+                    double luminance = (0.299 * background.R + 0.587 * background.G + 0.114 * background.B) / 255d;
+                    bool light = Frame_UI.ThemeService.CurrentThemeName == Frame_UI.UiThemeCatalog.LightThemeName;
+                    if (luminance > 0.62)
+                    {
+                        return light
+                            ? Frame_UI.WinForms.ColorBridge.TextPrimary
+                            : Frame_UI.WinForms.ColorBridge.Canvas;
+                    }
+                    return light
+                        ? Frame_UI.WinForms.ColorBridge.Canvas
+                        : Frame_UI.WinForms.ColorBridge.TextPrimary;
+                };
+
                 // AntdUI 自绘控件不吃 BackColor/ForeColor，必须走它自己的全局开关。
                 // 工艺视图链（FormCraftBase : AntdUI.Window）依赖这一步才会跟着变深色。
                 Frame_UI.WinForms.AntdUiThemeAdapter.Apply(Frame_UI.ThemeService.Current);

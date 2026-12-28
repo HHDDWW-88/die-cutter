@@ -276,6 +276,7 @@ namespace Mef_VisionFrame
             this.数据分析ToolStripMenuItem.Name = "数据分析ToolStripMenuItem";
             this.数据分析ToolStripMenuItem.Size = new System.Drawing.Size(68, 26);
             this.数据分析ToolStripMenuItem.Text = "数据分析";
+            this.数据分析ToolStripMenuItem.Visible = false;
             this.数据分析ToolStripMenuItem.Click += new System.EventHandler(this.数据分析ToolStripMenuItem_Click);
             // 
             // 生产统计ToolStripMenuItem

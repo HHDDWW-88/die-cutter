@@ -67,6 +67,7 @@
     <Compile Include="Theme\TabStripPainter.cs" />
     <Compile Include="Theme\SciToolStripRenderer.cs" />
     <Compile Include="Controls\WinFormsShell.cs" />
+    <Compile Include="Controls\WindowBoundsGuard.cs" />
     <Compile Include="Controls\WindowResizeBehavior.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

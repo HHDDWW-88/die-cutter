@@ -56,6 +56,7 @@ namespace Mef_VisionFrame
         /// <summary>曲线页：与五金模切共用的唯一实现。</summary>
         private UC_SizeCurveBoard chartBoard;
         private readonly List<CamDisplayUnit> displayUnits = new List<CamDisplayUnit>();
+        private NewDisplayWindowClass[] ngDisplayWindows;
 
 
 
@@ -64,6 +65,7 @@ namespace Mef_VisionFrame
 
 
             InitializeComponent();
+            FillTabsWidth(tabs1);
             VM = _VM;
             VM.Server.InitView -= InitView;
             VM.Server.InitView += InitView;
@@ -98,6 +100,20 @@ namespace Mef_VisionFrame
             DisplayWindowClassNGImage10 = new NewDisplayWindowClass(hWindowControl10);
             DisplayWindowClassNGImage11 = new NewDisplayWindowClass(hWindowControl11);
             DisplayWindowClassNGImage12 = new NewDisplayWindowClass(hWindowControl12);
+
+            // 缺陷图片页支持点击放大：轮播格要保留本格副本（源图会被后续帧释放），点击弹出公共大图层
+            ngDisplayWindows = new[]
+            {
+                DisplayWindowClassNGImage1, DisplayWindowClassNGImage2, DisplayWindowClassNGImage3,
+                DisplayWindowClassNGImage4, DisplayWindowClassNGImage5, DisplayWindowClassNGImage6,
+                DisplayWindowClassNGImage7, DisplayWindowClassNGImage8, DisplayWindowClassNGImage9,
+                DisplayWindowClassNGImage10, DisplayWindowClassNGImage11, DisplayWindowClassNGImage12,
+            };
+            foreach (NewDisplayWindowClass ng in ngDisplayWindows)
+            {
+                ng.KeepDisplayCopy = true;
+                ng.ClickToEnlarge = true;
+            }
 
             CombinationHWindowControl_cam1 = new CombinationHWindowControl<NewDisplayWindowClass>("Cam1", new List<NewDisplayWindowClass>() { DisplayWindowClassNGImage1, DisplayWindowClassNGImage2, DisplayWindowClassNGImage3 });
             CombinationHWindowControl_cam2 = new CombinationHWindowControl<NewDisplayWindowClass>("Cam2", new List<NewDisplayWindowClass>() { DisplayWindowClassNGImage4, DisplayWindowClassNGImage5, DisplayWindowClassNGImage6 });
@@ -229,6 +245,15 @@ namespace Mef_VisionFrame
                     if (unit == null) continue;
                     if (unit.Main != null) unit.Main.DisposeSimulation();
                     if (unit.Ea != null) unit.Ea.DisposeSimulation();
+                }
+            }
+
+            // 轮播 NG 格保留了显示副本，控件销毁时一并释放
+            if (ngDisplayWindows != null)
+            {
+                foreach (NewDisplayWindowClass ng in ngDisplayWindows)
+                {
+                    ng?.ReleaseDisplayCopy();
                 }
             }
         }

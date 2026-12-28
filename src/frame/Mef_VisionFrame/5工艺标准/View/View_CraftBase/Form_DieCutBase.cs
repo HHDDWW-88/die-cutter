@@ -136,10 +136,8 @@ namespace Mef_VisionFrame
             {
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
-                BackgroundColor = Color.FromArgb(240, 242, 245),
                 ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
                 Dock = DockStyle.Fill,
-                GridColor = Color.FromArgb(240, 242, 245),
                 Name = name,
                 RowHeadersVisible = false,
                 RowHeadersWidth = 51,
@@ -279,7 +277,7 @@ namespace Mef_VisionFrame
 
                 hintControl.Location = new Point(16, 76);
                 hintControl.Size = new Size(388, 56);
-                hintControl.ForeColor = Color.FromArgb(120, 120, 120);
+                hintControl.ForeColor = Frame_UI.WinForms.ColorBridge.TextHint;
                 hintControl.Text = string.IsNullOrWhiteSpace(example)
                     ? hint
                     : $"示例：{example}\r\n{hint}";
@@ -338,11 +336,7 @@ namespace Mef_VisionFrame
             dataGridView.Columns.Clear();
             dataGridView.AutoGenerateColumns = false;
 
-            dataGridView.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(250, 250, 250);
-            dataGridView.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(31, 35, 41);
             dataGridView.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridView.DefaultCellStyle.SelectionBackColor = Color.FromArgb(230, 244, 255);
-            dataGridView.DefaultCellStyle.SelectionForeColor = Color.FromArgb(22, 119, 255);
             dataGridView.DefaultCellStyle.Font = font;
 
             dataGridView.Columns.Add(new DataGridViewTextBoxColumn
@@ -797,11 +791,7 @@ namespace Mef_VisionFrame
             dataGridView_Size.Columns.Clear();
             dataGridView_Size.AutoGenerateColumns = false;
 
-            dataGridView_Size.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(250, 250, 250);
-            dataGridView_Size.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(31, 35, 41);
             dataGridView_Size.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridView_Size.DefaultCellStyle.SelectionBackColor = Color.FromArgb(230, 244, 255);
-            dataGridView_Size.DefaultCellStyle.SelectionForeColor = Color.FromArgb(22, 119, 255);
             dataGridView_Size.DefaultCellStyle.Font = Font;
 
             dataGridView_Size.Columns.Add(new DataGridViewTextBoxColumn
@@ -1240,11 +1230,7 @@ namespace Mef_VisionFrame
             dataGridView_SizeStation3.Columns.Clear();
             dataGridView_SizeStation3.AutoGenerateColumns = false;
 
-            dataGridView_SizeStation3.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(250, 250, 250);
-            dataGridView_SizeStation3.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(31, 35, 41);
             dataGridView_SizeStation3.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridView_SizeStation3.DefaultCellStyle.SelectionBackColor = Color.FromArgb(230, 244, 255);
-            dataGridView_SizeStation3.DefaultCellStyle.SelectionForeColor = Color.FromArgb(22, 119, 255);
             dataGridView_SizeStation3.DefaultCellStyle.Font = Font;
 
             dataGridView_SizeStation3.Columns.Add(new DataGridViewTextBoxColumn
@@ -1843,11 +1829,7 @@ namespace Mef_VisionFrame
             dataGridView_GlobalVariable.Columns.Clear();
             dataGridView_GlobalVariable.AutoGenerateColumns = false;
 
-            dataGridView_GlobalVariable.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(250, 250, 250);
-            dataGridView_GlobalVariable.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(31, 35, 41);
             dataGridView_GlobalVariable.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridView_GlobalVariable.DefaultCellStyle.SelectionBackColor = Color.FromArgb(230, 244, 255);
-            dataGridView_GlobalVariable.DefaultCellStyle.SelectionForeColor = Color.FromArgb(22, 119, 255);
             dataGridView_GlobalVariable.DefaultCellStyle.Font = Font;
 
             dataGridView_GlobalVariable.Columns.Add(new DataGridViewTextBoxColumn
@@ -1996,7 +1978,7 @@ namespace Mef_VisionFrame
             if (l_GlobalVariable != null)
             {
                 BindGrid(dataGridView_GlobalVariable, BuildTable_GlobalVariableitem(l_GlobalVariable),
-                    () => ApplyATParameterVisibility());
+                    () => ApplyGlobalVariableVisibility());
             }
         }
 
@@ -2006,11 +1988,18 @@ namespace Mef_VisionFrame
             "AtLftCol1", "AtLftCol2", "AtTopRow1", "AtBotRow2", "AtWidth",
         };
 
+        /// <summary>五金尺寸相机在界面隐藏的定位基准点变量；只隐藏、不删数据，流程仍按原值读取。</summary>
+        private static readonly HashSet<string> 五金隐藏参数名 = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "CamBaseCol", "CamBaseRow",
+        };
+
         /// <summary>
-        /// 按 `带AT` 控制 AT 参数行的显示。只隐藏、不删数据：
+        /// 按 `带AT` 与机型控制全局变量行的显示。只隐藏、不删数据：
         /// 保存按行索引写回（GetBuildTable_GlobalVariableitem），过滤数据源会让后面的值写到错误的变量上。
+        /// 五金隐藏尺寸相机定位基准点（CamBaseCol/CamBaseRow），激光照常显示。
         /// </summary>
-        private void ApplyATParameterVisibility(bool? isAT = null)
+        private void ApplyGlobalVariableVisibility(bool? isAT = null)
         {
             bool showAT = isAT ?? (VM.M_CraftParam != null && VM.M_CraftParam.IsAT);
             bool lockTopology = RecipeHotApply.IsRollActive();
@@ -2026,15 +2015,20 @@ namespace Mef_VisionFrame
                         ? "极耳在左侧决定流程结构，运行中或暂停期间禁止修改，请先结束当前膜卷。"
                         : string.Empty;
                 }
-                if (!AT参数名.Contains(name)) continue;
-                row.Visible = showAT;
+                if (AT参数名.Contains(name))
+                {
+                    row.Visible = showAT;
+                    continue;
+                }
+                if (五金隐藏参数名.Contains(name))
+                    row.Visible = !supportsReviewCraft;
             }
         }
 
         /// <summary>数据源绑定完成后应用行可见性（绑定前 Rows 为空）。</summary>
         private void GlobalVariable_DataBindingComplete(object sender, DataGridViewBindingCompleteEventArgs e)
         {
-            ApplyATParameterVisibility();
+            ApplyGlobalVariableVisibility();
         }
 
         /// <summary>`带AT` 单元格改动时即时切换，保存前也能看到隐藏效果。</summary>
@@ -2045,7 +2039,7 @@ namespace Mef_VisionFrame
             if (Convert.ToString(row.Cells[1].Value) != "带AT") return;
 
             bool isAT = Convert.ToString(row.Cells["Value"].Value).ToTryBool(false);
-            ApplyATParameterVisibility(isAT);
+            ApplyGlobalVariableVisibility(isAT);
         }
 
         /// <summary>布尔全局变量只允许 1（启用）或 0（禁用），阻止 true/false。</summary>
@@ -2101,11 +2095,7 @@ namespace Mef_VisionFrame
             dataGridView.Columns.Clear();
             dataGridView.AutoGenerateColumns = false;
 
-            dataGridView.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(250, 250, 250);
-            dataGridView.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(31, 35, 41);
             dataGridView.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridView.DefaultCellStyle.SelectionBackColor = Color.FromArgb(230, 244, 255);
-            dataGridView.DefaultCellStyle.SelectionForeColor = Color.FromArgb(22, 119, 255);
             dataGridView.DefaultCellStyle.Font = Font;
 
             dataGridView.Columns.Add(new DataGridViewTextBoxColumn

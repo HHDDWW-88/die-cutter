@@ -45,15 +45,10 @@ namespace Plugin.BatchDefectCoat.Controls
 
         // -------------------- 预定义画刷（深色主题）--------------------
         /// <summary>控件边框画刷。</summary>
-        private static readonly Brush BorderBrushValue = new SolidColorBrush(Color.FromRgb(43, 120, 146));   // 边框
         /// <summary>上下步进按钮背景画刷。</summary>
-        private static readonly Brush ButtonBrushValue = new SolidColorBrush(Color.FromRgb(18, 48, 68));   // 按钮背景
         /// <summary>数值文本前景画刷。</summary>
-        private static readonly Brush TextBrushValue = new SolidColorBrush(Color.FromRgb(234, 251, 255));  // 文本颜色
         /// <summary>上下箭头图标画刷。</summary>
-        private static readonly Brush IconBrushValue = new SolidColorBrush(Color.FromRgb(191, 234, 255));  // 箭头颜色
         /// <summary>控件整体背景画刷。</summary>
-        private static readonly Brush BackgroundBrushValue = new SolidColorBrush(Color.FromRgb(7, 17, 28)); // 整体背景
 
         // -------------------- 内部控件与状态 --------------------
         /// <summary>内部文本框，负责显示和编辑数值。</summary>
@@ -79,7 +74,6 @@ namespace Plugin.BatchDefectCoat.Controls
             // 根布局：两列（左侧文本框，右侧按钮面板）
             Grid root = new Grid
             {
-                Background = BackgroundBrushValue,
                 SnapsToDevicePixels = true,
                 UseLayoutRounding = true
             };
@@ -89,23 +83,22 @@ namespace Plugin.BatchDefectCoat.Controls
             // 外层圆角边框（模拟 WinForms FixedSingle 风格，但带圆角）
             Border border = new Border
             {
-                BorderBrush = BorderBrushValue,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(2),
-                Background = BackgroundBrushValue,
                 SnapsToDevicePixels = true,
                 UseLayoutRounding = true
             };
             Grid.SetColumnSpan(border, 2);       // 边框覆盖两列，形成整体外框
             root.Children.Add(border);
+            root.SetResourceReference(Panel.BackgroundProperty, "Surface.Canvas");
+            border.SetResourceReference(Border.BorderBrushProperty, "Line.Normal");
+            border.SetResourceReference(Border.BackgroundProperty, "Surface.Canvas");
 
             // 数值输入框
             textBox = new TextBox
             {
                 BorderThickness = new Thickness(0),            // 去掉自带边框，用外层 Border 统一绘制
                 Background = Brushes.Transparent,
-                Foreground = TextBrushValue,
-                CaretBrush = new SolidColorBrush(Color.FromRgb(37, 217, 255)),
                 Padding = new Thickness(6, 1, 4, 1),
                 HorizontalContentAlignment = HorizontalAlignment.Right,   // 数字右对齐
                 VerticalContentAlignment = VerticalAlignment.Center,
@@ -122,6 +115,8 @@ namespace Plugin.BatchDefectCoat.Controls
             DataObject.AddPastingHandler(textBox, OnPaste);     // 拦截粘贴内容
             Grid.SetColumn(textBox, 0);
             root.Children.Add(textBox);
+            textBox.SetResourceReference(Control.ForegroundProperty, "Text.Primary");
+            textBox.SetResourceReference(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "Accent.Primary");
 
             // 右侧按钮面板（上下等分）
             Grid buttonPanel = new Grid
@@ -219,11 +214,14 @@ namespace Plugin.BatchDefectCoat.Controls
         /// </summary>
         private static Button CreateStepButton(bool up)
         {
-            return new Button
+            Button button = new Button
             {
                 Style = CreateStepButtonStyle(),
                 Content = CreateArrowIcon(up)
             };
+            button.SetResourceReference(Control.BorderBrushProperty, "Line.Normal");
+            button.SetResourceReference(Control.BackgroundProperty, "Button.Background");
+            return button;
         }
 
         /// <summary>
@@ -235,8 +233,6 @@ namespace Plugin.BatchDefectCoat.Controls
             style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
             style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0)));
             style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1, 0, 0, 0))); // 只显示左边分割线
-            style.Setters.Add(new Setter(Control.BorderBrushProperty, BorderBrushValue));
-            style.Setters.Add(new Setter(Control.BackgroundProperty, ButtonBrushValue));
             style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Center));
             style.Setters.Add(new Setter(Control.VerticalContentAlignmentProperty, VerticalAlignment.Center));
             style.Setters.Add(new Setter(Control.FocusableProperty, false));      // 不让按钮获取焦点，保持焦点在 TextBox
@@ -267,8 +263,7 @@ namespace Plugin.BatchDefectCoat.Controls
                 Height = 6,
                 // 上箭头：顶点在上，下箭头：顶点在下
                 Data = Geometry.Parse(up ? "M 0 6 L 5 0 L 10 6 Z" : "M 0 0 L 10 0 L 5 6 Z"),
-                Fill = IconBrushValue,
-                Stretch = Stretch.Fill,
+                    Stretch = Stretch.Fill,
                 StrokeThickness = 0,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -276,6 +271,7 @@ namespace Plugin.BatchDefectCoat.Controls
                 UseLayoutRounding = true
             };
             host.Children.Add(icon);
+            icon.SetResourceReference(Shape.FillProperty, "Text.Primary");
             return host;
         }
 

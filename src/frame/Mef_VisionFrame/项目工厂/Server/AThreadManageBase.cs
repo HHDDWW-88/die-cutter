@@ -39,9 +39,13 @@ namespace Mef_VisionFrame
             thd_StopAlarm.PerformWork -= StopAlarm;
             thd_StopAlarm.PerformWork += StopAlarm;
 
-            thd_LightControl.Start(500, "ThdLightControl");
-            thd_LightControl.PerformWork -= LightControl;
-            thd_LightControl.PerformWork += LightControl;
+            // 不需要光源的机型（五金）不启动光源控制线程
+            if (Project.Instance.UsesLight)
+            {
+                thd_LightControl.Start(500, "ThdLightControl");
+                thd_LightControl.PerformWork -= LightControl;
+                thd_LightControl.PerformWork += LightControl;
+            }
 
             //thd_SimLoadImage.Start(300, "ThdSimLoadImage");
             //thd_SimLoadImage.PerformWork -= SimLoadImage;

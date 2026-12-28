@@ -44,12 +44,10 @@ namespace Mef_VisionFrame
             MinimumSize = new Size(420, 200);
             TopMost = false;
             ShowInTaskbar = true;
-            BackColor = Color.White;
 
             _caption = new Label
             {
                 Text = request.Title,
-                ForeColor = Color.Firebrick,
                 Font = new Font("Microsoft YaHei", 12F, FontStyle.Bold),
                 AutoSize = false,
                 Dock = DockStyle.Top,
@@ -66,7 +64,6 @@ namespace Mef_VisionFrame
                 BorderStyle = BorderStyle.None,
                 Dock = DockStyle.Fill,
                 Font = new Font("Microsoft YaHei", 9.5F),
-                BackColor = Color.White,
                 TabStop = true,
             };
 
@@ -77,7 +74,6 @@ namespace Mef_VisionFrame
                 FlowDirection = FlowDirection.RightToLeft,
                 WrapContents = false,
                 Padding = new Padding(8, 8, 8, 8),
-                BackColor = Color.White,
             };
 
             Button ok = new Button
@@ -113,6 +109,7 @@ namespace Mef_VisionFrame
 
             FormClosed += (s, e) =>
             {
+                Frame_UI.ThemeService.ThemeChanged -= OnThemeChanged;
                 lock (_sync) { _open.Remove(_key); }
 
                 // 用户关窗只算确认：Once/Throttled 仍在原故障周期内保持抑制；
@@ -121,6 +118,18 @@ namespace Mef_VisionFrame
                     AlertCenter.Acknowledge(_request.Key);
             };
 
+            // 统一主题：窗体与控件颜色由 WinFormsThemeApplier 按令牌下发
+            Frame_Core.FormStylingHook.Style(this);
+
+            // 主题切换时应用器会把标题文字刷回主文字色，这里补回优先级配色
+            Frame_UI.ThemeService.ThemeChanged += OnThemeChanged;
+
+            UpdatePriorityStyle();
+        }
+
+        private void OnThemeChanged(object sender, Frame_UI.UiTokens tokens)
+        {
+            if (IsDisposed) return;
             UpdatePriorityStyle();
         }
 
@@ -276,13 +285,13 @@ namespace Mef_VisionFrame
             {
                 case AlertPriority.Critical:
                 case AlertPriority.Error:
-                    _caption.ForeColor = Color.Firebrick;
+                    _caption.ForeColor = Frame_UI.WinForms.ColorBridge.StateFail;
                     break;
                 case AlertPriority.Warning:
-                    _caption.ForeColor = Color.DarkOrange;
+                    _caption.ForeColor = Frame_UI.WinForms.ColorBridge.StateWarn;
                     break;
                 default:
-                    _caption.ForeColor = Color.DimGray;
+                    _caption.ForeColor = Frame_UI.WinForms.ColorBridge.TextSecondary;
                     break;
             }
         }
