@@ -666,7 +666,7 @@ namespace Mef_VisionFrame
             finally
             {
                 // 图必须交付或释放：判定/落盘异常时跳过这里，EA 图会逐帧泄漏
-                DeliverImage(camIndex, window, "EA图", Data.Cams[camIndex].EaShow, 图像流.EA图);
+                DeliverImage(camIndex, window, "EA图", Data.Cams[camIndex].EaShow, 图像流.EA图, product.productDataResult?.highestPriorityNgDefect?.T_Name, product.productDataResult?.reviewDefectNames?.FirstOrDefault());
             }
         }
 
@@ -724,7 +724,7 @@ namespace Mef_VisionFrame
         /// 线扫相机在配置里关掉了"显示原图"（IsShow=false），但大图/EA 图是开的。
         /// 统一取原图参数会让大图和 EA 图被判定为"只存不显"，界面永远是黑的。
         /// </summary>
-        private void DeliverImage(int camIndex, ShowHalconWindow window, string subDir, ImageQueueData showQueue, 图像流 flow = 图像流.原图)
+        private void DeliverImage(int camIndex, ShowHalconWindow window, string subDir, ImageQueueData showQueue, 图像流 flow = 图像流.原图, string defectName = null, string reviewName = null)
         {
             if (window == null) return;
             if (camIndex < 0 || camIndex >= Data.Cams.Length)
@@ -862,7 +862,7 @@ namespace Mef_VisionFrame
                 fileName = ImageStorageLayout.BuildImageFileName(
                     window.m_nImageFrameID, window.m_nProductID, stream, verdict, sampledForName, now);
                 screenshotFileName = ImageStorageLayout.BuildScreenshotFileName(
-                    window.m_nImageFrameID, window.m_nProductID, stream, verdict, sampledForName, now);
+                    window.m_nImageFrameID, window.m_nProductID, stream, verdict, sampledForName, now, defectName, reviewName);
 
                 // GuardPathLength 按带扩展名的完整路径估算；Halcon 落盘时会自动补扩展名
                 fileName = Path.GetFileNameWithoutExtension(

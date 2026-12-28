@@ -5,6 +5,7 @@ using HalconDotNet;
 using LogTool;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 
 namespace Mef_VisionFrame
@@ -352,7 +353,7 @@ namespace Mef_VisionFrame
                 // 放在 finally 里，非等待路 return 之后也照样出图。
                 HOperatorSet.CountSeconds(out product.detectionTime.Data_EndTime);
                 WriteDetectionTime(camIndex, 0, window, product.detectionTime);
-                DeliverImage(camIndex, window, "原图", Data.Cams[camIndex].MainShow);
+                DeliverImage(camIndex, window, "原图", Data.Cams[camIndex].MainShow, 图像流.原图, product.productDataResult?.highestPriorityNgDefect?.T_Name, product.productDataResult?.sizeInfos?.FirstOrDefault(s => s.IsReview)?.Name);
             }
         }
 

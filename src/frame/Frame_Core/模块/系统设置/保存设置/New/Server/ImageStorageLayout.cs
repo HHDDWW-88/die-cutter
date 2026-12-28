@@ -197,14 +197,32 @@ namespace Frame_Core
                 time.ToString("yyyyMMdd-HHmmss-fff"));
         }
 
-        /// <summary>截图的文件名：同判定目录，加“_渲染图”后缀。</summary>
+        /// <summary>
+        /// 截图的文件名：非 NG/待检加“_渲染图”后缀；NG 用最高优先级缺陷分类名、
+        /// 待检用第一个待检分类名结尾，分类名缺失分别兜底“_NG”“_待检”。
+        /// </summary>
         public static string BuildScreenshotFileName(long frameId, long productId, ImageStream stream,
-            ImageVerdict verdict, bool sampled, DateTime time)
+            ImageVerdict verdict, bool sampled, DateTime time, string defectName = null, string reviewName = null)
         {
+            string stamp = time.ToString("yyyyMMdd-HHmmss-fff");
+            if (verdict == ImageVerdict.NG)
+            {
+                // NG：后缀取缺陷分类名，取不到兜底 _NG；片号/流/抽样标记不进文件名
+                string category = string.IsNullOrWhiteSpace(defectName)
+                    ? "NG"
+                    : SanitizeToken(defectName, 24);
+                return string.Format("{0:D8}_{1}_{2}", frameId, stamp, category);
+            }
+            if (verdict == ImageVerdict.待检)
+            {
+                // 待检：后缀取第一个待检分类名，取不到兜底 _待检
+                string category = string.IsNullOrWhiteSpace(reviewName)
+                    ? "待检"
+                    : SanitizeToken(reviewName, 24);
+                return string.Format("{0:D8}_{1}_{2}", frameId, stamp, category);
+            }
             // 帧号_时间_渲染图；片号/流/判定/抽样标记不进文件名
-            return string.Format("{0:D8}_{1}_渲染图",
-                frameId,
-                time.ToString("yyyyMMdd-HHmmss-fff"));
+            return string.Format("{0:D8}_{1}_渲染图", frameId, stamp);
         }
 
         /// <summary>缺陷小图文件名，插件和分类进文件名，避免再建两层目录。</summary>
