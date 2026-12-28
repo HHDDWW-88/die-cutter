@@ -28,11 +28,14 @@ namespace Mef_VisionFrame
             try
             {
                 Process current = Process.GetCurrentProcess();
+                // 必须走 ShellExecute：.NET Framework 的 UseShellExecute=false 走 CreateProcess 会继承
+                // 父进程全部可继承句柄；仿真 PLC 的 9600 监听 socket 会被带入引导进程和新进程，
+                // 旧进程退出后端口仍被占用，切回仿真时体检报端口 9600 已被占用。
                 var psi = new ProcessStartInfo
                 {
                     FileName = Application.ExecutablePath,
                     WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory,
-                    UseShellExecute = false,
+                    UseShellExecute = true,
                     Arguments = RelaunchArg + " " + current.Id
                 };
                 Process.Start(psi);
@@ -90,11 +93,12 @@ namespace Mef_VisionFrame
                     return;
                 }
 
+                // 同上：避免继承句柄，保证新进程不会带着旧进程的 socket 启动。
                 var psi = new ProcessStartInfo
                 {
                     FileName = Application.ExecutablePath,
                     WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory,
-                    UseShellExecute = false,
+                    UseShellExecute = true,
                     Arguments = "--restart"
                 };
                 Process.Start(psi);
