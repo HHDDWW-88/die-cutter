@@ -1,7 +1,9 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "VCVARS=C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
+set "VCVARS=D:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
+if not exist "%VCVARS%" set "VCVARS=C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
+if not exist "%VCVARS%" set "VCVARS=D:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
 if not exist "%VCVARS%" set "VCVARS=C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
 if not exist "%VCVARS%" set "VCVARS=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
 if not exist "%VCVARS%" goto novc
@@ -17,5 +19,6 @@ echo Built bin\x64\FastDefectCoatAlgo.dll
 endlocal
 exit /b 0
 :novc
-echo [error] vcvars64.bat not found
-exit /b 1
+echo [skip] MSVC toolchain (vcvars64.bat) not found, skip native dll build, use managed fallback.
+endlocal
+exit /b 0

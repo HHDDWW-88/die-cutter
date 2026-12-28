@@ -35,7 +35,7 @@
     <Reference Include="System.Drawing" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="..\..\plugin\Plugin.FastDefectCoat\Native\bin\x64\FastDefectCoatAlgo.dll">
+    <Content Include="..\..\plugin\Plugin.FastDefectCoat\Native\bin\x64\FastDefectCoatAlgo.dll" Condition="Exists('..\..\plugin\Plugin.FastDefectCoat\Native\bin\x64\FastDefectCoatAlgo.dll')">
       <Link>FastDefectCoatAlgo.dll</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

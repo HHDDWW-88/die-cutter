@@ -261,9 +261,10 @@
     <WriteLinesToFile File="$(IntermediateOutputPath)$(CleanFile)" Lines="@(_FdCleanFileLines)" Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
   <Target Name="BuildFastDefectAlgoNativeDll" BeforeTargets="CopyFastDefectAlgoNativeDll"
+          Condition="Exists('D:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat') Or Exists('C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat') Or Exists('D:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat') Or Exists('C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat') Or Exists('C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat')"
           Inputs="Native\GrayAnomalyCore.cpp;Native\build_native.bat"
           Outputs="Native\bin\x64\FastDefectCoatAlgo.dll">
-    <!-- C++ 原生算法改动后自动重编；未改动时 MSBuild 按 Inputs/Outputs 自动跳过。 -->
+    <!-- 仅在本机检测到 MSVC C++ 工具链(vcvars64.bat)时才重编原生 DLL；无工具链时跳过，运行期走托管回退。 -->
     <Message Importance="high" Text="Building native FastDefectCoatAlgo.dll from Native\GrayAnomalyCore.cpp..." />
     <Exec Command="call &quot;$(MSBuildProjectDirectory)\Native\build_native.bat&quot;" />
   </Target>
