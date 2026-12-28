@@ -27,6 +27,7 @@ namespace Plugin.EdgeDetection.ViewModels
         private readonly IEdgeDetectionEngine engine;
         private ParamsEdgeDetection frameParams;
         private EdgeDetectionParams parameters;
+        private HObject uiOwnedImage;
         private EdgeDetectionResult lastResult;
         private RoiParamViewModel selectedMaskRoi;
         private BlobRegionFeature selectedRegion;
@@ -222,15 +223,18 @@ namespace Plugin.EdgeDetection.ViewModels
         }
 
         /// <summary>
-        /// 加载图像到 ParamsEdgeDetection.ho_Image。
-        /// 注意：这里不释放旧 ho_Image，旧图像生命周期由流程框架统一管理。
+        /// 加载测试图像到 ParamsEdgeDetection.ho_Image。
+        /// 只释放界面自己加载并持有的上一张测试图；上游流程赋入的 ho_Image 生命周期不归界面管理。
         /// </summary>
         public void LoadImageToFrameParams(string path)
         {
             if (frameParams == null) return;
             HOperatorSet.ReadImage(out HObject image, path);
-            frameParams.ho_Image?.Dispose();
+            HObject previousUiImage = uiOwnedImage;
             frameParams.ho_Image = image;
+            uiOwnedImage = image;
+            if (previousUiImage != null && !ReferenceEquals(previousUiImage, image) && previousUiImage.IsInitialized())
+                previousUiImage.Dispose();
             UpdateImageInfo(Path.GetFileName(path));
             OnPropertyChanged(nameof(Image));
         }
@@ -258,6 +262,7 @@ namespace Plugin.EdgeDetection.ViewModels
                     Results.Add(new BlobRegionFeature
                     {
                         Index = item.m_nIndex,
+                        DefectKind = item.m_nDefectKind,
                         Area = item.m_fArea,
                         Row = item.m_fCenterRow,
                         Col = item.m_fCenterCol,
@@ -299,12 +304,21 @@ namespace Plugin.EdgeDetection.ViewModels
         }
 
         /// <summary>
-        /// 释放界面私有资源。这里只释放算法临时结果，不释放 frameParams.ho_Image。
+        /// 释放界面私有资源：算法临时结果与界面自己加载的测试图。
+        /// 上游流程传入的 frameParams.ho_Image 不在这里释放。
         /// </summary>
         public void ReleaseViewResources()
         {
             lastResult?.Dispose();
             lastResult = null;
+            if (uiOwnedImage != null)
+            {
+                if (frameParams != null && ReferenceEquals(frameParams.ho_Image, uiOwnedImage))
+                    frameParams.ho_Image = null;
+                if (uiOwnedImage.IsInitialized())
+                    uiOwnedImage.Dispose();
+                uiOwnedImage = null;
+            }
         }
 
         /// <summary>刷新位置跟随的基准点来源与状态（只读展示）。</summary>

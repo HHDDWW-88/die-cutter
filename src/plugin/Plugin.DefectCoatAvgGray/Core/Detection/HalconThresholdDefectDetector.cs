@@ -183,7 +183,7 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
                     pixelToMmH,
                     pixelToMmV,
                     areaScale,
-                    request);
+                    request.ReferenceGray);
 
                 result.Success = true;
                 result.Message = result.Candidates.Count == 0 ? "未检测到缺陷" : "检测完成";
@@ -227,7 +227,7 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
             double pixelToMmH,
             double pixelToMmV,
             double areaScale,
-            DefectDetectRequest request)
+            int referenceGray)
         {
             HOperatorSet.CountObj(selected, out HTuple count);
 
@@ -287,7 +287,7 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
                         HeightPx = heightPx,
                         PixelToMmH = pixelToMmH,
                         PixelToMmV = pixelToMmV,
-                        ReferenceGray = request.ReferenceGray
+                        ReferenceGray = referenceGray
                     };
 
                     WriteBaseFeatures(candidate, areaMm, area.D, length, shortSide, height, width, heightPx, widthPx, mean.D, row.D, col.D, polarity);
@@ -353,28 +353,56 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
         /// </summary>
         private static int ResolveUsedGray(HObject gray, HObject roi, DefectDetectRequest request, DefectDetectResult result)
         {
+            int standardGray = ClampGray(request.StandardGray);
+            int lowerLimit = Math.Min(ClampGray(request.GrayLowerLimit), ClampGray(request.GrayUpperLimit));
+            int upperLimit = Math.Max(ClampGray(request.GrayLowerLimit), ClampGray(request.GrayUpperLimit));
             int average = request.AverageGray;
+            bool measured = false;
             double allMeanGray = 0.0;
+
             if (HasObject(gray))
             {
-                double modePeak = ComputeModePeakMeanGray(gray, roi, request.GrayTrimPercent, out allMeanGray);
-                average = (int)Math.Round(modePeak);
-                result.DebugLogs.Add(string.Format("众数峰区域均值={0:F1}（全域均值={1:F1}，剔除比例={2}%）", modePeak, allMeanGray, request.GrayTrimPercent));
+                if (TryComputeModePeakMeanGray(gray, roi, request.GrayTrimPercent, out double modePeak, out allMeanGray)
+                    && modePeak > 0)
+                {
+                    average = (int)Math.Round(modePeak);
+                    measured = true;
+                    result.DebugLogs.Add(string.Format("众数峰区域均值={0:F1}（全域均值={1:F1}，剔除比例={2}%）", modePeak, allMeanGray, request.GrayTrimPercent));
+                }
+                else
+                {
+                    result.DebugLogs.Add(string.Format("未获取到有效平均灰度（ROI为空或灰度直方图失败），回退标准灰度={0}", standardGray));
+                }
             }
 
-            int used = average;
-            if (used > request.GrayUpperLimit || used < request.GrayLowerLimit)
+            int used;
+            if (!measured)
             {
-                used = request.StandardGray;
-                result.DebugLogs.Add(string.Format("平均灰度={0} 越出 [{1},{2}]，回退标准灰度={3}", average, request.GrayLowerLimit, request.GrayUpperLimit, request.StandardGray));
+                // 测量失败不能把 0 当成合法平均灰度，阈值基准回退标准灰度，同时保留输入平均灰度不被清零
+                used = standardGray;
+            }
+            else if (average > upperLimit || average < lowerLimit)
+            {
+                used = standardGray;
+                result.DebugLogs.Add(string.Format("平均灰度={0} 越出 [{1},{2}]，回退标准灰度={3}", average, lowerLimit, upperLimit, standardGray));
+            }
+            else
+            {
+                used = average;
             }
 
-            request.AverageGray = average;
+            if (measured && average != request.AverageGray)
+                request.AverageGray = average;
             request.ReferenceGray = used;
-            result.AverageGray = average;
+            result.AverageGray = measured ? average : request.AverageGray;
             result.UsedGray = used;
             result.ReferenceGray = used;
             return used;
+        }
+
+        private static int ClampGray(int value)
+        {
+            return value < 0 ? 0 : (value > 255 ? 255 : value);
         }
 
         /// <summary>
@@ -385,11 +413,12 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
         /// <param name="roi">检测 ROI 域，为空时使用整图域</param>
         /// <param name="trimPercent">两侧各剔除的极端灰度像素占比(%)，0 表示不剔除</param>
         /// <param name="allMean">输出全域 Intensity 均值（对照与兜底）</param>
-        private static double ComputeModePeakMeanGray(HObject gray, HObject roi, int trimPercent, out double allMean)
+        private static bool TryComputeModePeakMeanGray(HObject gray, HObject roi, int trimPercent, out double modePeak, out double allMean)
         {
+            modePeak = 0.0;
             allMean = 0.0;
             HObject region = HasObject(roi) ? roi : gray;
-            if (!HasObject(gray) || !HasObject(region)) return 0.0;
+            if (!HasObject(gray) || !HasObject(region)) return false;
 
             // 全域均值：兜底与对照
             double allFallback;
@@ -400,7 +429,7 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
             }
             catch
             {
-                return 0.0;
+                return false;
             }
             allMean = allFallback;
 
@@ -408,7 +437,12 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
             {
                 HOperatorSet.GrayHisto(region, gray, out HTuple absHisto, out HTuple _);
                 int levels = absHisto.TupleLength();
-                if (levels <= 1) return allFallback;
+                if (levels <= 0) return false;
+                if (levels == 1)
+                {
+                    modePeak = allFallback;
+                    return allFallback > 0;
+                }
 
                 double[] hist = new double[levels];
                 double total = 0.0;
@@ -417,7 +451,7 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
                     hist[g] = absHisto[g].D;
                     total += hist[g];
                 }
-                if (total <= 0) return allFallback;
+                if (total <= 0) return false;
 
                 // 众数峰：直方图最高灰度级
                 int modeG = 0;
@@ -439,7 +473,8 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
                 {
                     double weighted = 0.0;
                     for (int g = 0; g < levels; g++) weighted += g * hist[g];
-                    return total > 0 ? weighted / total : allFallback;
+                    modePeak = total > 0 ? weighted / total : allFallback;
+                    return true;
                 }
 
                 // 双指针从众数峰向两侧收拢，取累计达到主体占比的最集中区间
@@ -455,12 +490,13 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
 
                 double bandSum = 0.0, bandWeight = 0.0;
                 for (int g = l; g <= r; g++) { bandSum += g * hist[g]; bandWeight += hist[g]; }
-                if (bandWeight <= 0) return allFallback;
-                return bandSum / bandWeight;
+                if (bandWeight <= 0) return false;
+                modePeak = bandSum / bandWeight;
+                return true;
             }
             catch
             {
-                return allFallback;
+                return false;
             }
         }
 
@@ -544,6 +580,11 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
             totalResult.PixelToMmH = request.PixelToMmH <= 0 ? 1 : request.PixelToMmH;
             totalResult.PixelToMmV = request.PixelToMmV <= 0 ? 1 : request.PixelToMmV;
             totalResult.ReferenceGray = request.ReferenceGray;
+            totalResult.AverageGray = request.AverageGray;
+            totalResult.UsedGray = request.ReferenceGray;
+            double grayWeightSum = 0.0;
+            double averageWeightedSum = 0.0;
+            double usedWeightedSum = 0.0;
 
             try
             {
@@ -571,7 +612,13 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
                     DefectDetectResult oneResult = DetectSingleRegion(gray, partitionRequest, transformer, partitionRoi, false);
                     rawResults.Add(oneResult);
                     totalCandidateCount += oneResult.CandidateCount;
-                    AppendPartitionRawResult(totalResult, oneResult);
+                    AppendPartitionRawResult(totalResult, oneResult, partition.Index);
+
+                    // 总计平均灰度按分区长度加权，代表整个检测 ROI 的灰度基准；候选仍按各自分区使用灰度
+                    double partitionWeight = Math.Max(1.0, partition.Length);
+                    grayWeightSum += partitionWeight;
+                    averageWeightedSum += oneResult.AverageGray * partitionWeight;
+                    usedWeightedSum += oneResult.ReferenceGray * partitionWeight;
 
                     totalResult.DebugLogs.Add(string.Format(
                         "分区#{0}：长度={1:F2}px，中心Row={2:F2}，中心Col={3:F2}，候选数={4}",
@@ -583,6 +630,13 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
                 }
 
                 totalResult.CandidateCount = totalCandidateCount;
+                if (grayWeightSum > 0)
+                {
+                    totalResult.AverageGray = (int)Math.Round(averageWeightedSum / grayWeightSum);
+                    int totalUsedGray = (int)Math.Round(usedWeightedSum / grayWeightSum);
+                    totalResult.UsedGray = totalUsedGray;
+                    totalResult.ReferenceGray = totalUsedGray;
+                }
 
                 // 所有分区都检测完成后，再按总候选数判断硬上限。
                 // 超限时直接使用各分区已经合并好的亮暗区域，不回头逐个构造候选，也不逐个 Union 候选 Region。
@@ -600,7 +654,7 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
                         oneResult.PixelToMmH,
                         oneResult.PixelToMmV,
                         oneResult.PixelToMmH * oneResult.PixelToMmV,
-                        request);
+                        oneResult.ReferenceGray);
                 }
 
                 for (int i = 0; i < totalResult.Candidates.Count; i++)
@@ -887,7 +941,7 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
                 // 不在这里裁 NG 小图，不生成候选对象，等待所有分区总数判断通过后再统一 AppendCandidates。
                 result.OverflowRegion = closed.CopyObj(1, -1);
                 if (appendCandidates)
-                    AppendCandidates(result, selected, dark, light, scaledGray, pixelToMmH, pixelToMmV, areaScale, request);
+                    AppendCandidates(result, selected, dark, light, scaledGray, pixelToMmH, pixelToMmV, areaScale, request.ReferenceGray);
 
                 return result;
             }
@@ -912,11 +966,21 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
         /// 将一个分区 raw 检测结果合并到总结果。
         /// 这里只合并区域、日志和候选数量，不复制候选对象，因为候选对象要等总数超限判断后再生成。
         /// </summary>
-        private static void AppendPartitionRawResult(DefectDetectResult total, DefectDetectResult one)
+        private static void AppendPartitionRawResult(DefectDetectResult total, DefectDetectResult one, int partitionIndex)
         {
             if (one == null) return;
             foreach (string log in one.DebugLogs)
                 total.DebugLogs.Add(log);
+
+            total.PartitionGrays.Add(new DefectPartitionGrayResult
+            {
+                PartitionIndex = partitionIndex,
+                AverageGray = one.AverageGray,
+                UsedGray = one.UsedGray,
+                ReferenceGray = one.ReferenceGray
+            });
+            if (string.IsNullOrEmpty(total.PreprocessInfo) && !string.IsNullOrEmpty(one.PreprocessInfo))
+                total.PreprocessInfo = one.PreprocessInfo;
 
             HObject resultRegion = total.ResultRegion;
             AppendRegion(ref resultRegion, one.ResultRegion);

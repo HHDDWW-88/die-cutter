@@ -19,7 +19,7 @@ namespace Plugin.DefectCoatAvgGray.Models
     /// Demo 里由 DefectCoatViewModel 持有；后续集成到宿主时可按 Plugin.MeasureLine 的方式由宿主创建、InitObj、ExecuteObj、SaveParams。
     /// </summary>
     [Category("缺陷检测")]
-    [DisplayName("涂布检测平均灰度检")]
+    [DisplayName("涂布平均灰度检测")]
     [Export("DefectCoatAvgGrayObj", typeof(IPlugin))]
     [PartCreationPolicy(CreationPolicy.NonShared)]
     [Serializable]
@@ -453,6 +453,7 @@ namespace Plugin.DefectCoatAvgGray.Models
         {
             if (runResult == null || runResult.DetectResult == null) return;
             DefectDetectResult detect = runResult.DetectResult;
+            BackfillAverageGray(detect);
             Params.PreprocessInfo = detect.PreprocessInfo ?? "预处理：--";
             Params.ho_PreprocessImage = CopyHObject(detect.PreprocessImage);
             Params.ho_DarkRegion = CopyHObject(detect.DarkRegion);
@@ -465,6 +466,30 @@ namespace Plugin.DefectCoatAvgGray.Models
                 Params.NgResults.Add(CloneResult(item));
 
             BuildClassifiedDisplayRegions(Params.NgResults);
+        }
+
+        /// <summary>
+        /// 检测成功时回填平均灰度：全局 AverageGray 供界面与本模块参考，分区结果按 Index 写回分区参数。
+        /// 检测失败保持原参数，避免把默认 0 写回覆盖已有标定值。
+        /// </summary>
+        private void BackfillAverageGray(DefectDetectResult detect)
+        {
+            if (detect == null || !detect.Success) return;
+            if (Params == null) return;
+            Params.AverageGray = detect.AverageGray;
+            if (detect.PartitionGrays == null || detect.PartitionGrays.Count == 0 || Params.Partitions == null) return;
+            foreach (DefectPartitionGrayResult gray in detect.PartitionGrays)
+            {
+                if (gray == null) continue;
+                foreach (CoatPartitionParam partition in Params.Partitions)
+                {
+                    if (partition != null && partition.Index == gray.PartitionIndex)
+                    {
+                        partition.AverageGray = gray.AverageGray;
+                        break;
+                    }
+                }
+            }
         }
 
         /// <summary>

@@ -33,6 +33,7 @@ namespace Plugin.EdgeDetection.WPFArchitecture
         private HObject selectedRegion;
         private bool switchingRoi;
         private bool viewDisposed;
+        private bool localRunAwaitingCallback;
 
         public EdgeDetectionObj PluginObject { get; private set; }
         public PluginParamsBase PluginParams { get; private set; }
@@ -85,13 +86,23 @@ namespace Plugin.EdgeDetection.WPFArchitecture
             try
             {
                 BeforeRun();
-                success = PluginObject != null ? PluginObject.ExecuteObj() : RunLocalOnly();
+                if (PluginObject != null && PluginParams is ParamsEdgeDetection)
+                {
+                    // 页面内部执行会同步触发宿主回调（Dispatcher 异步进入），这里标记后由回调跳过重复刷新
+                    localRunAwaitingCallback = true;
+                    success = PluginObject.ExecuteObj();
+                }
+                else
+                {
+                    success = PluginObject != null ? PluginObject.ExecuteObj() : RunLocalOnly();
+                }
                 watch.Stop();
                 actionResult = BuildRunResult(success, watch.ElapsedMilliseconds);
             }
             catch (Exception ex)
             {
                 if (watch.IsRunning) watch.Stop();
+                localRunAwaitingCallback = false;
                 ParamsEdgeDetection p = PluginParams as ParamsEdgeDetection;
                 if (p != null)
                 {
@@ -308,7 +319,9 @@ namespace Plugin.EdgeDetection.WPFArchitecture
                 return;
             }
             loaded.ho_Image = p.ho_Image;
+            p.ho_Image = null; // 输入图所有权交给新参数对象
             loaded.filePath = p.filePath;
+            EdgeDetectionParamsMapper.ReleaseOutputHObjects(p);
             if (PluginObject != null) PluginObject.SetParams(loaded);
             PluginParams = loaded;
             vm.BindFrameParams(loaded);
@@ -468,7 +481,7 @@ namespace Plugin.EdgeDetection.WPFArchitecture
             if (roi == null || !roi.Enabled) return;
             try
             {
-                RoiParam r = transformer.TransformRect(roi);
+                RoiParam r = transformer.TransformLocalRect(roi);
                 HOperatorSet.DispRectangle1(window, r.Row1, r.Col1, r.Row2, r.Col2);
                 HOperatorSet.SetTposition(window, r.Row1 + 8, r.Col1 + 8);
                 HOperatorSet.WriteString(window, label);
@@ -575,6 +588,7 @@ namespace Plugin.EdgeDetection.WPFArchitecture
             previewHalcon = null;
             resultHalcon = null;
 
+            localRunAwaitingCallback = false;
             vm.clearMethod();
             vm.ReleaseViewResources();
             vm.PropertyChanged -= OnViewModelPropertyChanged;
@@ -625,10 +639,16 @@ namespace Plugin.EdgeDetection.WPFArchitecture
 
         public void OnPluginExecutedFromOutside(PluginExecuteCompletedEventArgs e)
         {
+            if (viewDisposed || vm == null) return;
             if (e == null || PluginParams == null) return;
             if (!ReferenceEquals(e.Param, PluginParams)) return;
+            if (localRunAwaitingCallback)
+            {
+                // 页面内部 RunFromHost 已在 finally 中统一刷新，避免同一轮执行刷新两次
+                localRunAwaitingCallback = false;
+                return;
+            }
             AfterRun(PluginParams.m_bRunSuccess, (long)PluginParams.m_fElapsedMs);
-            //throw new NotImplementedException();
         }
     }
 }

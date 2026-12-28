@@ -10,7 +10,6 @@ using Plugin.DefectCoatAvgGray.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Security.Policy;
 using System.Threading.Tasks;
 
 namespace Plugin.DefectCoatAvgGray.Core.Pipeline
@@ -167,12 +166,8 @@ namespace Plugin.DefectCoatAvgGray.Core.Pipeline
             // 1. 特征值分类。
             // 特征值分类是第一层分类，输入是检测算法输出的候选缺陷。
             // 它不使用模型，也不遍历全部特征；只按规则文件里每个类别配置的特征范围按需取值。
-            bool stopClassify = false;
             if (parameters.EnableFeatureRuleClassify)
-                unresolved = RunFeatureRuleClassify(parameters, detectResult, featureConfig, unresolved, output, featureImage, out stopClassify);
-
-            if (stopClassify)
-                return output.OrderBy(item => item.Index).ToList();
+                unresolved = RunFeatureRuleClassify(parameters, detectResult, featureConfig, unresolved, output, featureImage);
 
             // 2. 传统分类器分类
             // 这一层是给传统分类器预留的独立接口。
@@ -282,11 +277,8 @@ namespace Plugin.DefectCoatAvgGray.Core.Pipeline
             FeatureRuleClassifierConfig featureConfig,
             List<DefectCandidate> candidatesToClassify,
             List<NgDefectResult> output,
-            HObject featureImage,
-            out bool stopClassify)
+            HObject featureImage)
         {
-            stopClassify = false;
-
             // 第一步：进入分类数量限制。
             // 候选总数硬上限已经在检测阶段处理。
             // 这里拿到的 candidatesToClassify 都已经完成 Region、小图和基础特征构造，
@@ -329,7 +321,6 @@ namespace Plugin.DefectCoatAvgGray.Core.Pipeline
             // 第二步：逐个候选按规则优先级匹配。
             // 并行只负责“算分类结果”，不直接写 output / unresolved，避免集合抢占。
             DefectClassifyDecision[] decisions = new DefectClassifyDecision[enterFeatureClassify.Count];
-            HOperatorSet.CountSeconds(out HTuple start);
             Parallel.For(
                 0,
                 enterFeatureClassify.Count,
@@ -347,12 +338,8 @@ namespace Plugin.DefectCoatAvgGray.Core.Pipeline
                     // 3. featureImage 只读，不在这里 Dispose。
                     decisions[i] = ClassifyByFeatureRule(featureConfig, candidate, featureImage);
                 });
-            HOperatorSet.CountSeconds(out HTuple end);
-            end = (end - start) * 1000;
-            Console.WriteLine("并行速度："+end.D.ToString());
 
             // 单线程按原顺序回收结果，保证输出顺序稳定。
-            HOperatorSet.CountSeconds(out  start);
             List<DefectCandidate> unresolved = new List<DefectCandidate>();
             for (int i = 0; i < enterFeatureClassify.Count; i++)
             {
@@ -364,9 +351,6 @@ namespace Plugin.DefectCoatAvgGray.Core.Pipeline
                 else
                     unresolved.Add(candidate);
             }
-            HOperatorSet.CountSeconds(out  end);
-            end = (end - start) * 1000;
-            Console.WriteLine("回收速度：" + end.D.ToString());
             return unresolved;
         }
 
@@ -504,11 +488,8 @@ namespace Plugin.DefectCoatAvgGray.Core.Pipeline
             if (featureConfig == null)
                 return new NgTypeRule { Name = string.IsNullOrWhiteSpace(className) ? "涂布不良" : className, EnableJudgeCondition = false };
 
-            string oldName = featureConfig.OverflowClassName;
-            featureConfig.OverflowClassName = string.IsNullOrWhiteSpace(className) ? "涂布不良" : className;
-            NgTypeRule rule = featureConfig.CreateOverflowRuleForRuntime();
-            featureConfig.OverflowClassName = oldName;
-            return rule;
+            // 传参覆盖类别名，直接构造临时规则，避免临时改写共享的 OverflowClassName 污染并发配置
+            return featureConfig.CreateOverflowRuleForRuntime(className);
         }
 
         /// <summary>

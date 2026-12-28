@@ -20,17 +20,20 @@ namespace Plugin.DefectCoatAvgGray.Views
     /// </summary>
     public partial class ClassifyResultWindow : Window
     {
-        /// <summary>数据集根目录（续接训练用）。</summary>
-        public string TrainingDataRoot { get; set; } = @"E:\软件代码库\测试";
+        /// <summary>数据集根目录（续接训练用）；默认留空由界面填写，不写死本机路径。</summary>
+        public string TrainingDataRoot { get; set; } = string.Empty;
 
         /// <summary>模型输出目录（续接训练用，含 model.onnx / labels.txt / checkpoint.pt）。</summary>
-        public string TrainingRunsDir { get; set; } = @"E:\软件代码库\OpenCV分类Demo\runs";
+        public string TrainingRunsDir { get; set; } = string.Empty;
 
-        /// <summary>Python 可执行文件路径。</summary>
-        public string PythonExe { get; set; } = @"E:\Python312\python.exe";
+        /// <summary>Python 可执行文件路径；默认取 PATH 中的 python.exe，可用环境变量 DEFECT_COAT_PYTHON 覆盖。</summary>
+        public string PythonExe { get; set; } =
+            Environment.GetEnvironmentVariable("DEFECT_COAT_PYTHON") ?? "python.exe";
 
-        /// <summary>训练脚本路径。</summary>
-        public string TrainScript { get; set; } = @"E:\软件代码库\OpenCV分类Demo\train_demo.py";
+        /// <summary>训练脚本路径；默认取程序目录下 train_demo.py，可用环境变量 DEFECT_COAT_TRAIN_SCRIPT 覆盖。</summary>
+        public string TrainScript { get; set; } =
+            Environment.GetEnvironmentVariable("DEFECT_COAT_TRAIN_SCRIPT")
+            ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "train_demo.py");
 
         /// <summary>训练完成后回调（通常用于重新 InitObj 加载新模型）。</summary>
         public Action TrainingCompleted { get; set; }
@@ -242,6 +245,16 @@ namespace Plugin.DefectCoatAvgGray.Views
                 MessageBox.Show("模型输出目录不存在：" + runsDir, "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
+            if (string.IsNullOrWhiteSpace(PythonExe))
+            {
+                MessageBox.Show("未配置 Python 可执行文件路径，可用环境变量 DEFECT_COAT_PYTHON 指定。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(TrainScript) || !File.Exists(TrainScript))
+            {
+                MessageBox.Show("训练脚本不存在：" + TrainScript + "\r\n可用环境变量 DEFECT_COAT_TRAIN_SCRIPT 指定。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
 
             bool resume = TrainingResumeCheckBox.IsChecked == true;
             TrainingButton.IsEnabled = false;
@@ -265,16 +278,16 @@ namespace Plugin.DefectCoatAvgGray.Views
                 WorkingDirectory = Path.GetDirectoryName(TrainScript) ?? AppDomain.CurrentDomain.BaseDirectory
             };
 
-            trainingProcess = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
-            trainingProcess.OutputDataReceived += (s, ev) => { if (!string.IsNullOrEmpty(ev.Data)) AppendLog(ev.Data); };
-            trainingProcess.ErrorDataReceived += (s, ev) => { if (!string.IsNullOrEmpty(ev.Data)) AppendLog("[训练] " + ev.Data); };
-            trainingProcess.Exited += (s, ev) =>
+            Process process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
+            process.OutputDataReceived += (s, ev) => { if (!string.IsNullOrEmpty(ev.Data)) AppendLog(ev.Data); };
+            process.ErrorDataReceived += (s, ev) => { if (!string.IsNullOrEmpty(ev.Data)) AppendLog("[训练] " + ev.Data); };
+            process.Exited += (s, ev) =>
             {
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     TrainingButton.IsEnabled = true;
-                    AppendLog(">> 训练进程退出码：" + trainingProcess.ExitCode);
-                    trainingProcess = null;
+                    AppendLog(">> 训练进程退出码：" + process.ExitCode);
+                    if (ReferenceEquals(trainingProcess, process)) trainingProcess = null;
                     try
                     {
                         TrainingCompleted?.Invoke();
@@ -285,9 +298,22 @@ namespace Plugin.DefectCoatAvgGray.Views
                     }
                 }));
             };
-            trainingProcess.Start();
-            trainingProcess.BeginOutputReadLine();
-            trainingProcess.BeginErrorReadLine();
+
+            // 缺 Python/脚本或权限不足时弹窗提示并恢复按钮，不让异常冒泡到 WPF 事件线程
+            trainingProcess = process;
+            try
+            {
+                process.Start();
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+            }
+            catch (Exception ex)
+            {
+                if (ReferenceEquals(trainingProcess, process)) trainingProcess = null;
+                TrainingButton.IsEnabled = true;
+                AppendLog(">> 启动训练进程失败：" + ex.Message);
+                try { process.Dispose(); } catch { }
+            }
         }
 
         private void AppendLog(string text)

@@ -573,12 +573,8 @@ namespace Mef_VisionFrame
         }
 
         /// <summary>
-        /// 一行缺陷明细。外观工位多一列"是否重度"，尺寸工位第二列是相机名——
-        /// 列顺序必须与 Model 里两张表的表头一致，否则 CSV 会错列。
-        /// </summary>
-        /// <summary>
         /// 无缺陷帧的明细占位行：时间/帧号/回传结果/EA 补齐，其余缺陷项列留空，
-        /// 列数与 Station1_DefectTitle（外观表头）对齐；用于把帧级回传结论落进明细表。
+        /// 列数与 Station1_DefectTitle（外观表头）对齐；只写 CSV 承载帧级回传结论，不当缺陷行展示。
         /// </summary>
         private static List<RowData> BuildDefectPlaceholderRow(int frameId, long productId,
             string verdictText, bool isNg, ResultType verdictType)
@@ -605,6 +601,11 @@ namespace Mef_VisionFrame
             };
             return row;
         }
+
+        /// <summary>
+        /// 一行缺陷明细。外观工位多一列"是否重度"，尺寸工位第二列是相机名——
+        /// 列顺序必须与 Model 里两张表的表头一致，否则 CSV 会错列。
+        /// </summary>
         private static List<RowData> BuildDefectRow(NgDefectResult item, bool isAppearanceStation, string camName, HalconColor color)
         {
             ResultType resultType = color == HalconColor.red ? ResultType.NG

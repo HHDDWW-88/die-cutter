@@ -313,7 +313,7 @@ namespace Mef_VisionFrame
                         Data.SizeDefectCounts.AddOrUpdate(SizeAbnormalName, 1, (k, v) => v + 1);
                         Data.SizeStation_BindingDatasSave.Enqueue(
                             Data.Snapshot(Data.SizeDefectCounts, Data.Station3_StatisticalData, true), 1);
-                        EnqueueInvalidSizeRow(window, frameId);
+                        EnqueueInvalidSizeRow(frameId);
                     }
                 }
             }
@@ -360,7 +360,7 @@ namespace Mef_VisionFrame
         /// 等不齐也要在"极片尺寸结果"面板占一行：列数与配方一致，值全写 -999，
         /// 这样切到该页看得出来"这一片没检成"，而不是表格里凭空少一行。
         /// </summary>
-        private void EnqueueInvalidSizeRow(ShowHalconWindow window, int frameId)
+        private void EnqueueInvalidSizeRow(int frameId)
         {
             List<string> titles = Data.Station3_Title_Size;
             List<RowData> row = new List<RowData>

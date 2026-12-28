@@ -226,7 +226,8 @@ namespace Frame_Core.业务类
                 return false;
 
             paramsFindIntersection.ho_Image = imageInfo.ho_image;
-            paramsFindIntersection.m_bUsePositionFollow = true;
+            // 默认不启用位置跟随，按调用方显式传入的标志执行，保证流程层与参数一致
+            paramsFindIntersection.m_bUsePositionFollow = follow;
             paramsFindIntersection.m_fBaseCol = Point基准.Col;
             paramsFindIntersection.m_fBaseRow = Point基准.Row;
             paramsFindIntersection.m_fBaseAngle = 0;

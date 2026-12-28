@@ -621,7 +621,6 @@ namespace Plugin.DefectCoatAvgGray.ViewModels
         public void CloseFromHost()
         {
             Close();
-            GC.Collect();
         }
 
         /// <summary>宿主执行前通知入口，只更新界面状态，不修改检测参数。</summary>
@@ -666,6 +665,8 @@ namespace Plugin.DefectCoatAvgGray.ViewModels
         public void OnPluginExecutedFromOutside(PluginExecuteCompletedEventArgs e)
         {
             RefreshResultCollectionsFromParams();
+            RefreshPartitionItems();
+            OnPropertyChanged(nameof(Params));
             halconView?.SyncRoiFromParams(Params);
             halconView?.ShowRunResult(Params.ho_DetectRegion, Params.ho_MaskRoiRegion, Params.ho_ResultRegion);
             ShowPreprocessPreview(true);
@@ -903,7 +904,7 @@ namespace Plugin.DefectCoatAvgGray.ViewModels
             {
                 halconView?.ShowRunResult(Params.ho_DetectRegion, Params.ho_MaskRoiRegion, Params.ho_ResultRegion);
                 ShowPreprocessPreview(true);
-                Params.AverageGray = plugin.LastRunResult.DetectResult.AverageGray;
+                RefreshPartitionItems();
                 OnPropertyChanged(nameof(Params));
                 OnPropertyChanged(nameof(PreprocessPreviewTitle));
 
@@ -915,8 +916,6 @@ namespace Plugin.DefectCoatAvgGray.ViewModels
             AddDebug("Elapsed=" + RunElapsedText);
             AddDebug("检测结束：Success=" + success + "，候选数=" + Results.Count + "，外层表已同步规则分类结果。");
             StatusText = success ? string.Format("检测完成，候选缺陷数：{0}。分类特征按规则按需计算，全部特征请点按钮获取。", Results.Count) : Params.m_strRunMessage;
-            // 强制回收 Gen0、Gen1、Gen2（完整回收）
-            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced);
         }
 
         /// <summary>
@@ -1101,13 +1100,11 @@ namespace Plugin.DefectCoatAvgGray.ViewModels
             else
             {
                 string modelPath = plugin.ModelClassifierConfig?.ModelPath;
-                string runsDir = string.IsNullOrWhiteSpace(modelPath)
-                    ? @"E:\软件代码库\OpenCV分类Demo\runs"
-                    : Path.GetDirectoryName(modelPath);
+                string runsDir = string.IsNullOrWhiteSpace(modelPath) ? string.Empty : Path.GetDirectoryName(modelPath);
                 classifyResultWindow = new ClassifyResultWindow
                 {
                     DataContext = ClassifyResults,
-                    TrainingDataRoot = @"E:\软件代码库\测试",
+                    TrainingDataRoot = string.Empty,
                     TrainingRunsDir = runsDir,
                     TrainingCompleted = () => plugin.InitObj()
                 };

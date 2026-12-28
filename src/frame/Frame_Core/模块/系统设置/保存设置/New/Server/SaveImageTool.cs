@@ -246,10 +246,6 @@ namespace Frame_Core
                     return executeResult;
                 }
 
-
-
-
-
                 switch (imageSaveFormat)
                 {
                     case ImageSaveFormat.BMP:

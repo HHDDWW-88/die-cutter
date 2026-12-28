@@ -79,17 +79,33 @@ namespace Plugin.EdgeDetection.Core
                 double normalMin = parameters.ThresholdMin;
                 double normalMax = parameters.ThresholdMax;
 
-                // 两次阈值分割出低段、高段。
-                HOperatorSet.Threshold(reduced, out lowRegion, 0, normalMin);
-                HOperatorSet.Threshold(reduced, out highRegion, normalMax, 255);
+                // 两次阈值分割出低段、高段；Halcon threshold 两端闭区间，边界值不属于异常段
+                if (normalMin > 0)
+                    HOperatorSet.Threshold(reduced, out lowRegion, 0, normalMin - 1);
+                else
+                    HOperatorSet.GenEmptyRegion(out lowRegion);
+                if (normalMax < 255)
+                    HOperatorSet.Threshold(reduced, out highRegion, normalMax + 1, 255);
+                else
+                    HOperatorSet.GenEmptyRegion(out highRegion);
 
                 // 亮暗先合并：后续屏蔽、形态学、连通、过滤、排序、特征提取只做一次（对标涂布缺陷检测流水线）。
                 HOperatorSet.Union2(lowRegion, highRegion, out unionRegion);
+                result.ThresholdRegions = unionRegion.CopyObj(1, -1);
 
                 ApplyMaskRois(unionRegion, parameters, transformer, out masked, out HObject unionMask);
-                unionMask?.Dispose();
+                result.MaskRoiRegion = unionMask;
+                unionMask = null;
 
                 ApplyMorphology(masked, parameters, out morph);
+                if (RegionArea(morph) <= 0)
+                {
+                    // 正常区间内没有异常像素时 threshold/connection 会留下空区域对象，
+                    // 面积过滤下限为 0 时会误当成缺陷输出，这里直接作为无缺陷返回。
+                    result.Success = true;
+                    result.Message = "No region passed filters.";
+                    return result;
+                }
 
                 HOperatorSet.Connection(morph, out connected);
 
@@ -104,15 +120,35 @@ namespace Plugin.EdgeDetection.Core
                     selected = temp;
                 }
 
-                HOperatorSet.CountObj(selected, out HTuple selCount);
-                result.ThresholdRegions = unionRegion.CopyObj(1, -1);
+                if (RegionArea(selected) <= 0)
+                {
+                    result.Success = true;
+                    result.Message = "No region passed filters.";
+                    return result;
+                }
 
-                // 候选数量兜底：超限不再逐区域算特征，整体输出合并区域，避免碎暴涨。
+                HOperatorSet.CountObj(selected, out HTuple selCount);
+
+                // 候选数量兜底：超限不再逐区域算特征，合并成单个区域并补一条特征，
+                // 保证下游拿到 1 个有效结果而不是空列表静默判 OK。
                 if (selCount.I > MaxCandidateCount)
                 {
-                    result.ResultRegions = selected.CopyObj(1, -1);
+                    HObject merged = null;
+                    try
+                    {
+                        HOperatorSet.Union1(selected, out merged);
+                    }
+                    catch
+                    {
+                        merged?.Dispose();
+                        merged = selected.CopyObj(1, -1);
+                    }
+                    result.ResultRegions = merged;
+                    FillFeatures(result.ResultRegions, gray, lowRegion, highRegion, result.Regions);
+                    for (int reIdx = 0; reIdx < result.Regions.Count; reIdx++)
+                        result.Regions[reIdx].Index = reIdx + 1;
                     result.Success = true;
-                    result.Message = $"候选数量超限({selCount.I}>{MaxCandidateCount})，按合并区域输出";
+                    result.Message = $"候选数量超限({selCount.I}>{MaxCandidateCount})，已合并为单区域输出";
                     return result;
                 }
 
@@ -161,15 +197,7 @@ namespace Plugin.EdgeDetection.Core
             HObject domain = null;
             foreach (RoiParam raw in enabledLocalRois)
             {
-                RoiParam roi = transformer.TransformRect(raw);
-                double row1 = roi.Row1 + raw.TopOffsetRow;
-                double row2 = roi.Row2 + raw.BottomOffsetRow;
-                double col1 = roi.Col1 + raw.LeftOffsetCol;
-                double col2 = roi.Col2 + raw.RightOffsetCol;
-                roi.Row1 = Math.Min(row1, row2);
-                roi.Row2 = Math.Max(row1, row2);
-                roi.Col1 = Math.Min(col1, col2);
-                roi.Col2 = Math.Max(col1, col2);
+                RoiParam roi = transformer.TransformLocalRect(raw);
 
                 HObject rect = null;
                 HObject concat = null;
@@ -192,10 +220,14 @@ namespace Plugin.EdgeDetection.Core
 
         private static void NormalizeThreshold(EdgeDetectionParams p)
         {
-            if (p.ThresholdMax >= p.ThresholdMin) return;
-            double t = p.ThresholdMin;
-            p.ThresholdMin = p.ThresholdMax;
-            p.ThresholdMax = t;
+            if (p.ThresholdMax < p.ThresholdMin)
+            {
+                double t = p.ThresholdMin;
+                p.ThresholdMin = p.ThresholdMax;
+                p.ThresholdMax = t;
+            }
+            p.ThresholdMin = Math.Max(0, Math.Min(255, p.ThresholdMin));
+            p.ThresholdMax = Math.Max(0, Math.Min(255, p.ThresholdMax));
         }
 
         private static void ApplyMaskRois(HObject source, EdgeDetectionParams p, EdgeDetectionFollowTransformer transformer, out HObject output, out HObject unionMaskOutput)

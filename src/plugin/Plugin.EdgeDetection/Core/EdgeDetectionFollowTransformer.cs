@@ -49,6 +49,24 @@ namespace Plugin.EdgeDetection.Core
             }
             return result;
         }
+        /// <summary>
+        /// 局部检测 ROI 的实际检测矩形：先做位置跟随变换，再叠加四向偏移并规范上下/左右顺序，
+        /// 与引擎 BuildDomain 使用同一套几何计算，供界面叠加层复用。
+        /// </summary>
+        public RoiParam TransformLocalRect(RoiParam raw)
+        {
+            RoiParam roi = TransformRect(raw);
+            double row1 = roi.Row1 + raw.TopOffsetRow;
+            double row2 = roi.Row2 + raw.BottomOffsetRow;
+            double col1 = roi.Col1 + raw.LeftOffsetCol;
+            double col2 = roi.Col2 + raw.RightOffsetCol;
+            roi.Row1 = Math.Min(row1, row2);
+            roi.Row2 = Math.Max(row1, row2);
+            roi.Col1 = Math.Min(col1, col2);
+            roi.Col2 = Math.Max(col1, col2);
+            return roi;
+        }
+
         public RoiParam TransformRect(RoiParam roi)
         {
             TransformPoint(roi.Row1, roi.Col1, out double r1, out double c1);
