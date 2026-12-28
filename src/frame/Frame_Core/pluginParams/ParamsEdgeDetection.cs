@@ -16,7 +16,7 @@ namespace Frame_Core.pluginParams
 
         [ShowTextAttribute("判断是否启用")]
         [Description("判断是否启用")]
-        public bool m_bIsEnable = true;
+        public bool m_bIsEnable = false;
 
         [ShowTextAttribute("超时时间")]
         [Description("超时时间，单位ms")]

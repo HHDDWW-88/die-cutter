@@ -42,6 +42,20 @@ namespace Plugin.DefectCoatAvgGray.ViewModels
         // 分区检测参数：每个分区可拥有独立阈值、形态学和筛选参数。
         /// <summary>分区参考灰度，暗/亮阈值都以该值为中心。</summary>
         public int ReferenceGray { get => Model.ReferenceGray; set { if (Model.ReferenceGray == value) return; Model.ReferenceGray = value; NotifyChanged(); } }
+        /// <summary>标准灰度：平均灰度越出上下限时回退的基准灰度。</summary>
+        public int StandardGray { get => Model.StandardGray; set { if (Model.StandardGray == value) return; Model.StandardGray = value; NotifyChanged(); } }
+        /// <summary>灰度上限：平均灰度允许的上界。</summary>
+        public int GrayUpperLimit { get => Model.GrayUpperLimit; set { if (Model.GrayUpperLimit == value) return; Model.GrayUpperLimit = value; NotifyChanged(); } }
+        /// <summary>灰度下限：平均灰度允许的下界。</summary>
+        public int GrayLowerLimit { get => Model.GrayLowerLimit; set { if (Model.GrayLowerLimit == value) return; Model.GrayLowerLimit = value; NotifyChanged(); } }
+        /// <summary>平均灰度：由检测 ROI 自动回填并显示。</summary>
+        public int AverageGray { get => Model.AverageGray; set { if (Model.AverageGray == value) return; Model.AverageGray = value; NotifyChanged(); } }
+        /// <summary>检测灰度上限（亮偏差）。</summary>
+        public int DetectUpperGray { get => Model.DetectUpperGray; set { if (Model.DetectUpperGray == value) return; Model.DetectUpperGray = value; NotifyChanged(); } }
+        /// <summary>检测灰度下限（暗偏差）。</summary>
+        public int DetectLowerGray { get => Model.DetectLowerGray; set { if (Model.DetectLowerGray == value) return; Model.DetectLowerGray = value; NotifyChanged(); } }
+        /// <summary>干扰剔除比例(%)。</summary>
+        public int GrayTrimPercent { get => Model.GrayTrimPercent; set { if (Model.GrayTrimPercent == value) return; Model.GrayTrimPercent = value; NotifyChanged(); } }
         /// <summary>亮缺陷灰度上偏差，亮阈值下限 = ReferenceGray + UpGrayOffset。</summary>
         public int UpGrayOffset { get => Model.UpGrayOffset; set { if (Model.UpGrayOffset == value) return; Model.UpGrayOffset = value; NotifyChanged(); } }
         /// <summary>暗缺陷灰度下偏差，暗阈值上限 = ReferenceGray - DownGrayOffset。</summary>

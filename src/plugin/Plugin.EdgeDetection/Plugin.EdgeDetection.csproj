@@ -63,7 +63,6 @@
     <Compile Include="Models\FilterRuleParam.cs" />
     <Compile Include="Models\RoiParam.cs" />
     <Compile Include="Services\HalconViewRoiAdapter.cs" />
-    <Compile Include="Services\RelayCommand.cs" />
     <Compile Include="ViewModels\BindableBase.cs" />
     <Compile Include="ViewModels\EdgeDetectionViewModel.cs" />
     <Compile Include="ViewModels\FilterRuleParamViewModel.cs" />

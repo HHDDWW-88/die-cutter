@@ -47,7 +47,7 @@ namespace Frame_Core
             UpLineScanResult.SetAddress("CCD_DATA_RD.LineScan_Up").SetName("CCD上线扫数据");
             DownLineScanResult.SetAddress("CCD_DATA_RD.LineScan_Down").SetName("CCD下线扫数据");
             SizeResult.SetAddress("CCD_DATA_RD.Size").SetName("CCD尺寸数据");
-            Heartbeat.SetAddress("CCD_DATA_RD.CcdRunning").SetName("CCD心跳信号");//CcdRunning
+            Heartbeat.SetAddress("CCD_DATA_RD.CcdRunning").SetName("CCD心跳信号");
             UpLineScanNgOverTimes.SetAddress("CCD_DATA_RD.LineScan_Up_NG_OverTimes").SetName("CCD上线扫多次NG");
             DownLineScanNgOverTimes.SetAddress("CCD_DATA_RD.LineScan_Down_NG_OverTimes").SetName("CCD下线扫多次NG");
             SizeNgOverTimes.SetAddress("CCD_DATA_RD.Size_NG_OverTimes").SetName("CCD尺寸多次NG");

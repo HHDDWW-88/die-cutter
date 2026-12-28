@@ -6,6 +6,24 @@ using System.Collections.ObjectModel;
 namespace Plugin.DefectCoatAvgGray.Core.Detection
 {
     /// <summary>
+    /// 单个启用分区的灰度计算结果，用于回填分区参数并做总计展示。
+    /// </summary>
+    public sealed class DefectPartitionGrayResult
+    {
+        /// <summary>分区序号，对应 CoatPartitionParam.Index。</summary>
+        public int PartitionIndex { get; set; }
+
+        /// <summary>本分区 ROI 计算的众数峰平均灰度；未测得时保留输入值。</summary>
+        public int AverageGray { get; set; }
+
+        /// <summary>本分区实际参与阈值分割的参考灰度（越限时为标准灰度）。</summary>
+        public int UsedGray { get; set; }
+
+        /// <summary>本分区实际参考灰度，供候选特征使用。</summary>
+        public int ReferenceGray { get; set; }
+    }
+
+    /// <summary>
     /// 一次 HALCON 阈值检测的完整输出容器。
     /// 该对象由检测层创建，由 pipeline 和插件入口读取；内部持有多个运行态 HObject，
     /// 因此必须在下一次检测前或插件释放时调用 Dispose，避免 HALCON 句柄泄漏。
@@ -74,6 +92,9 @@ namespace Plugin.DefectCoatAvgGray.Core.Detection
 
         /// <summary>本次实际参与阈值分割的钳位后灰度（调试用）。</summary>
         public int UsedGray { get; set; }
+
+        /// <summary>分区检测时各启用分区的平均灰度结果；非分区模式为空。</summary>
+        public IList<DefectPartitionGrayResult> PartitionGrays { get; } = new List<DefectPartitionGrayResult>();
 
         /// <summary>
         /// 未分类前的候选缺陷列表。

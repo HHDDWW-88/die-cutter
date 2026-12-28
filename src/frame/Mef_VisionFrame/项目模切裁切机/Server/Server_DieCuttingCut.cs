@@ -37,14 +37,8 @@ using Frame_Core.业务类;
 namespace Mef_VisionFrame
 {
 
-    /// <summary>单相机尺寸计算回调：入参相机下标、尺寸工艺项、该相机产品；返回计算结果（成功标志 + 数值）。</summary>
     public delegate ExecuteResult<double> SizeComputationalLogicDelegate(int camIndex, SizeCraftStation_DieCuttingCut sizeCraft, SizeDectectProduct sizeDectectProduct);
-    /// <summary>跨三相机工位尺寸计算回调：入参工位工艺项、Cam4/5/6 三个产品；返回计算结果。</summary>
     public delegate ExecuteResult<double> SizeStationComputationalLogicDelegate(SizeCraftStation_DieCuttingCut sizeCraftStation, SizeDectectProduct sizeDectectProduct4, SizeDectectProduct sizeDectectProduct5, SizeDectectProduct sizeDectectProduct6);
-    /// <summary>
-    /// 激光模切（裁切机）运行服务：绑定相机与 IO 回调，编排外观（工位1）、裁切纠偏（工位2）、尺寸（工位3）三条流程，
-    /// 负责判定、统计、三路/正反面对片、结果与纠偏值回传 PLC。
-    /// </summary>
     public class Server_DieCuttingCut : ServerBase
     {
         /// <summary>按快照取激光配方；无快照时退回当前发布快照（帧内即当帧快照）。</summary>
@@ -63,54 +57,35 @@ namespace Mef_VisionFrame
             return titles.ToArray();
         }
 
-        /// <summary>绑定的运行/工艺界面视图（UC_DieCuttingCut）。</summary>
         UC_DieCuttingCut View => ProjectFactory.F_View.ProjectView as UC_DieCuttingCut;
-        /// <summary>本机型业务数据模型：产品队列、统计、临时计数、纠偏队列等。</summary>
         public Model_DieCuttingCut Data;
-        /// <summary>PLC 心跳驱动：按配方周期翻转心跳并统计超时。</summary>
         private Frame_Core.业务参数类.PLC心跳驱动 _heartbeat;
         /// <summary>DataSave 是否正在取队列/写盘；空闲切换守卫必须等待其结束，避免退出时截断 CSV。</summary>
         private volatile bool _dataSaveInProgress;
-        /// <summary>工具/界面刷新事件（父类 UI 回调）。</summary>
         public override event Action RefreshToolView;
-        /// <summary>界面初始化事件（父类 UI 回调）。</summary>
         public override event Action InitView;
-        /// <summary>界面刷新事件（父类 UI 回调）。</summary>
         public override event Action RefreshView;
 
 
-        /// <summary>缺陷工位结果请求信号（数字量输入，预留）。</summary>
         public IODigitalInput DefectStation_RequestSignal = null;
 
-        /// <summary>裁切工位心跳脉冲输出。</summary>
         public IOPulseOutput CutStation_Heartbeat = null;
 
-        /// <summary>缺陷工位心跳脉冲输出。</summary>
         public IOPulseOutput DefectStation_Heartbeat = null;
-        /// <summary>缺陷工位轻度 NG 脉冲输出。</summary>
         public IOPulseOutput DefectStation_MinorNGSignal = null;
-        /// <summary>缺陷工位重度 NG 脉冲输出。</summary>
         public IOPulseOutput DefectStation_SevereNGSignal = null;
-        /// <summary>缺陷工位合格（OK）脉冲输出。</summary>
         public IOPulseOutput DefectStation_OKSignal = null;
-        /// <summary>缺陷工位连续 NG 脉冲输出。</summary>
         public IOPulseOutput DefectStation_ContinuousNGSignal = null;
 
 
 
-        /// <summary>尺寸工位心跳脉冲输出。</summary>
         public IOPulseOutput SizeStation_Heartbeat = null;
-        /// <summary>尺寸工位 NG 脉冲输出。</summary>
         public IOPulseOutput SizeStation_NGSignal = null;
-        /// <summary>尺寸工位合格（OK）脉冲输出。</summary>
         public IOPulseOutput SizeStation_OKSignal = null;
-        /// <summary>尺寸工位连续 NG 脉冲输出。</summary>
         public IOPulseOutput SizeStation_ContinuousNGSignal = null;
 
 
-        /// <summary>控制卡中断回调参数结构体（卡号、位号、电平）。</summary>
         IOC0640_OPERATE_DATA iOC0640_OPERATE_DATA = new IOC0640_OPERATE_DATA();
-        /// <summary>控制卡中断回调委托。</summary>
         IOC0640_OPERATE m_IniCallBack;
         public Server_DieCuttingCut(Model_DieCuttingCut _Data) : base(_Data)
         {
@@ -247,7 +222,6 @@ namespace Mef_VisionFrame
 
 
 
-        /// <summary>A 线扫原图/大图流程：记录耗时，按保存规则填原图与大图路径信息；原图入保存队列、大图入显示队列（不做判定）。</summary>
         public void ALineCam_SourceImage_Process(ProductBase productBase)
         {
             DieCutImageProduct dieCutEAProduct = productBase as DieCutImageProduct;
@@ -269,8 +243,6 @@ namespace Mef_VisionFrame
                 sourceImage.m_imageSavePathInfo.FileFormat = saveParamConfig.SourceImageSaveParamer.ImageFormat;
                 sourceImage.m_imageSavePathInfo.IsShow = saveParamConfig.SourceImageSaveParamer.IsShow;
                 sourceImage.m_imageSavePathInfo.IsSave = SaveImageTool.GetIsSave(saveParamConfig.SourceImageSaveParamer.SaveMode, sourceImage.m_bIsNG);
-
-                 
 
                 sourceImage.m_imageSavePathInfo.ScreenshotPath = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "原图截图");
                 sourceImage.m_imageSavePathInfo.ScreenshotFileName = sourceImage.m_imageSavePathInfo.FileName;
@@ -306,7 +278,6 @@ namespace Mef_VisionFrame
             });
         }
 
-        /// <summary>B 线扫原图/大图流程：逻辑同 A 线扫，相机下标 1。</summary>
         public void BLineCam_SourceImage_Process(ProductBase productBase)
         {
             DieCutImageProduct dieCutEAProduct = productBase as DieCutImageProduct;
@@ -361,7 +332,6 @@ namespace Mef_VisionFrame
         }
 
 
-        /// <summary>A 线扫外观缺陷（EA）流程：缺陷判定 → 写明细 CSV/面板 → 结果入 A 面产品队列 → 图像保存显示。</summary>
         public void ALineCam_EAImage_Process(ProductBase productBase)
         {
             //【】初始值
@@ -423,7 +393,6 @@ namespace Mef_VisionFrame
             });
         }
 
-        /// <summary>B 线扫外观缺陷流程：逻辑同 A 线扫，相机下标 1。</summary>
         public void BLineCam_EAImage_Process(ProductBase productBase)
         {
             DieCutEAProduct dieCutEAProduct = productBase as DieCutEAProduct;
@@ -494,7 +463,6 @@ namespace Mef_VisionFrame
             });
         }
 
-        /// <summary>尺寸相机 Cam4 流程：单路尺寸+缺陷判定，提交入三路合片队列；等待 Cam5/6 到齐后做工位综合判定，写统计并回传结果快照。</summary>
         public void SizeCam4_Process(ProductBase productBase)
         {
             SizeDectectProduct sizeDectectProduct = productBase as SizeDectectProduct;
@@ -627,7 +595,6 @@ namespace Mef_VisionFrame
             });
         }
 
-        /// <summary>尺寸相机 Cam5 流程：单路尺寸+缺陷判定，提交合片队列。</summary>
         public void SizeCam5_Process(ProductBase productBase)
         {
             SizeDectectProduct sizeDectectProduct = productBase as SizeDectectProduct;
@@ -696,7 +663,6 @@ namespace Mef_VisionFrame
             });
         }
 
-        /// <summary>尺寸相机 Cam6 流程：逻辑同 Cam5。</summary>
         public void SizeCam6_Process(ProductBase productBase)
         {
             SizeDectectProduct sizeDectectProduct = productBase as SizeDectectProduct;
@@ -764,7 +730,6 @@ namespace Mef_VisionFrame
             });
         }
 
-        /// <summary>裁切纠偏相机流程：由定位点算 X/Y 偏差，叠加补偿、钳位、取反得到裁切与 V 角纠偏值，写入纠偏队列并回传 PLC，记录纠偏明细。</summary>
         public void 纠偏检测数据处理_Process(ProductBase productBase)
         {
             PosCorrectProduct posCorrectProduct = productBase as PosCorrectProduct;
@@ -1013,7 +978,6 @@ namespace Mef_VisionFrame
 
 
         #region 数据统计
-        /// <summary>外观工位（A/B 合片）统计：连续 NG 计数、OK/NG 统计、缺陷分布、质量占比入显示/保存队列，累计 NG 触发报警/停机。</summary>
         public static void Station1_StatisticalData(int totalCount, bool isNG, Model_DieCuttingCut data, Station1Product station1Product,
             TempData_DieCuttingCut tempData)
         {
@@ -1118,7 +1082,6 @@ namespace Mef_VisionFrame
             });
         }
 
-        /// <summary>尺寸工位（Cam4/5/6）统计：缺陷与尺寸优先级汇总、分布、质量占比入队，累计 NG 触发报警/停机。</summary>
         public static void Station3_StatisticalData(int totalCount, bool isNG, Model_DieCuttingCut data, Station3Product station3Product,
             TempData_DieCuttingCut tempData)
         {
@@ -1284,7 +1247,6 @@ namespace Mef_VisionFrame
         #endregion
 
         #region 极片尺寸工位线程同步
-        /// <summary>尺寸三路同步：按 SN 把产品放入在途分组，最后一路到达时置完成信号。</summary>
         private static void Submit(int cameraId, SizeDectectProduct product, Model_DieCuttingCut data)
         {
             lock (data._sync)
@@ -1308,7 +1270,6 @@ namespace Mef_VisionFrame
             }
         }
 
-        /// <summary>等待指定 SN 三路到齐；超时/异常返回对应状态；取出并移除分组，保证同一 SN 只汇总一次。</summary>
         private static ProcessExecutionResult WaitAndTake(string sn, int timeoutMs, Model_DieCuttingCut data, out Station3Product sizeCamProduct)
         {
             lock (data._sync)
@@ -1337,7 +1298,6 @@ namespace Mef_VisionFrame
             }
             return ProcessExecutionResult.Success;
         }
-        /// <summary>尺寸明细写 CSV 与面板：按工艺项顺序从三路产品取尺寸值，缺项记 NaN/NG。</summary>
         public static void Station3SizeData_ShowAndSave(long frame, bool isNG, SizeDectectProduct sizeDectectProduct4, SizeDectectProduct sizeDectectProduct5, SizeDectectProduct sizeDectectProduct6,
                                             CraftParam_DieCuttingCut craft, string path, string[] Titles, DynamicGridView dataPanelViewModel)
         {
@@ -1376,7 +1336,6 @@ namespace Mef_VisionFrame
 
 
         #region 
-        /// <summary>统计图像处理 / 数据处理 / 总耗时，拆分为界面显示串与落盘数据串。</summary>
         static (List<string> DisplayStrings, List<string> DataStrings) DetectionTime(long farmeID, long eaID, DetectionTime detectionTime)
         {
             List<string> displayStrings = new List<string>();
@@ -1401,7 +1360,6 @@ namespace Mef_VisionFrame
 
 
 
-        /// <summary>线扫 EA 图保存显示：按 NG/OK 分目录，填保存/截图信息并入 EA 图队列。</summary>
         private static bool LineCam_ImageShowAndSave(int camIndex, ShowHalconWindow showHalconWindow, ImageQueueData eaImage)
         {
             return ExecuteMethodClass.ExecuteMethod(() =>
@@ -1436,7 +1394,6 @@ namespace Mef_VisionFrame
                 return true;
             });
         }
-        /// <summary>纠偏原图保存显示：按 NG/OK 分目录，填保存/截图信息并入原图队列。</summary>
         private static bool CutCam_ImageShowAndSave(int camIndex, ShowHalconWindow showHalconWindow, ImageQueueData sourceImage)
         {
             return ExecuteMethodClass.ExecuteMethod(() =>
@@ -1472,7 +1429,6 @@ namespace Mef_VisionFrame
             });
         }
 
-        /// <summary>尺寸原图保存显示：按 NG/OK 分目录，填保存/截图信息并入原图队列。</summary>
         private static bool SizeCam_ImageShowAndSave(int camIndex, ShowHalconWindow showHalconWindow, ImageQueueData sourceImage)
         {
             return ExecuteMethodClass.ExecuteMethod(() =>
@@ -1508,7 +1464,15 @@ namespace Mef_VisionFrame
             });
         }
 
-        /// <summary>跨相机工位尺寸判定：遍历工位尺寸项，调委托取计算值，判超差/打标，更新连续计数、曲线、PID，汇总最高优先级 NG 尺寸；返回 true=OK。</summary>
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="sizeDectectProduct"></param>
+        /// <param name="sizeComputationalLogicDelegate"></param>
+        /// <param name="craft"></param>
+        /// <param name="tempData"></param>
+        /// <param name="showHalconWindow"></param>
+        /// <returns>结果ture为OK</returns>
         private static bool Station3_SizeJudgment(SizeDectectProduct sizeDectectProduct4, SizeDectectProduct sizeDectectProduct5, SizeDectectProduct sizeDectectProduct6, SizeStationComputationalLogicDelegate sizeComputationalLogicDelegate,
                                     Model_DieCuttingCut modelData, CraftParam_DieCuttingCut craft, TempData_DieCuttingCut tempData, out List<MessageShowInfo> messageShowInfos)
         {
@@ -1583,7 +1547,16 @@ namespace Mef_VisionFrame
             });
         }
 
-        /// <summary>单相机尺寸判定：遍历该相机尺寸项，取计算值、判超差/打标、更新连续计数与曲线，汇总最高优先级 NG 尺寸；返回 true=OK。</summary>
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="camIndex"></param>
+        /// <param name="sizeDectectProduct"></param>
+        /// <param name="sizeComputationalLogicDelegate"></param>
+        /// <param name="craft"></param>
+        /// <param name="tempData"></param>
+        /// <param name="showHalconWindow"></param>
+        /// <returns>结果ture为OK</returns>
         private static bool Station3_SizeJudgment(int camIndex, SizeDectectProduct sizeDectectProduct, SizeComputationalLogicDelegate sizeComputationalLogicDelegate,
                                       Model_DieCuttingCut modelData, CraftParam_DieCuttingCut craft, CamTempData tempData, out List<MessageShowInfo> messageShowInfos)
         {
@@ -1666,7 +1639,16 @@ namespace Mef_VisionFrame
                 return !isNG;
             });
         }
-        /// <summary>尺寸工位缺陷判定：逐条套工艺规则判超差/NG，生成缺陷小图与明细，按类名汇总并取最高优先级 NG；返回 true=OK。</summary>
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="camIndex"></param>
+        /// <param name="sizeDectectProduct"></param>
+        /// <param name="craft"></param>
+        /// <param name="tempData"></param>
+        /// <param name="showHalconWindow"></param>
+        /// <param name="ngImage"></param>
+        /// <returns>结果ture为OK</returns>
         private static bool Station3_DefectJudgment(int camIndex, SizeDectectProduct sizeDectectProduct, CraftParam_DieCuttingCut craft, CamTempData tempData, ShowHalconWindow showHalconWindow, ImageQueueData ngImage)
         {
             return ExecuteMethodClass.ExecuteMethod(() =>
@@ -1834,7 +1816,16 @@ namespace Mef_VisionFrame
 
         }
 
-        /// <summary>外观工位缺陷判定：逐条套工艺规则（含重度标记），按类名汇总；返回 (是否 OK, 是否重度缺陷)。</summary>
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="camIndex"></param>
+        /// <param name="dieCutEAProduct"></param>
+        /// <param name="craft"></param>
+        /// <param name="tempData"></param>
+        /// <param name="showHalconWindow"></param>
+        /// <param name="ngImage"></param>
+        /// <returns>result结果ture为OK,isSevere是否重度缺陷</returns>
         private static (bool result, bool isSevere) Station1_DefectJudgment(int camIndex, DieCutEAProduct dieCutEAProduct, CraftParam_DieCuttingCut craft, CamTempData tempData, ShowHalconWindow showHalconWindow, ImageQueueData ngImage)
         {
             return ExecuteMethodClass.ExecuteMethod(() =>
@@ -2006,7 +1997,6 @@ namespace Mef_VisionFrame
 
 
 
-        /// <summary>由"超差 / NG"两态映射结果类型：NG→NG；超差未 NG→Warn；否则 OK。</summary>
         private static ResultType GetResultType(bool IsOverspecification, bool IsNG)
         {
             if (IsNG)
@@ -2174,7 +2164,6 @@ namespace Mef_VisionFrame
             });
         }
 
-        /// <summary>控制卡中断回调：读取中断状态并清中断，按位分发到对应工位的结果发送。</summary>
         public uint IOC0640_OPERATE_Callback(IntPtr operate_data)
         {
             ExecuteMethodClass.ExecuteMethod(() =>
@@ -2205,7 +2194,6 @@ namespace Mef_VisionFrame
             });
             return 0;
         }
-        /// <summary>缺陷工位结果回传 PLC：按帧号与背面片数匹配在途产品，发轻度/重度 NG、OK、连续 NG 脉冲，记录发送明细。</summary>
         public void DefectStation_IOSendResult(long currentFrame)
         {
             ExecuteMethodClass.ExecuteMethod(() =>
@@ -2399,7 +2387,9 @@ namespace Mef_VisionFrame
         }
 
 
-        /// <summary>裁切工位纠偏回传：从纠偏队列取出裁切/V 角纠偏值，写 PLC 纠偏值与极耳有无，记录明细。</summary>
+        /// <summary>
+        /// 裁切工位发送结果
+        /// </summary>
         public (CorrecInfo 裁切纠偏, CorrecInfo V角纠偏) CutStation_SendResult(long currentFrame)
         {
             return ExecuteMethodClass.ExecuteMethod(() =>
@@ -2528,7 +2518,6 @@ namespace Mef_VisionFrame
             });
         }
 
-        /// <summary>寻极耳状态判定：连续无极耳达阈值进入"寻极耳中"并发寻极耳中信号；返回是否清队列、是否寻极耳中。</summary>
         public (bool 清除队列, bool 寻极耳中) CutStation_SendResult(int camIndex, long currentFrame, bool 无极耳)
         {
             bool 清除队列 = false;
@@ -2573,7 +2562,6 @@ namespace Mef_VisionFrame
             return (清除队列, 寻极耳中);
         }
 
-        /// <summary>肩宽 PID 闭环：按配方参数更新 PID，把闭环补偿值累加到全局肩宽补偿值；PID 关闭时清零补偿。</summary>
         public static void PID(Model_DieCuttingCut data, double 肩宽测量值, double 肩宽标准值)
         {
             ExecuteMethodClass.ExecuteMethod(() =>
@@ -2713,7 +2701,6 @@ namespace Mef_VisionFrame
             return true;
         }
 
-        /// <summary>开始膜卷：校验膜卷号合法且不重复，复位报警，初始化业务数据与相机回调计数。</summary>
         public override bool StartFilmRoll(string filmRollName)
         {
             return ExecuteMethodClass.ExecuteMethodContainErrShow(() =>
@@ -2781,7 +2768,6 @@ namespace Mef_VisionFrame
             });
         }
 
-        /// <summary>结束膜卷：须处于暂停态，复位报警与膜卷标志。</summary>
         public override bool StopFilmRoll()
         {
             return ExecuteMethodClass.ExecuteMethodContainErrShow(() =>
@@ -2807,7 +2793,6 @@ namespace Mef_VisionFrame
             });
         }
 
-        /// <summary>开始运行：须已开膜卷，启用各流程运行。</summary>
         public override bool StartRun()
         {
             return ExecuteMethodClass.ExecuteMethodContainErrShow(() =>
@@ -2849,7 +2834,6 @@ namespace Mef_VisionFrame
                 return true;
             });
         }
-        /// <summary>暂停运行：校验主设备/主软件未在运行，停仿真命令并停用各流程。</summary>
         public override bool StopRun()
         {
             return ExecuteMethodClass.ExecuteMethodContainErrShow(() =>
@@ -2911,7 +2895,6 @@ namespace Mef_VisionFrame
             });
         }
 
-        /// <summary>复位产品缓存。</summary>
         public override void Reset()
         {
             ExecuteMethodClass.ExecuteMethodContainErrShow(() =>
@@ -2921,7 +2904,6 @@ namespace Mef_VisionFrame
         }
 
 
-        /// <summary>汇总状态栏状态：相机/光源/PLC/控制卡连接、内存、CPU、磁盘剩余。</summary>
         public override List<StatusLabelItem> GetStatusBarInfo()
         {
             return ExecuteMethodClass.ExecuteMethod(() =>
@@ -2983,7 +2965,6 @@ namespace Mef_VisionFrame
             }) ?? new List<StatusLabelItem>();
         }
 
-        /// <summary>排空统计保存队列与通用数据保存队列；写盘期间置忙标志，供空闲切换守卫等待。</summary>
         public override void DataSave()
         {
             _dataSaveInProgress = true;
@@ -3032,7 +3013,6 @@ namespace Mef_VisionFrame
             }
         }
 
-        /// <summary>外观合片线程：按正反面色片数偏移把 A/B 面产品配对成一片，入工位1产品队列并做统计。</summary>
         public override void DataProcess()
         {
             ExecuteMethodClass.ExecuteMethod(() =>
@@ -3131,12 +3111,13 @@ namespace Mef_VisionFrame
             SizeStation_Heartbeat?.Trigger("尺寸工位——心跳");
         }
 
-        /// <summary>通讯线程周期任务：心跳驱动 Tick，各路脉冲/信号定时器走时。</summary>
         public override void Communication()
         {
 
             ExecuteMethodClass.ExecuteMethod(() =>
             {
+                // 自动重连看门狗：只排期不阻塞，真机断开且开启重连时由后台线程尝试
+                Project.Instance.server_DiecuttingCutPLC?.CheckAutoReconnect();
                 // 心跳与运行状态无关：空闲也按配方周期翻转，与五金共用同一套节拍与状态上报。
                 _heartbeat?.Tick(Frame_Core.业务参数类.MonotonicClock.NowMs());
 
@@ -3159,38 +3140,32 @@ namespace Mef_VisionFrame
 
         }
 
-        /// <summary>复位全部报警与运行态告警。</summary>
         public override void AlarmReset()
         {
             TJBJInfo.AlarmResetAll();
             AlertCenter.ResetRun();
         }
 
-        /// <summary>停机报警发送（本机预留空实现）。</summary>
         public override void SendStopAlarm(int index)
         {
 
         }
 
-        /// <summary>停机报警发送（本机预留空实现）。</summary>
         public override void SendStopAlarm(string msg)
         {
 
         }
 
-        /// <summary>报警发送（本机预留空实现）。</summary>
         public override void SendAlarm(int index)
         {
 
         }
 
-        /// <summary>报警发送（本机预留空实现）。</summary>
         public override void SendAlarm(string msg)
         {
 
         }
 
-        /// <summary>清除纠偏工位缓存并复位报警。</summary>
         public override void ClearCutData(bool isSendPLC)
         {
             AlertCenter.ResetRun();
@@ -3199,7 +3174,6 @@ namespace Mef_VisionFrame
 
         }
 
-        /// <summary>应用配方热更新：刷新脉冲参数与纠偏队列配方参数。</summary>
         public override void ApplyRecipeChange()
         {
             Udpate();
@@ -3219,7 +3193,6 @@ namespace Mef_VisionFrame
             Data.V_CorrectPosDeal.UpdateRecipeParams(vCutterItem.Value.ToInt(), widthItem.StandardValue);
         }
 
-        /// <summary>按配方刷新各路脉冲宽度/防抖时间等 IO 参数。</summary>
         public override void Udpate()
         {
             ExecuteMethodClass.ExecuteMethod(() =>

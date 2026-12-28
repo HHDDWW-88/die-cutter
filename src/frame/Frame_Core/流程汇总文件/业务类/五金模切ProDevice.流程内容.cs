@@ -16,7 +16,6 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using System.Windows.Forms.VisualStyles;
 
 namespace Frame_Core.业务类
 {
@@ -183,7 +182,6 @@ namespace Frame_Core.业务类
                 Plugin = PluginService.GetInstance<IPlugin>(PluginService.pluginsDictionary[pluginName].PluginsBuildName);
                 Plugin.moduleInfo.ModuleName = "边缘破损检测";
                 Plugin.moduleInfo.PluginName = pluginName;
-                ParamsEdgeDetection EdgeDamage = Plugin.PluginParams as ParamsEdgeDetection; //里氏转换
                 process.AddModuleObj(Plugin);
 
 
@@ -1434,7 +1432,17 @@ namespace Frame_Core.业务类
                     //检测边缘破损//用的就是左侧抓边跟随定位//检测区域用offsetX默认不跟随
 
                     IPlugin Plugin边缘破损检测 = process.m_ModuleObjList.Find(c => c.moduleInfo.ModuleName == $"边缘破损检测");
-                    ParamsEdgeDetection params边缘破损检测 = Plugin边缘破损检测.PluginParams as ParamsEdgeDetection;
+                    ParamsEdgeDetection params边缘破损检测 = Plugin边缘破损检测 == null ? null : Plugin边缘破损检测.PluginParams as ParamsEdgeDetection;
+                    if (params边缘破损检测 == null)
+                    {
+                        // 插件未部署或标准模块被误删时给出明确停机告警，避免空引用直接打断 EA 流程
+                        ReportModuleFailure(new StopAlarmMessage() { StopAlarmState = StopAlarmStateEnum.停机, name = "边缘破损检测", describe = "未找到边缘破损检测模块或参数类型不匹配，需排查插件与流程配置" });
+                        Product极片EA.ForceNg = true;
+                        Product极片EA.ForceNgReason = "边缘破损检测模块缺失";
+                        HOperatorSet.CountSeconds(out Product极片EA.detectionTime.Image_EndTime);
+                        ProParm模切业务.ProductCallBackCraft(Product极片EA); eaDelivered = true;
+                        return;
+                    }
                     params边缘破损检测.ho_Image = EAimageInfo.ho_image;
 
                     // 局部 ROI 模式，显式启用两个检测区域（ROI1 左边缘、ROI2 右边缘）
@@ -1444,15 +1452,15 @@ namespace Frame_Core.业务类
 
                     double 破损基准Col = (Line破损基准.ColBegin + Line破损基准.ColEnd) / 2;
 
-                    // ROI1：贴左边缘破损带
+                    // ROI1：左边缘破损带；沿用旧单 ROI 语义，宽度扣除右偏移，避免区域越过配置宽度
                     params边缘破损检测.m_fLocalRoi1Col1 = 破损基准Col + BrokenLeftCol;
-                    params边缘破损检测.m_fLocalRoi1Col2 = params边缘破损检测.m_fLocalRoi1Col1 + BrokenWidth ;
+                    params边缘破损检测.m_fLocalRoi1Col2 = params边缘破损检测.m_fLocalRoi1Col1 + Math.Max(0, BrokenWidth - BrokenRightCol);
                     params边缘破损检测.m_fLocalRoi1Row1 = 1 + BrokenTopRow;
                     params边缘破损检测.m_fLocalRoi1Row2 = EAimageInfo.imageHeight - 1 - BrokenBottomRow;
 
-                    // ROI2：贴右边缘破损带，右边缘基准 = 左基准 + 片宽 PieWidth（左右镜像）
-                    params边缘破损检测.m_fLocalRoi2Col1 = 破损基准Col + PieWidth - BrokenRightCol;
-                    params边缘破损检测.m_fLocalRoi2Col2 = params边缘破损检测.m_fLocalRoi2Col1 + BrokenWidth ;
+                    // ROI2：右边缘破损带；右边界从右边缘内缩 BrokenRightCol，再向极片内侧展开 BrokenWidth
+                    params边缘破损检测.m_fLocalRoi2Col2 = 破损基准Col + PieWidth - BrokenRightCol;
+                    params边缘破损检测.m_fLocalRoi2Col1 = params边缘破损检测.m_fLocalRoi2Col2 - BrokenWidth;
                     params边缘破损检测.m_fLocalRoi2Row1 = 1 + BrokenTopRow;
                     params边缘破损检测.m_fLocalRoi2Row2 = EAimageInfo.imageHeight - 1 - BrokenBottomRow;
 

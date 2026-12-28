@@ -42,21 +42,22 @@ namespace Plugin.EdgeDetection
                     p.m_bRunSuccess = true;
                     p.m_bIsFind = false;
                     p.m_strRunMessage = "边缘检测未启用，跳过执行";
-                    return true;
                 }
-
-                EdgeDetectionParams runtime = EdgeDetectionParamsMapper.ToRuntime(p);
-                EdgeDetectionResult result = null;
-                try
+                else
                 {
-                    result = engine.Run(p.ho_Image, runtime);
-                    EdgeDetectionParamsMapper.ApplyResult(result, p);
-                }
-                finally
-                {
-                    // result 是算法层临时结果；ApplyResult 已经 CopyObj 到 ParamsEdgeDetection 输出字段。
-                    // 无论写回输出是否异常，都必须释放 result 自己持有的 HObject。
-                    result?.Dispose();
+                    EdgeDetectionParams runtime = EdgeDetectionParamsMapper.ToRuntime(p);
+                    EdgeDetectionResult result = null;
+                    try
+                    {
+                        result = engine.Run(p.ho_Image, runtime);
+                        EdgeDetectionParamsMapper.ApplyResult(result, p);
+                    }
+                    finally
+                    {
+                        // result 是算法层临时结果；ApplyResult 已经 CopyObj 到 ParamsEdgeDetection 输出字段。
+                        // 无论写回输出是否异常，都必须释放 result 自己持有的 HObject。
+                        result?.Dispose();
+                    }
                 }
 
                
