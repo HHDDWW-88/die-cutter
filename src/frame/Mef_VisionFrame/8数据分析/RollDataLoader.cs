@@ -135,14 +135,15 @@ namespace Mef_VisionFrame
         {
             int scanned = 0;
 
-            foreach (string file in Directory.EnumerateFiles(roll.Path, "*", SearchOption.AllDirectories))
+            string imageRoot = string.IsNullOrEmpty(roll.ImageRootPath) ? roll.Path : roll.ImageRootPath;
+            foreach (string file in Directory.EnumerateFiles(imageRoot, "*", SearchOption.AllDirectories))
             {
                 if (scanned >= MaxScannedImages) break;
                 if (!ImageFileExtensions.IsImage(file)) continue;
                 if (knownImages.Contains(file)) continue;
 
                 scanned++;
-                string relative = file.Substring(roll.Path.TrimEnd('\\').Length).TrimStart('\\');
+                string relative = file.Substring(imageRoot.TrimEnd('\\').Length).TrimStart('\\');
                 string[] parts = relative.Split('\\');
                 if (parts.Length < 2) continue;
 
@@ -167,8 +168,8 @@ namespace Mef_VisionFrame
                 }
                 else
                 {
-                    camera = parts[0];
-                    if (parts.Length >= 2) stream = parts[1];
+                    camera = parts[offset];
+                    if (parts.Length >= offset + 2) stream = parts[offset + 1];
                     for (int i = 1; i < parts.Length - 1; i++)
                     {
                         if (parts[i] == "待检") verdict = "待检";

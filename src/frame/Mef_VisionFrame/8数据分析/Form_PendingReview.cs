@@ -13,6 +13,11 @@ namespace Mef_VisionFrame
     public sealed class Form_PendingReview : Form
     {
         private readonly ProductionRollInfo _roll;
+        /// <summary>图片根；新结构与 CSV/台账根分属不同类型目录，旧卷回退到 _roll.Path。</summary>
+        private string ImageRoot
+        {
+            get { return string.IsNullOrEmpty(_roll.ImageRootPath) ? _roll.Path : _roll.ImageRootPath; }
+        }
         private readonly PendingReviewLedger _ledger = new PendingReviewLedger();
         private readonly DataGridView _grid = new DataGridView();
         private readonly Label _status = new Label();
@@ -128,8 +133,7 @@ namespace Mef_VisionFrame
             List<string> newPaths = new List<string>();
             List<string> errors = new List<string>();
 
-            string fallbackActionDir = Path.Combine(_roll.Path, ImageStorageLayout.ImageRootFolderName,
-                record.Station ?? "", record.Camera ?? "", targetDirName);
+            string fallbackActionDir = Path.Combine(ImageRoot, record.Camera ?? "", targetDirName);
 
             _ledger.AppendDisposition(new PendingDispositionRecord
             {
@@ -221,12 +225,14 @@ namespace Mef_VisionFrame
             // 新卷图片在“生产图片”根下；兼容早期没有该根的新卷
             string[] imageRoots =
             {
-                Path.Combine(_roll.Path, ImageStorageLayout.ImageRootFolderName),
-                _roll.Path
+                ImageRoot,
+                Path.Combine(ImageRoot, ImageStorageLayout.ImageRootFolderName)
             };
 
             foreach (string imageRoot in imageRoots)
             {
+                string cameraPendingNew = Path.Combine(imageRoot, record.Camera ?? "", "待检");
+                if (Directory.Exists(cameraPendingNew) && seenDirs.Add(cameraPendingNew)) pendingDirs.Add(cameraPendingNew);
                 string pendingDir = Path.Combine(imageRoot, record.Station ?? "", record.Camera ?? "", "待检");
                 if (Directory.Exists(pendingDir) && seenDirs.Add(pendingDir)) pendingDirs.Add(pendingDir);
 
@@ -281,7 +287,7 @@ namespace Mef_VisionFrame
         {
             try
             {
-                string root = _roll.Path.TrimEnd('\\');
+                string root = ImageRoot.TrimEnd('\\');
                 if (file.StartsWith(root, StringComparison.OrdinalIgnoreCase))
                 {
                     string relative = file.Substring(root.Length).TrimStart('\\');
@@ -294,12 +300,15 @@ namespace Mef_VisionFrame
                         offset = 1;
                     }
 
-                    if (parts.Length >= offset + 3 && IsStationDirectory(parts[offset]))
+                    if (parts.Length >= offset + 1)
                     {
                         string imageRoot = offset == 1
-                            ? Path.Combine(_roll.Path, ImageStorageLayout.ImageRootFolderName)
-                            : _roll.Path;
-                        return Path.Combine(imageRoot, parts[offset], parts[offset + 1], actionName);
+                            ? Path.Combine(ImageRoot, ImageStorageLayout.ImageRootFolderName)
+                            : ImageRoot;
+                        // 旧卷：工位\相机\判定；新卷：相机\判定（不分工位）
+                        if (IsStationDirectory(parts[offset]) && parts.Length >= offset + 2)
+                            return Path.Combine(imageRoot, parts[offset], parts[offset + 1], actionName);
+                        return Path.Combine(imageRoot, parts[offset], actionName);
                     }
                 }
             }
