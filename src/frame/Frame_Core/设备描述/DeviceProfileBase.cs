@@ -41,6 +41,12 @@ namespace Frame_Core
             get { return true; }
         }
 
+        /// <summary>默认需要光源；不需要光源的机型覆写为 false。</summary>
+        public virtual bool UsesLight
+        {
+            get { return true; }
+        }
+
         /// <summary>默认就是 0640 板卡；两种机型共用一张卡，差异只在点位表。</summary>
         public virtual ControlBoard.Interface.IControlCard CreateControlCard()
         {

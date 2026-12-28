@@ -403,7 +403,6 @@ namespace Frame_Core
             // 需要启用的配方在界面/工艺里显式改成 1，新配方也默认关闭。
             target.AddVariableByOrder(loaded, 圆角翻折检测开关名, "是否启用圆角翻折检测（1=启用，0=禁用）", DataTypeEnum.Int, "0");
             target.AddVariableByOrder(loaded, "带AT", "带AT（1=启用，0=禁用）", DataTypeEnum.Bool, "0");
-            target.AddVariableByOrder(loaded, "防抖时间", "防抖时间(ms)", DataTypeEnum.Int, "10");
             target.AddVariableByOrder(loaded, "PulseWidth", "脉冲宽度(ms)", DataTypeEnum.Int, "10");
 
             target.AddVariableByOrder(loaded, "SizeStationTimeout", "极片尺寸工位超时时间(ms)", DataTypeEnum.Int, "1500");

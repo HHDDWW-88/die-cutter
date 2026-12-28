@@ -35,6 +35,41 @@ namespace Mef_VisionFrame
             Frame_UI.WinForms.WinFormsThemeApplier.Apply(this);
         }
 
+        /// <summary>让页签头按数量等宽铺满整个控件宽度。</summary>
+        protected static void FillTabsWidth(AntdUI.Tabs tabs)
+        {
+            if (tabs == null) return;
+            // 页签标题加大一号并加粗
+            Font baseFont = tabs.Font;
+            tabs.Font = new Font(baseFont.FontFamily, baseFont.Size + 1F,
+                baseFont.Style | FontStyle.Bold, baseFont.Unit);
+            tabs.Gap = 0;
+            // 固定少量页签不需要溢出滚动菜单；也避开 AntdUI 1.6.13 Gap=0 时
+            // 溢出按钮生成 0 宽 Bitmap 抛异常的问题
+            tabs.TypExceed = AntdUI.TabTypExceed.None;
+
+            Action update = () =>
+            {
+                int count = tabs.Pages.Count;
+                // AntdUI 布局使用 ClientRectangle 扣除 Margin 后的区域
+                int width = tabs.ClientSize.Width - tabs.Margin.Horizontal;
+                if (count <= 0 || width <= 0) return;
+
+                int perTab = width / count;
+                // ItemSize 是逻辑像素，AntdUI 内部会乘 DPI 再向上取整
+                float dpi = AntdUI.Config.Dpi;
+                if (dpi <= 0) dpi = 1F;
+                int item = (int)Math.Floor(perTab / dpi);
+
+                if (item <= 0) tabs.ItemSize = null;
+                else tabs.ItemSize = item;
+            };
+
+            tabs.Resize += delegate { update(); };
+            tabs.HandleCreated += delegate { update(); };
+            update();
+        }
+
         public virtual void RefreshView()
         {
 

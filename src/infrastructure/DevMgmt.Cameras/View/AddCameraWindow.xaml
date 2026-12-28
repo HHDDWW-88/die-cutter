@@ -85,7 +85,7 @@
                 BorderBrush="{DynamicResource Accent.Primary}"
                 Command="{Binding ConfirmCommand}"
                 Content="确定"
-                Foreground="White"
+                Foreground="{DynamicResource Text.Primary}"
                 IsEnabled="{Binding CanConfirm}" />
         </StackPanel>
     </Grid>

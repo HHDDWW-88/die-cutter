@@ -90,6 +90,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Controls\NumericBox.cs" />
+    <Compile Include="Controls\NaNToEmptyConverter.cs" />
     <Compile Include="Core\Detection\DefectDetectRequest.cs" />
     <Compile Include="Core\Detection\DefectDetectResult.cs" />
     <Compile Include="Core\Detection\DefectRoiFollowTransformer.cs" />

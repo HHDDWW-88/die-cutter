@@ -56,6 +56,14 @@
         <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
     </Style>
 
+    <!-- 工具条横排按钮：比对话框主按钮更紧凑，上下留 2px 保证换行后行间有缝 -->
+    <Style x:Key="Button.Toolbar" TargetType="Button" BasedOn="{StaticResource Button.Primary}">
+        <Setter Property="Height" Value="30" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="Margin" Value="0,2,6,2" />
+    </Style>
+
     <Style x:Key="Panel" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Line.Normal}" />

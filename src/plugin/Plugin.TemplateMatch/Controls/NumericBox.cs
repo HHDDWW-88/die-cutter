@@ -29,11 +29,6 @@ namespace Plugin.TemplateMatch.Controls
         public static readonly DependencyProperty DecimalPlacesProperty =
             DependencyProperty.Register(nameof(DecimalPlaces), typeof(int), typeof(NumericBox), new PropertyMetadata(2, OnDecimalPlacesChanged));
 
-        private static readonly Brush BorderBrushValue = new SolidColorBrush(Color.FromRgb(43, 120, 146));
-        private static readonly Brush ButtonBrushValue = new SolidColorBrush(Color.FromRgb(18, 48, 68));
-        private static readonly Brush TextBrushValue = new SolidColorBrush(Color.FromRgb(234, 251, 255));
-        private static readonly Brush IconBrushValue = new SolidColorBrush(Color.FromRgb(191, 234, 255));
-        private static readonly Brush BackgroundBrushValue = new SolidColorBrush(Color.FromRgb(7, 17, 28));
 
         private readonly TextBox textBox;
         private bool syncing;
@@ -50,7 +45,6 @@ namespace Plugin.TemplateMatch.Controls
 
             Grid root = new Grid
             {
-                Background = BackgroundBrushValue,
                 SnapsToDevicePixels = true,
                 UseLayoutRounding = true
             };
@@ -59,22 +53,21 @@ namespace Plugin.TemplateMatch.Controls
 
             Border border = new Border
             {
-                BorderBrush = BorderBrushValue,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(2),
-                Background = BackgroundBrushValue,
                 SnapsToDevicePixels = true,
                 UseLayoutRounding = true
             };
             Grid.SetColumnSpan(border, 2);
             root.Children.Add(border);
+            root.SetResourceReference(Panel.BackgroundProperty, "Surface.Canvas");
+            border.SetResourceReference(Border.BorderBrushProperty, "Line.Normal");
+            border.SetResourceReference(Border.BackgroundProperty, "Surface.Canvas");
 
             textBox = new TextBox
             {
                 BorderThickness = new Thickness(0),
                 Background = Brushes.Transparent,
-                Foreground = TextBrushValue,
-                CaretBrush = new SolidColorBrush(Color.FromRgb(37, 217, 255)),
                 Padding = new Thickness(6, 1, 4, 1),
                 HorizontalContentAlignment = HorizontalAlignment.Right,
                 VerticalContentAlignment = VerticalAlignment.Center,
@@ -90,6 +83,8 @@ namespace Plugin.TemplateMatch.Controls
             DataObject.AddPastingHandler(textBox, OnPaste);
             Grid.SetColumn(textBox, 0);
             root.Children.Add(textBox);
+            textBox.SetResourceReference(Control.ForegroundProperty, "Text.Primary");
+            textBox.SetResourceReference(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "Accent.Primary");
 
             Grid buttonPanel = new Grid
             {
@@ -168,11 +163,14 @@ namespace Plugin.TemplateMatch.Controls
 
         private static Button CreateStepButton(bool up)
         {
-            return new Button
+            Button button = new Button
             {
                 Style = CreateStepButtonStyle(),
                 Content = CreateArrowIcon(up)
             };
+            button.SetResourceReference(Control.BorderBrushProperty, "Line.Normal");
+            button.SetResourceReference(Control.BackgroundProperty, "Button.Background");
+            return button;
         }
 
         private static Style CreateStepButtonStyle()
@@ -181,8 +179,6 @@ namespace Plugin.TemplateMatch.Controls
             style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
             style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0)));
             style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1, 0, 0, 0)));
-            style.Setters.Add(new Setter(Control.BorderBrushProperty, BorderBrushValue));
-            style.Setters.Add(new Setter(Control.BackgroundProperty, ButtonBrushValue));
             style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Center));
             style.Setters.Add(new Setter(Control.VerticalContentAlignmentProperty, VerticalAlignment.Center));
             style.Setters.Add(new Setter(Control.FocusableProperty, false));
@@ -208,8 +204,7 @@ namespace Plugin.TemplateMatch.Controls
                 Width = 10,
                 Height = 6,
                 Data = Geometry.Parse(up ? "M 0 6 L 5 0 L 10 6 Z" : "M 0 0 L 10 0 L 5 6 Z"),
-                Fill = IconBrushValue,
-                Stretch = Stretch.Fill,
+                    Stretch = Stretch.Fill,
                 StrokeThickness = 0,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -217,6 +212,7 @@ namespace Plugin.TemplateMatch.Controls
                 UseLayoutRounding = true
             };
             host.Children.Add(icon);
+            icon.SetResourceReference(Shape.FillProperty, "Text.Primary");
             return host;
         }
 

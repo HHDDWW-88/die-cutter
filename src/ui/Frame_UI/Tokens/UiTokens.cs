@@ -27,6 +27,7 @@ namespace Frame_UI
         public UiColor AccentPrimary { get; set; }    // 主强调（强调标题、选中描边）
         public UiColor AccentSecondary { get; set; }  // 次强调（选中卡片）
         public UiColor AccentMuted { get; set; }      // 强调弱化（副标题）
+        public UiColor AccentHover { get; set; }      // 主色悬浮态（AntdUI 按钮 hover）
 
         // ---- 状态 ----
         public UiColor StateOk { get; set; }

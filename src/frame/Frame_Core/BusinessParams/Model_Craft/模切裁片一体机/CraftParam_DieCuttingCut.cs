@@ -192,7 +192,6 @@ namespace Frame_Core
             targetList.AddVariableByOrder(M_GlobalVariable.l_GlobalVariableItems, "带AT", "带AT（1=启用，0=禁用）", DataTypeEnum.Bool, "0");
             targetList.AddVariableByOrder(M_GlobalVariable.l_GlobalVariableItems, "HeartbeatPollingTime", "心跳轮询时间(ms)", DataTypeEnum.Int, "500");
             targetList.AddVariableByOrder(M_GlobalVariable.l_GlobalVariableItems, "HeartbeatPulseWidth", "心跳脉冲宽度(ms)", DataTypeEnum.Int, "100");
-            targetList.AddVariableByOrder(M_GlobalVariable.l_GlobalVariableItems, "防抖时间", "防抖时间(ms)", DataTypeEnum.Int, "10");
             targetList.AddVariableByOrder(M_GlobalVariable.l_GlobalVariableItems, "PulseWidth", "脉冲宽度(ms)", DataTypeEnum.Int, "10");
 
             targetList.AddVariableByOrder(M_GlobalVariable.l_GlobalVariableItems, "SizeStationTimeout", "极片尺寸工位超时时间(ms)", DataTypeEnum.Int, "1500");

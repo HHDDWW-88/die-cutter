@@ -11,13 +11,15 @@ namespace Plugin.TemplateMatch.WPF架构
     {
         public TemplateCreateParameterDialog()
         {
+            // 注入令牌字典：本应用没有 WPF Application 对象，缺这一步 DynamicResource 会静默回退
+            Frame_Core.WpfStylingHook.Style(this);
             Title = "创建模板参数";
             Width = 520;
             Height = 500;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             ResizeMode = ResizeMode.NoResize;
-            Background = new SolidColorBrush(Color.FromRgb(16, 25, 35));
-            Foreground = new SolidColorBrush(Color.FromRgb(234, 247, 255));
+            SetResourceReference(Control.BackgroundProperty, "Surface.Canvas");
+            SetResourceReference(Control.ForegroundProperty, "Text.Primary");
             Content = BuildRoot();
         }
 
@@ -29,19 +31,21 @@ namespace Plugin.TemplateMatch.WPF架构
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             StackPanel header = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
-            header.Children.Add(new TextBlock
+            TextBlock headerTitle = new TextBlock
             {
                 Text = "创建模板参数",
                 FontSize = 18,
-                FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(Color.FromRgb(35, 217, 255))
-            });
-            header.Children.Add(new TextBlock
+                FontWeight = FontWeights.Bold
+            };
+            headerTitle.SetResourceReference(TextBlock.ForegroundProperty, "Accent.Primary");
+            header.Children.Add(headerTitle);
+            TextBlock headerSubtitle = new TextBlock
             {
                 Text = "调整参数后点确定，将按当前弹窗参数创建或重新创建模板。",
-                Margin = new Thickness(0, 6, 0, 0),
-                Foreground = new SolidColorBrush(Color.FromRgb(185, 216, 232))
-            });
+                Margin = new Thickness(0, 6, 0, 0)
+            };
+            headerSubtitle.SetResourceReference(TextBlock.ForegroundProperty, "Text.Secondary");
+            header.Children.Add(headerSubtitle);
             Grid.SetRow(header, 0);
             root.Children.Add(header);
 
@@ -73,38 +77,38 @@ namespace Plugin.TemplateMatch.WPF架构
             for (int i = 0; i < 9; i++)
                 grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(i == 0 ? 32 : 36) });
 
-            AddText(grid, 0, 1, "当前设置", null, "#23D9FF");
-            AddText(grid, 0, 2, "参考值", null, "#23D9FF");
+            AddText(grid, 0, 1, "当前设置", null, "Accent.Primary");
+            AddText(grid, 0, 2, "参考值", null, "Accent.Primary");
             AddText(grid, 1, 0, "金字塔层数", null, null);
             AddNumeric(grid, 1, 1, "NumLevels", 0);
-            AddText(grid, 1, 2, null, "SuggestNumLevels", "#F7D46A");
+            AddText(grid, 1, 2, null, "SuggestNumLevels", "State.Warn");
             AddText(grid, 2, 0, "起始角度", null, null);
             AddNumeric(grid, 2, 1, "AngleStartDeg", 3);
             AddText(grid, 3, 0, "角度范围", null, null);
             AddNumeric(grid, 3, 1, "AngleExtentDeg", 3);
             AddText(grid, 4, 0, "角度步长", null, null);
             AddNumeric(grid, 4, 1, "AngleStepDeg", 6);
-            AddText(grid, 4, 2, null, "SuggestAngleStepDeg", "#F7D46A");
+            AddText(grid, 4, 2, null, "SuggestAngleStepDeg", "State.Warn");
             AddText(grid, 5, 0, "优化方式", null, null);
             AddCombo(grid, 5, 1, "Optimization", "OptimizationOptions");
-            AddText(grid, 5, 2, null, "SuggestOptimization", "#F7D46A");
+            AddText(grid, 5, 2, null, "SuggestOptimization", "State.Warn");
             AddText(grid, 6, 0, "匹配特征", null, null);
             AddCombo(grid, 6, 1, "Metric", "MetricOptions");
-            AddText(grid, 6, 2, null, "SuggestMetric", "#F7D46A");
+            AddText(grid, 6, 2, null, "SuggestMetric", "State.Warn");
             AddText(grid, 7, 0, "对比度", null, null);
             AddNumeric(grid, 7, 1, "Contrast", 0);
-            AddText(grid, 7, 2, null, "SuggestContrast", "#F7D46A");
+            AddText(grid, 7, 2, null, "SuggestContrast", "State.Warn");
             AddText(grid, 8, 0, "最小对比度", null, null);
             AddNumeric(grid, 8, 1, "MinContrast", 0);
-            AddText(grid, 8, 2, null, "SuggestMinContrast", "#F7D46A");
+            AddText(grid, 8, 2, null, "SuggestMinContrast", "State.Warn");
             return grid;
         }
 
-        private void AddText(Grid grid, int row, int column, string literal, string bindingPath, string colorHex)
+        private void AddText(Grid grid, int row, int column, string literal, string bindingPath, string resourceKey)
         {
             TextBlock tb = new TextBlock { Margin = new Thickness(0, 3, 0, 3), VerticalAlignment = VerticalAlignment.Center };
-            if (colorHex != null)
-                tb.Foreground = (SolidColorBrush)(new BrushConverter().ConvertFromString(colorHex));
+            if (resourceKey != null)
+                tb.SetResourceReference(TextBlock.ForegroundProperty, resourceKey);
             if (bindingPath == null)
                 tb.Text = literal;
             else

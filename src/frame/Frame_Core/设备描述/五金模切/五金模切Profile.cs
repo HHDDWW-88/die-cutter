@@ -31,6 +31,12 @@ namespace Frame_Core
             get { return false; }
         }
 
+        /// <summary>五金模切不配光源控制器。</summary>
+        public override bool UsesLight
+        {
+            get { return false; }
+        }
+
         /// <summary>
         /// 五金的结果与心跳全部走 PLC（CIP 符号地址），不再使用控制卡 IO 点位。
         /// 这里返回空表，任何按点位表创建脉冲输出的代码都会自然拿不到点位。

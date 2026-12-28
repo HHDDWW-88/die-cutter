@@ -22,6 +22,9 @@ namespace Frame_UI.WinForms
         public static void Apply(Control root)
         {
             if (root == null) return;
+            // 所有走 FormStylingHook 的窗口都在这里统一接入工作区夹紧。
+            Form form = root as Form;
+            if (form != null) WindowBoundsGuard.Ensure(form);
             ApplyCore(root, ThemeService.Current);
         }
 

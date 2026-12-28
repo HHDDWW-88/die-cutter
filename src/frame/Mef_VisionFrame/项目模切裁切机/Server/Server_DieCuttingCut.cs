@@ -3200,9 +3200,7 @@ namespace Mef_VisionFrame
                 int HeartbeatTime = Data.Craft.Get_GlobalVariableItem("HeartbeatPollingTime").Value.ToInt();
                 int heartbeatPulseWidth = Data.Craft.Get_GlobalVariableItem("HeartbeatPulseWidth").Value.ToInt();
                 int pulseWidth = Data.Craft.Get_GlobalVariableItem("PulseWidth").Value.ToInt();
-                int 防抖时间 = Data.Craft.Get_GlobalVariableItem("防抖时间").Value.ToInt();
 
-                //DefectStation_RequestSignal.SetDebounce(防抖时间);
 
                 CutStation_Heartbeat.SetPulseWidth(heartbeatPulseWidth);
 

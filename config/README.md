@@ -20,10 +20,10 @@ config/
   General/                       通用层：拷到 ZSystemConfigurationFile 根下
     SystemParam.json             出厂机型（CraftType）与运行模式（RunMode，本机事实）
     UserParam.xml                账号表
-    ControlCordParam.json
+    ControlCordParam.json        控制卡参数（只有激光读取，五金不装控制卡）
   ＜机型名＞/                     机型层：拷到 ZSystemConfigurationFile/＜机型名＞/
     AllCamParam.json             相机布局与名称
-    AllLightControllerParam.json 光源映射
+    AllLightControllerParam.json 光源映射（只有激光需要，五金无此文件）
     ImageSaveParamer.json        按相机数生成的存图设置
     PointInspectionParamer.json  工位点检项
     PLCDevParamr.json            PLC 协议与地址表（两个机型目录里同名，内容不同）

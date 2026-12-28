@@ -35,6 +35,9 @@ namespace Frame_UI.Wpf
 
         static ThemeScope()
         {
+            // 窗口几何策略的全局兜底随主题入口一起安装：未走 ThemeScope 的代码创建窗口也会在首次显示时收敛到工作区。
+            WindowHostPolicy.Install();
+
             // 主题切换：清空画刷缓存（缓存按旧主题固化），并把登记过的元素重新注入一遍。
             // 注意：直接持有 Brush() 返回值（而非 DynamicResource）的视图不会自动更新，
             // 这类视图需要重新打开才能完全跟随新主题。
@@ -101,6 +104,10 @@ namespace Frame_UI.Wpf
         public static void Ensure(FrameworkElement element)
         {
             if (element == null) throw new ArgumentNullException(nameof(element));
+
+            // 所有 WPF 窗口构造期都会调用本方法，顺带接入统一的窗口几何策略。
+            Window window = element as Window;
+            if (window != null) WindowHostPolicy.Attach(window);
 
             ResourceDictionary tokens = Build(ThemeService.Current);
 

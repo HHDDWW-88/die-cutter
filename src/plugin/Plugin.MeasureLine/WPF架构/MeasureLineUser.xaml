@@ -127,12 +127,12 @@
                         </Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Text="运行结果" Foreground="{DynamicResource Accent.Secondary}" FontWeight="Bold" Margin="0,0,0,8"/>
                         <TextBlock Grid.Row="1" Text="{Binding Line1Status}" Foreground="{DynamicResource State.Ok}"/>
-                        <TextBlock Grid.Row="2" Text="{Binding Line1Info}" Foreground="AliceBlue"/>
+                        <TextBlock Grid.Row="2" Text="{Binding Line1Info}" Foreground="{DynamicResource Text.Primary}"/>
                         <TextBlock Grid.Row="3" Text="{Binding FollowOffsetText}" Foreground="{DynamicResource Text.Secondary}" Margin="0,8,0,0"/>
                     </Grid>
                 </Border>
 
-                <TabControl Grid.Row="1" Foreground="Black">
+                <TabControl Grid.Row="1">
                     <TabControl.ItemContainerStyle>
                         <Style TargetType="TabItem">
                             <Setter Property="Background" Value="{DynamicResource Surface.PanelDeep}"/>
@@ -339,7 +339,7 @@
                                     <ComboBoxItem Content="谷值" Tag="valley"/>
                                     <ComboBoxItem Content="剔值平均" Tag="RejectionAverage"/>
                                 </ComboBox>
-                                <CheckBox Content="默认线回退" IsChecked="{Binding Params.DefaultLine, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Foreground="Black"  Margin="0,6,0,0"/>
+                                <CheckBox Content="默认线回退" IsChecked="{Binding Params.DefaultLine, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Foreground="{DynamicResource Text.Primary}" Margin="0,6,0,0"/>
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>

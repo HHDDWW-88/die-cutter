@@ -496,7 +496,7 @@ namespace Plugin.DefectCoat.ViewModels
                     OnPropertyChanged(nameof(RegionPreviewTitle));
                     OnPropertyChanged(nameof(SmallPreviewTitle));
                     RefreshFeatureDetailRows();
-                    RefreshSelectedPreview();
+                    RefreshSelectedPreview(value == null);
                     (GetAllFeaturesCommand as RelayCommand)?.RaiseCanExecuteChanged();
                 }
             }
@@ -797,7 +797,7 @@ namespace Plugin.DefectCoat.ViewModels
         public void FitAllViews()
         {
             halconView?.ShowImage(Params.ho_Image, true);
-            RefreshSelectedPreview();
+            RefreshSelectedPreview(true);
         }
 
         /// <summary>NG Region 预览窗口自适应显示，不改变 SelectedResult。</summary>
@@ -2078,12 +2078,15 @@ namespace Plugin.DefectCoat.ViewModels
             (GetAllFeaturesCommand as RelayCommand)?.RaiseCanExecuteChanged();
         }
 
-        /// <summary>刷新当前选中缺陷对应的三个预览窗口，不改变检测结果集合。</summary>
-        private void RefreshSelectedPreview()
+        /// <summary>
+        /// 刷新当前选中缺陷对应的三个预览窗口，不改变检测结果集合。
+        /// fit=true 全部自适应；fit=false 时 Region 保持缩放并居中到候选，小图始终自适应，预处理图保持原视口。
+        /// </summary>
+        private void RefreshSelectedPreview(bool fit)
         {
-            ShowRegionPreview(true);
+            ShowRegionPreview(fit);
             ShowSmallPreview(true);
-            ShowPreprocessPreview(false);
+            ShowPreprocessPreview(fit);
         }
 
         /// <summary>
@@ -2186,7 +2189,10 @@ namespace Plugin.DefectCoat.ViewModels
             HObject region = GetSelectedRegion();
             try
             {
-                regionPreview.ShowImage(Params.ho_Image, fit);
+                if (fit || SelectedResult == null)
+                    regionPreview.ShowImage(Params.ho_Image, true);
+                else
+                    regionPreview.ShowImageKeepZoomAt(Params.ho_Image, SelectedResult.Row, SelectedResult.Column);
                 HObject red = IsSelectedClassified() ? region : null;
                 HObject green = IsSelectedUnclassified() ? region : null;
                 HObject orange = IsSelectedNotMeet() ? region : null;

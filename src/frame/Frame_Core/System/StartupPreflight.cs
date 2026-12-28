@@ -29,8 +29,13 @@ namespace Frame_Core
         {
             "SystemParam.json",
             "UserParam.xml",
-            "ControlCordParam.json",
         };
+
+        /// <summary>控制卡参数文件：只有装配控制卡的机型才读取。</summary>
+        private const string ControlCardParamFile = "ControlCordParam.json";
+
+        /// <summary>光源参数文件：只有配置光源的机型才读取。</summary>
+        private const string LightParamFile = "AllLightControllerParam.json";
 
         /// <summary>最近一次自检结果，供主界面常驻提示复用（弹窗点掉后仍可查看）。</summary>
         public static List<string> LastProblems { get; private set; } = new List<string>();
@@ -54,6 +59,24 @@ namespace Frame_Core
                 return problems;
             }
 
+            // 先读机型：它决定机型层目录，也决定控制卡/光源这类按机型能力的文件是否需要
+            MaterialCrafEnum craftType = MaterialCrafEnum.五金模切;
+            string systemParam = Path.Combine(root, "SystemParam.json");
+            if (File.Exists(systemParam))
+            {
+                string craftError;
+                if (!TryReadCraftType(systemParam, out craftType, out craftError))
+                {
+                    problems.Add("机型无法解析（" + craftError + "）：" + systemParam);
+                }
+            }
+
+            // 未注册机型沿用 ProjectFactory 的激光回落，按需要控制卡和光源检查
+            IDeviceProfile profile;
+            bool knownCraft = DeviceProfileRegistry.TryResolve(craftType, out profile);
+            bool usesControlCard = !knownCraft || profile.UsesControlCard;
+            bool usesLight = !knownCraft || profile.UsesLight;
+
             foreach (string file in CommonFiles)
             {
                 string path = Path.Combine(root, file);
@@ -63,15 +86,12 @@ namespace Frame_Core
                 }
             }
 
-            // 机型决定机型层目录，读不到就按默认机型（五金）检查
-            MaterialCrafEnum craftType = MaterialCrafEnum.五金模切;
-            string systemParam = Path.Combine(root, "SystemParam.json");
-            if (File.Exists(systemParam))
+            if (usesControlCard)
             {
-                string craftError;
-                if (!TryReadCraftType(systemParam, out craftType, out craftError))
+                string controlCardParam = Path.Combine(root, ControlCardParamFile);
+                if (!File.Exists(controlCardParam))
                 {
-                    problems.Add("机型无法解析（" + craftError + "）：" + systemParam);
+                    problems.Add("缺少通用配置：" + controlCardParam);
                 }
             }
 
@@ -86,6 +106,7 @@ namespace Frame_Core
 
             foreach (string file in MachineFiles)
             {
+                if (!usesLight && file == LightParamFile) continue;
                 string path = Path.Combine(machineDir, file);
                 if (!File.Exists(path))
                 {

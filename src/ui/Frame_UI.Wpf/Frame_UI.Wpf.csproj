@@ -67,6 +67,7 @@
     <Compile Include="Hosting\ThemedUserControl.cs" />
     <Compile Include="Hosting\ThemeScope.cs" />
     <Compile Include="Hosting\ThemedWindow.cs" />
+    <Compile Include="Hosting\WindowHostPolicy.cs" />
     <Compile Include="Hosting\WpfPluginViewHost.cs" />
   </ItemGroup>
   <ItemGroup>

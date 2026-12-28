@@ -346,6 +346,26 @@ namespace ViewROI
 
         }
 
+        /// <summary>
+        /// 按图像坐标(row1, col1, row2, col2)设置当前显示区域，并同步内部缩放/平移状态。
+        /// 供保持缩放比例等场景直接指定视口，不影响 resetAll 的自适应语义。
+        /// </summary>
+        public void SetViewPart(double row1, double col1, double row2, double col2)
+        {
+            if (row2 <= row1) row2 = row1 + 1;
+            if (col2 <= col1) col2 = col1 + 1;
+            ImgRow1 = row1;
+            ImgCol1 = col1;
+            ImgRow2 = row2;
+            ImgCol2 = col2;
+            rect.X = (int)Math.Round(ImgCol1);
+            rect.Y = (int)Math.Round(ImgRow1);
+            rect.Width = Math.Max(1, (int)Math.Round(ImgCol2 - ImgCol1));
+            rect.Height = Math.Max(1, (int)Math.Round(ImgRow2 - ImgRow1));
+            zoomfactor = rect.Height > 0 ? Convert.ToDouble(imageHeight) / Convert.ToDouble(rect.Height) : 0;
+            resetflag = false;
+        }
+
 
         /*************************************************************************/
         /*      			 Event handling for mouse	   	                     */
