@@ -88,6 +88,9 @@ namespace Mef_VisionFrame
         private CollapseRail rail;
         private AntdUI.Tabs dataTabs;
 
+        /// <summary>左侧相机区页签：线扫(下标0) / 尺寸(下标1)。启动预热需要引用，故存为字段。</summary>
+        private AntdUI.Tabs cameraTabs;
+
         /// <summary>拖拽时的虚线预览（挂在 UC 本体上，避免被列宽裁剪）。</summary>
         private Control resizePreview;
 
@@ -139,6 +142,44 @@ namespace Mef_VisionFrame
         /// HWndCtrl 仍然往旧的无效窗口画 —— 表现就是"图保存了、画面一直黑"。
         /// 激光模切的窗格是 Designer 生成的，句柄就绪得早，所以没暴露这个问题。
         /// </summary>
+        /// <summary>
+        /// 启动预热：尺寸格在后台页签里，窗口句柄/显示单元要等该页首次露出才建得出来；
+        /// 首卷若一直停在线扫页，尺寸渲染图会抓尚未初始化的窗口而存出空白。
+        /// 这里在界面加载后把尺寸页露出一次、再切回线扫页，首屏观感不变，只做一次。
+        /// </summary>
+        private bool _sizePageWarmed;
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            WarmUpSizePageOnStartup();
+        }
+
+        private void WarmUpSizePageOnStartup()
+        {
+            if (_sizePageWarmed || cameraTabs == null || cameraTabs.Pages.Count < 2) return;
+            _sizePageWarmed = true;
+
+            // 延后到首帧绘制完再切，避免抢在布局之前
+            BeginInvoke((MethodInvoker)delegate
+            {
+                if (cameraTabs == null || IsDisposed) return;
+                cameraTabs.SelectedIndex = 1; // 尺寸页：触发尺寸格建句柄、补建显示单元
+
+                // 等尺寸页完成一次布局/绘制后再切回线扫页
+                // 间隔只留一帧绘制的余量：再短尺寸页来不及完成首次绘制、预热会失效；取 30ms 尽量压住闪烁
+                Timer backTimer = new Timer { Interval = 30 };
+                backTimer.Tick += delegate
+                {
+                    backTimer.Stop();
+                    backTimer.Dispose();
+                    if (cameraTabs == null || IsDisposed) return;
+                    cameraTabs.SelectedIndex = 0; // 切回线扫页
+                };
+                backTimer.Start();
+            });
+        }
+
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
@@ -415,7 +456,7 @@ namespace Mef_VisionFrame
             winSize2 = NewWindow(3, null);
             winSize3 = NewWindow(4, null);
 
-            AntdUI.Tabs tabs = new AntdUI.Tabs
+            cameraTabs = new AntdUI.Tabs
             {
                 Dock = DockStyle.Fill,
                 // 右边留 4px 空隙：折叠条与相机画面隔开一条窗口底色，
@@ -423,13 +464,13 @@ namespace Mef_VisionFrame
                 Margin = new Padding(0, 0, 4, 0),
             };
             // 页签内容可能延迟建句柄：换页时补一次显示单元与主题（都幂等）
-            tabs.SelectedIndexChanged += CameraTabs_SelectedIndexChanged;
+            cameraTabs.SelectedIndexChanged += CameraTabs_SelectedIndexChanged;
 
             // 页序与激光模切 tabs1 一致：线扫在前
-            tabs.Pages.Add(NewTabPage("线扫", BuildDieScanPage()));
-            tabs.Pages.Add(NewTabPage("尺寸", BuildSizePage()));
-            FillTabsWidth(tabs);
-            return tabs;
+            cameraTabs.Pages.Add(NewTabPage("线扫", BuildDieScanPage()));
+            cameraTabs.Pages.Add(NewTabPage("尺寸", BuildSizePage()));
+            FillTabsWidth(cameraTabs);
+            return cameraTabs;
         }
 
         /// <summary>线扫页：2×2，左列大图（主/从）、右列 EA 图，与激光模切 tabPage1 同序。</summary>
