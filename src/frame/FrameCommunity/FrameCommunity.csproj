@@ -139,6 +139,7 @@
     <Compile Include="公共类\EnumToltal.cs" />
     <Compile Include="数据结构二次封装\ListPackage.cs" />
     <Compile Include="PopUpWindowsShow.cs" />
+    <Compile Include="SimRuntimeFlags.cs" />
     <Compile Include="数据结构二次封装\QueuePackage.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="UserControls\NumericBox.cs" />

@@ -1,4 +1,4 @@
-﻿using Frame_Core;
+using Frame_Core;
 using FrameCommunity;
 using HalconDotNet;
 
@@ -148,7 +148,7 @@ namespace Frame_Core
             {
                 QueueLengthLimit(source_SaveQueue, 20, text);
                 // 仿真只验证流程，生产图不落盘，防止长时间仿真撑爆磁盘
-                if (!Project.Instance.Is_simulation && source_SaveQueue.Count > 0 && source_SaveQueue.Peek().bIsSaveImage)
+                if ((!Project.Instance.Is_simulation || SimRuntimeFlags.AllowSaveInSimulation) && source_SaveQueue.Count > 0 && source_SaveQueue.Peek().bIsSaveImage)
                 {
                     if (!isSaveOperationInProgress)
                     {
@@ -215,7 +215,7 @@ namespace Frame_Core
             {
                 QueueLengthLimit(source_SaveScreenshotQueue, 20, text);
                 // 仿真不保存截图
-                if (!Project.Instance.Is_simulation && source_SaveScreenshotQueue.Count > 0 && source_SaveScreenshotQueue.Peek().bIsSaveScreenshot)
+                if ((!Project.Instance.Is_simulation || SimRuntimeFlags.AllowSaveInSimulation) && source_SaveScreenshotQueue.Count > 0 && source_SaveScreenshotQueue.Peek().bIsSaveScreenshot)
                 {
                     if (!isSaveScreenshotOperationInProgress)
                     {

@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using FrameCommunity;
 using Frame_Simulation;
 using Frame_Simulation.Config;
 
@@ -27,6 +28,7 @@ namespace Frame_Simulation.View
         private Label _labCommon;
         private Button _btnPlcLink;
         private Button _btnTriggerStop;
+        private Button _btnSimSave;
         private SimTimingChart[] _timingCharts;
 
         // 三列固定顺序：0=上线 1=下线 2=尺寸
@@ -236,6 +238,16 @@ namespace Frame_Simulation.View
                 };
                 _btnTriggerStop.Click += (s, e) => ToggleOperatorTrigger();
                 top.Controls.Add(_btnTriggerStop);
+
+                // 仿真存图开关：仿真默认不落盘，需要看图核对时手动打开（仅本次运行有效）
+                _btnSimSave = new Button
+                {
+                    Location = new Point(1080, 12),
+                    Width = 130,
+                    Text = "仿真存图：关",
+                };
+                _btnSimSave.Click += (s, e) => ToggleSimSave();
+                top.Controls.Add(_btnSimSave);
             }
             return top;
         }
@@ -257,6 +269,18 @@ namespace Frame_Simulation.View
             if (_runtime == null) return;
             _runtime.SetOperatorTriggerStopped(!_runtime.OperatorTriggerStopped);
             UpdateOperatorTriggerButton();
+        }
+
+        private void ToggleSimSave()
+        {
+            SimRuntimeFlags.AllowSaveInSimulation = !SimRuntimeFlags.AllowSaveInSimulation;
+            UpdateSimSaveButton();
+        }
+
+        private void UpdateSimSaveButton()
+        {
+            if (_btnSimSave == null) return;
+            _btnSimSave.Text = SimRuntimeFlags.AllowSaveInSimulation ? "仿真存图：开" : "仿真存图：关";
         }
 
         private void UpdateOperatorTriggerButton()
