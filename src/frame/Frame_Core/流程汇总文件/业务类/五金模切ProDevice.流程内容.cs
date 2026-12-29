@@ -1455,7 +1455,7 @@ namespace Frame_Core.业务类
 
                     // ROI1：左边缘破损带；沿用旧单 ROI 语义，宽度扣除右偏移，避免区域越过配置宽度
                     params边缘破损检测.m_fLocalRoi1Col1 = 破损基准Col + BrokenLeftCol;
-                    params边缘破损检测.m_fLocalRoi1Col2 = params边缘破损检测.m_fLocalRoi1Col1 + Math.Max(0, BrokenWidth - BrokenRightCol);
+                    params边缘破损检测.m_fLocalRoi1Col2 = params边缘破损检测.m_fLocalRoi1Col1 + BrokenWidth;
                     params边缘破损检测.m_fLocalRoi1Row1 = 1 + BrokenTopRow;
                     params边缘破损检测.m_fLocalRoi1Row2 = EAimageInfo.imageHeight - 1 - BrokenBottomRow;
 
@@ -1470,8 +1470,6 @@ namespace Frame_Core.业务类
                     params边缘破损检测.m_fBaseRow = 0;
                     params边缘破损检测.m_fBaseCol = 0;
                     params边缘破损检测.m_fBaseAngle = 0;
-
-
 
                     params边缘破损检测.m_fCurrentRow = 0;
                     params边缘破损检测.m_fCurrentCol = 0;
