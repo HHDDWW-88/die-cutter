@@ -211,6 +211,9 @@ namespace Mef_VisionFrame
             // 控制卡、光源入口按机型能力显示；CraftType 越界时沿用 ProjectFactory 的激光回落，保留入口。
             toolStripMenuItem7.Visible = Project.Instance.UsesControlCard;
             toolStripMenuItem5.Visible = Project.Instance.UsesLight;
+            // 隐藏基础设置、图片管理入口，不对外开放；事件与窗体代码保留，需要时改回 Visible=true 即可恢复。
+            基础设置ToolStripMenuItem.Visible = false;
+            图片管理ToolStripMenuItem.Visible = false;
             uC_StateView1.LoadItems(ProjectFactory.F_Server?.WorkServerBase?.GetStatusBarInfo());
             SubscribeRunStateChanged();
             RefreshRunStateChip();
