@@ -166,8 +166,17 @@ namespace Mef_VisionFrame
                     camera = parts[offset + 1];
                     verdict = parts[offset + 2];
                 }
+                else if (parts.Length >= offset + 3 && IsVerdictDirectory(parts[offset + 1]))
+                {
+                    // 新布局（已去掉工位层）：相机\判定\[类型]\文件
+                    camera = parts[offset];
+                    verdict = parts[offset + 1];
+                    if (parts.Length >= offset + 4 && IsTypeDirectory(parts[offset + 2])) stream = parts[offset + 2];
+                    station = ResolveStationByCameraDir(camera) ?? InferStationFromCamera(camera, stream);
+                }
                 else
                 {
+                    // 早期无工位布局：相机\流\文件
                     camera = parts[offset];
                     if (parts.Length >= offset + 2) stream = parts[offset + 1];
                     for (int i = 1; i < parts.Length - 1; i++)
@@ -346,8 +355,64 @@ namespace Mef_VisionFrame
         {
             if (string.IsNullOrEmpty(camera)) return "";
             if (camera == "上线扫" || camera == "下线扫") return "线扫工位";
+            if (camera == "左上" || camera == "右上" || camera == "左下" || camera == "右下") return "尺寸工位";
             if (stream == "原图" || stream == "大图" || stream == "EA图") return "尺寸工位";
             return "未知工位";
+        }
+
+        private static bool IsVerdictDirectory(string name)
+        {
+            switch (name)
+            {
+                case "OK":
+                case "NG":
+                case "待检":
+                case "中间图":
+                case "复检OK":
+                case "复检NG":
+                case "已忽略":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static bool IsTypeDirectory(string name)
+        {
+            return name == "原图" || name == "大图" || name == "EA图" || name == "产品图" || name == "渲染图" || name == "缺陷小图";
+        }
+
+        /// <summary>按相机目录名反查项目配置的相机角色得到工位；配置未就绪时返回 null，由调用方走名称推断。</summary>
+        private static string ResolveStationByCameraDir(string cameraDir)
+        {
+            try
+            {
+                int count = Service_Camera.GetCam_Names().Length;
+                for (int i = 0; i < count; i++)
+                {
+                    if (!string.Equals(ImageStorageLayout.GetCameraDirectoryName(i), cameraDir, StringComparison.OrdinalIgnoreCase)) continue;
+                    CamRole role;
+                    if (Project.Instance != null && Project.Instance.baseProDevice != null &&
+                        Project.Instance.baseProDevice.TryGetCamRole(i, out role))
+                    {
+                        switch (role)
+                        {
+                            case CamRole.模切主相机:
+                            case CamRole.模切从相机:
+                                return "线扫工位";
+                            case CamRole.尺寸检测:
+                                return "尺寸工位";
+                            case CamRole.裁切纠偏:
+                                return "裁切工位";
+                        }
+                    }
+                    break;
+                }
+            }
+            catch
+            {
+            }
+            return null;
         }
 
         private static string InferVerdict(string imagePath, string verdictText, string isNgText, string isSaveText)

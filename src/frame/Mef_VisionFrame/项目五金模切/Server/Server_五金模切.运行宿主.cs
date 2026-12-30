@@ -133,10 +133,13 @@ namespace Mef_VisionFrame
 
             // 不能复用 ProductRootPath：它只在 NewMujuanhao 时更新，
             // 换配方或跨天后仍是上一次的路径，会把同名膜卷误判为可用。
-            string path = Project.Instance.paramPathSet.BuildTypeRoot("csv文件", Project.Instance.systemInfo.RecipeName, filmRollName, Project.Instance.systemInfo.IsHostMachine);
-            if (Directory.Exists(path))
+            string csvPath = Project.Instance.paramPathSet.BuildTypeRoot("csv文件", Project.Instance.systemInfo.RecipeName, filmRollName, Project.Instance.systemInfo.IsHostMachine);
+            // 升级兼容：升级前同日旧卷在 机器根\配方\卷号，也要算重复，避免同名卷建到新根后分析页把两卷合并
+            string legacyPath = Project.Instance.paramPathSet.BuildLegacyRollRoot(
+                Project.Instance.systemInfo.RecipeName, filmRollName, Project.Instance.systemInfo.IsHostMachine);
+            if (Directory.Exists(csvPath) || Directory.Exists(legacyPath))
             {
-                reason = "膜卷号重复：" + path;
+                reason = "膜卷号重复：" + (Directory.Exists(csvPath) ? csvPath : legacyPath);
                 return false;
             }
 

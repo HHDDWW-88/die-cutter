@@ -222,24 +222,28 @@ namespace Mef_VisionFrame
                             ? ImageVerdict.无工艺
                             : isNg ? ImageVerdict.NG : ImageVerdict.OK;
 
-                    if (newLayout)
+                    // 小图路径/文件名仅外观工位需要：尺寸工位不产裁剪小图，留空避免 CSV/台账记录不存在的文件
+                    if (isAppearanceStation)
                     {
-                        item.T_Path = ImageStorageLayout.GetImageDirectory(
-                            Project.Instance.paramPathSet.ProductImageRootPath, camIndex, verdict);
-                    }
-                    else
-                    {
-                        if (isReview)
+                        if (newLayout)
                         {
-                            item.T_Path = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "缺陷小图", "待检", name);
-                        }
-                        else if (isNg && craft == null)
-                        {
-                            item.T_Path = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "缺陷小图", "无工艺", name);
+                            item.T_Path = ImageStorageLayout.GetImageDirectory(
+                                Project.Instance.paramPathSet.ProductImageRootPath, camIndex, verdict);
                         }
                         else
                         {
-                            item.T_Path = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "缺陷小图", isNg ? "NG" : "OK", name);
+                            if (isReview)
+                            {
+                                item.T_Path = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "缺陷小图", "待检", name);
+                            }
+                            else if (isNg && craft == null)
+                            {
+                                item.T_Path = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "缺陷小图", "无工艺", name);
+                            }
+                            else
+                            {
+                                item.T_Path = Path.Combine(Project.Instance.paramPathSet.ProductMojuanPath, camName, "缺陷小图", isNg ? "NG" : "OK", name);
+                            }
                         }
                     }
 
@@ -256,21 +260,24 @@ namespace Mef_VisionFrame
                     item.T_iProductIndex = window?.m_nProductID ?? 0;
 
                     DateTime now = DateTime.Now;
-                    if (newLayout)
+                    if (isAppearanceStation)
                     {
-                        string newFileName = ImageStorageLayout.BuildDefectFileName(
-                            item.T_nImgIndex, item.T_iProductIndex, verdict,
-                            item.T_ModuleName, name, item.Area, item.Width, item.Height, defectIndex, now);
-                        item.T_FileName = Path.GetFileNameWithoutExtension(
-                            ImageStorageLayout.GuardPathLength(item.T_Path, newFileName + ".jpeg"));
+                        if (newLayout)
+                        {
+                            string newFileName = ImageStorageLayout.BuildDefectFileName(
+                                item.T_nImgIndex, item.T_iProductIndex, verdict,
+                                item.T_ModuleName, name, item.Area, item.Width, item.Height, defectIndex, now);
+                            item.T_FileName = Path.GetFileNameWithoutExtension(
+                                ImageStorageLayout.GuardPathLength(item.T_Path, newFileName + ".jpeg"));
+                        }
+                        else
+                        {
+                            item.T_FileName = item.T_nImgIndex.ToString().PadLeft(5, '0') + "_" + item.T_iProductIndex + "_"
+                                              + now.ToString("yyyy-MM-dd_HH-mm-ss-fff")
+                                              + $"(A[{item.Area}],W[{item.Width}],H[{item.Height}])";
+                        }
+                        item.T_FileFormat = SaveImageTool.GetImageFormat(saveParam.NGImageSaveParamer.ImageFormat);
                     }
-                    else
-                    {
-                        item.T_FileName = item.T_nImgIndex.ToString().PadLeft(5, '0') + "_" + item.T_iProductIndex + "_"
-                                          + now.ToString("yyyy-MM-dd_HH-mm-ss-fff")
-                                          + $"(A[{item.Area}],W[{item.Width}],H[{item.Height}])";
-                    }
-                    item.T_FileFormat = SaveImageTool.GetImageFormat(saveParam.NGImageSaveParamer.ImageFormat);
                     // 待检图始终落盘，不受“只存 NG/只存 OK”的保存模式限制
                     item.T_IsSave = isReview || SaveImageTool.GetIsSave(saveParam.NGImageSaveParamer.SaveMode, isNg);
 
@@ -646,7 +653,11 @@ namespace Mef_VisionFrame
             }
             row.Add(new RowData() { dataStr = item.T_IsNG.ToString(), resultType = resultType });
             row.Add(new RowData() { dataStr = item.T_IsSave.ToString(), resultType = resultType });
-            row.Add(new RowData() { dataStr = Path.Combine(item.T_Path, item.T_FileName + item.T_FileFormat), resultType = resultType });
+            // 尺寸工位不产小图，路径列留空（不再拼出不存在的文件路径）
+            string defectImagePath = string.IsNullOrEmpty(item.T_FileName)
+                ? ""
+                : Path.Combine(item.T_Path, item.T_FileName + item.T_FileFormat);
+            row.Add(new RowData() { dataStr = defectImagePath, resultType = resultType });
 
             return row;
         }

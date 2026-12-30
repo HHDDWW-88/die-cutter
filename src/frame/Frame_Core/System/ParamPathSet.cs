@@ -362,6 +362,12 @@ namespace Frame_Core
             return BuildMachineRoot(isMainMachine) + typeFolder + "\\" + _currentProduct + "\\" + _currentMojuanhao + "\\";
         }
 
+        /// <summary>升级前的旧结构卷根：机器根\配方\模卷号\（CSV/图片/日志都混在卷下）。</summary>
+        public string BuildLegacyRollRoot(string _currentProduct, string _currentMojuanhao, bool isMainMachine)
+        {
+            return BuildMachineRoot(isMainMachine) + _currentProduct + "\\" + _currentMojuanhao + "\\";
+        }
+
         /// <summary>
         /// 刷新生产数据路径
         /// </summary>
@@ -375,9 +381,23 @@ namespace Frame_Core
             //生产数据路径：log / 生产图片 / csv文件 三类目录并列在机器根下，各自 配方\模卷号\
             string productionDate = DateTime.Now.ToString("yyyy.MM.dd");
             ProductRootPath = BuildProductRootPath(_currentProduct, _CurrentMaterial, isMainMachine);
-            ProductMojuanPath = BuildTypeRoot("csv文件", _currentProduct, _currentMojuanhao, isMainMachine);
-            ProductImageRootPath = BuildTypeRoot(ImageStorageLayout.ImageRootFolderName, _currentProduct, _currentMojuanhao, isMainMachine);
-            ProductLogRootPath = BuildTypeRoot("log", _currentProduct, _currentMojuanhao, isMainMachine);
+            string csvRoot = BuildTypeRoot("csv文件", _currentProduct, _currentMojuanhao, isMainMachine);
+            // 升级兼容：旧结构卷目录已存在且新结构未建时沿用旧根，避免同一卷的 CSV/图片/台账分裂到两处
+            bool useLegacyRoll = !string.IsNullOrEmpty(_currentMojuanhao)
+                && !Directory.Exists(csvRoot)
+                && Directory.Exists(BuildLegacyRollRoot(_currentProduct, _currentMojuanhao, isMainMachine));
+            if (useLegacyRoll)
+            {
+                ProductMojuanPath = BuildLegacyRollRoot(_currentProduct, _currentMojuanhao, isMainMachine);
+                ProductImageRootPath = Path.Combine(ProductMojuanPath, ImageStorageLayout.ImageRootFolderName) + "\\";
+                ProductLogRootPath = ProductMojuanPath;
+            }
+            else
+            {
+                ProductMojuanPath = csvRoot;
+                ProductImageRootPath = BuildTypeRoot(ImageStorageLayout.ImageRootFolderName, _currentProduct, _currentMojuanhao, isMainMachine);
+                ProductLogRootPath = BuildTypeRoot("log", _currentProduct, _currentMojuanhao, isMainMachine);
+            }
             ProductMojuanMESPath = ProductMojuanPath.TrimEnd('\\');
 
             CamCallbackPathName = ProductMojuanPath + $"{_currentMojuanhao}-海康相机记录日志.ini";

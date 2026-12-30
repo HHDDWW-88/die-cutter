@@ -238,11 +238,18 @@ namespace Frame_Simulation.View
                 };
                 _btnTriggerStop.Click += (s, e) => ToggleOperatorTrigger();
                 top.Controls.Add(_btnTriggerStop);
+            }
 
-                // 仿真存图开关：状态持久保持，退出监控窗/重启程序后沿用；文字从当前闸门状态读回。
+            // 仿真存图开关：所有机型都有（存图闸门在共享保存链路），排在已有按钮之后：
+            // 激光只有心跳(744)，放 800；五金依次是 PLC开关(800)/停止帧触发(940)，放 1080。
+            if (_runtime != null)
+            {
+                int saveX = 800;
+                if (_btnPlcLink != null) saveX = 940;
+                if (_btnTriggerStop != null) saveX = 1080;
                 _btnSimSave = new Button
                 {
-                    Location = new Point(1080, 12),
+                    Location = new Point(saveX, 12),
                     Width = 130,
                 };
                 _btnSimSave.Click += (s, e) => ToggleSimSave();

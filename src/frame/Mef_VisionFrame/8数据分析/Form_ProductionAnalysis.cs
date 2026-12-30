@@ -280,7 +280,9 @@ namespace Mef_VisionFrame
                 string state = record.ReviewState;
                 if (!record.HasImage)
                 {
-                    state = string.IsNullOrEmpty(state) ? "缺失" : state + "/缺失";
+                    // 尺寸工位不产小图，路径为空属正常，不算缺失
+                    string flag = string.IsNullOrEmpty(record.ImagePath) ? "无小图" : "缺失";
+                    state = string.IsNullOrEmpty(state) ? flag : state + "/" + flag;
                 }
 
                 _grid.Rows.Add(
@@ -385,9 +387,14 @@ namespace Mef_VisionFrame
                     _currentImage = null;
                 }
 
-                if (record == null || string.IsNullOrEmpty(record.ImagePath) || !File.Exists(record.ImagePath))
+                if (record == null || string.IsNullOrEmpty(record.ImagePath))
                 {
-                    _previewInfo.Text = "图片不存在或已被清理：" + (record == null ? "" : record.ImagePath);
+                    _previewInfo.Text = "该记录无对应小图";
+                    return;
+                }
+                if (!File.Exists(record.ImagePath))
+                {
+                    _previewInfo.Text = "图片不存在或已被清理：" + record.ImagePath;
                     return;
                 }
 
