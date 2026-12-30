@@ -7,6 +7,7 @@ using DevMgmt.Cameras.SDK;
 using Frame_Simulation.Capture;
 using Frame_Simulation.Config;
 using Frame_Simulation.Log;
+using FrameCommunity;
 using Frame_Simulation.Plc;
 
 namespace Frame_Simulation
@@ -194,6 +195,8 @@ namespace Frame_Simulation
         private SimulationRuntime(SimulationConfig config)
         {
             Config = config;
+            // 启动时把持久化的仿真存图开关同步到存图闸门（闸门在 Frame_Core 读取该静态标志）
+            SimRuntimeFlags.AllowSaveInSimulation = Config.SaveImagesInSimulation;
             Recorder = new SimRecorder(config.RecorderCapacity);
             Pacer = new FramePacer(config.CapacityPerMinute);
             Orchestrator = new SimTriggerOrchestrator();
@@ -303,6 +306,26 @@ namespace Frame_Simulation
             }
         }
 
+        /// <summary>
+        /// 仿真存图开关：内存闸门立即生效，同时持久化到仿真配置，退出监控窗/重启程序后沿用。
+        /// </summary>
+        public void SetSaveImagesAllowed(bool allowed)
+        {
+            SimRuntimeFlags.AllowSaveInSimulation = allowed;
+            Config.SaveImagesInSimulation = allowed;
+
+            try
+            {
+                Config.Save();
+                Recorder.Cam(SimRecordKind.Info, "[存图]",
+                    allowed ? "仿真存图：已开启" : "仿真存图：已关闭");
+            }
+            catch (Exception ex)
+            {
+                Recorder.Cam(SimRecordKind.Warning, "[存图]",
+                    "仿真存图配置保存失败：" + ex.Message);
+            }
+        }
         /// <summary>相机配置里的仿真路径改了之后调用，避免必须重启。</summary>
         public void ReloadImageSets(Func<CameraDev, SimCameraSpec> resolver, IEnumerable<CameraDev> devices)
         {

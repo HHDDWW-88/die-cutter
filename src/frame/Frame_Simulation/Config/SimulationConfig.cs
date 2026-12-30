@@ -41,6 +41,12 @@ namespace Frame_Simulation.Config
         public bool WriteProcessCsv { get; set; } = false;
 
         /// <summary>
+        /// 仿真模式下是否允许图片落盘。默认 false：仿真只验证流程、生产图不落盘，防止长时间仿真撑爆磁盘。
+        /// 在仿真监控界面手动切换后写入本配置，下次启动沿用。
+        /// </summary>
+        public bool SaveImagesInSimulation { get; set; } = false;
+
+        /// <summary>
         /// 相机名 → 触发偏移（毫秒）。语义是<b>相位差</b>：0 表示与共同节拍同拍触发，
         /// 大于 0 表示该相机比共同节拍晚多少毫秒。上下线扫是两个完全独立的工位，
         /// 默认同拍（0），不再用偏移制造先后顺序；尺寸三路的 10000ms 表示输送延时。

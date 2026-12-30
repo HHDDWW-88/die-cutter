@@ -18,7 +18,16 @@ namespace Frame_Core
 
     public static class Server_ImageProcess
     {
-        public static async Task ShowImagesAsync(ImageShowDelegate delegateEvent, ImageQueueData source_ShowQueue, ImageQueueData target_SaveQueue)
+            /// <summary>
+        /// 仿真存图总闸：仿真模式下，仅当仿真监控界面手动打开"仿真存图"才落盘；
+        /// 开关关闭时所有图片（原图/大图/产品图/渲染图/缺陷小图）一律丢弃，不落磁盘。
+        /// 生产模式恒为 false，不影响正常保存。
+        /// </summary>
+        private static bool SkipSaveInSimulation()
+        {
+            return Project.Instance != null && Project.Instance.Is_simulation && !SimRuntimeFlags.AllowSaveInSimulation;
+        }
+    public static async Task ShowImagesAsync(ImageShowDelegate delegateEvent, ImageQueueData source_ShowQueue, ImageQueueData target_SaveQueue)
         {
             try
             {
@@ -98,8 +107,8 @@ namespace Frame_Core
                         ShowHalconWindow showHalconWindow = target_SaveQueue.DataQueue.Dequeue();
                         if (showHalconWindow != null)
                         {
-                            // 仿真同样落盘（仿真测试需看图核对）；是否保存仍由界面 IsSave 开关控制
-                            if (showHalconWindow.m_imageSavePathInfo.IsSave)
+                            // 仿真存图总闸关闭时不落盘；否则由界面 IsSave 开关控制
+                            if (!SkipSaveInSimulation() && showHalconWindow.m_imageSavePathInfo.IsSave)
                             {
                                 target_SaveQueue.State = true;
                                 await Task.Run(() =>
@@ -167,31 +176,38 @@ namespace Frame_Core
                         ShowHalconWindow showHalconWindow = target_HighScreenshotQueue.DataQueue.Dequeue();
                         if (showHalconWindow != null)
                         {
-                            target_HighScreenshotQueue.State = true;
-                            await Task.Run(() =>
+                            if (SkipSaveInSimulation())
                             {
-                                try
+                                // 仿真总闸关闭：不生成高清截图，直接丢弃
+                                showHalconWindow.Dispose();
+                            }
+                            else
+                            {
+                                target_HighScreenshotQueue.State = true;
+                                await Task.Run(() =>
                                 {
-                                    delegateEvent?.Invoke(showHalconWindow);
-                                }
-                                catch (Exception ex)
-                                {
-                                    MessageNotify.AddErrorLog($"【{target_HighScreenshotQueue.Name}】-【高清截图】异步图像错误", ex);
-                                }
-                                try
-                                {
-                                    // Copy() 是假克隆（共享同一 HObject，只加引用计数），
-                                    // 截图用完必须释放，否则原图的引用计数永远归不了零。
-                                    showHalconWindow?.Dispose();
-                                }
-                                catch (Exception ex)
-                                {
-                                    MessageNotify.AddErrorLog($"【{target_HighScreenshotQueue.Name}】-【高清截图】异步图像错误", ex);
-                                }
+                                    try
+                                    {
+                                        delegateEvent?.Invoke(showHalconWindow);
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        MessageNotify.AddErrorLog($"【{target_HighScreenshotQueue.Name}】-【高清截图】异步图像错误", ex);
+                                    }
+                                    try
+                                    {
+                                        // Copy() 是假克隆（共享同一 HObject，只加引用计数），
+                                        // 截图用完必须释放，否则原图的引用计数永远归不了零。
+                                        showHalconWindow?.Dispose();
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        MessageNotify.AddErrorLog($"【{target_HighScreenshotQueue.Name}】-【高清截图】异步图像错误", ex);
+                                    }
 
-                                target_HighScreenshotQueue.State = false;
-                            });
-
+                                    target_HighScreenshotQueue.State = false;
+                                });
+                            }
                         }
                     }
                 }           
@@ -223,31 +239,38 @@ namespace Frame_Core
                         ShowHalconWindow showHalconWindow = target_SaveScreenshotQueue.DataQueue.Dequeue();
                         if (showHalconWindow != null)
                         {
-                            target_SaveScreenshotQueue.State = true;
-                            await Task.Run(() =>
+                            if (SkipSaveInSimulation())
                             {
-                                try
+                                // 仿真总闸关闭：不生成截图文件，直接丢弃
+                                showHalconWindow.Dispose();
+                            }
+                            else
+                            {
+                                target_SaveScreenshotQueue.State = true;
+                                await Task.Run(() =>
                                 {
-                                    showHalconWindow.m_strCamName = target_SaveScreenshotQueue.Name;
-                                    delegateEvent?.Invoke(showHalconWindow);
-                                }
-                                catch (Exception ex)
-                                {
-                                    MessageNotify.AddErrorLog($"【{target_SaveScreenshotQueue.Name}】-【截图保存】异步图像错误", ex);
-                                }
-                                try
-                                {
-                                    //释放
-                                    showHalconWindow?.Dispose();
-                                }
-                                catch (Exception ex)
-                                {
-                                    MessageNotify.AddErrorLog($"【{target_SaveScreenshotQueue.Name}】-【截图保存】异步图像错误", ex);
-                                }
+                                    try
+                                    {
+                                        showHalconWindow.m_strCamName = target_SaveScreenshotQueue.Name;
+                                        delegateEvent?.Invoke(showHalconWindow);
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        MessageNotify.AddErrorLog($"【{target_SaveScreenshotQueue.Name}】-【截图保存】异步图像错误", ex);
+                                    }
+                                    try
+                                    {
+                                        //释放
+                                        showHalconWindow?.Dispose();
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        MessageNotify.AddErrorLog($"【{target_SaveScreenshotQueue.Name}】-【截图保存】异步图像错误", ex);
+                                    }
 
-                                target_SaveScreenshotQueue.State = false;
-                            });
-
+                                    target_SaveScreenshotQueue.State = false;
+                                });
+                            }
                         }
 
                     }

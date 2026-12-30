@@ -239,15 +239,15 @@ namespace Frame_Simulation.View
                 _btnTriggerStop.Click += (s, e) => ToggleOperatorTrigger();
                 top.Controls.Add(_btnTriggerStop);
 
-                // 仿真存图开关：仿真默认不落盘，需要看图核对时手动打开（仅本次运行有效）
+                // 仿真存图开关：状态持久保持，退出监控窗/重启程序后沿用；文字从当前闸门状态读回。
                 _btnSimSave = new Button
                 {
                     Location = new Point(1080, 12),
                     Width = 130,
-                    Text = "仿真存图：关",
                 };
                 _btnSimSave.Click += (s, e) => ToggleSimSave();
                 top.Controls.Add(_btnSimSave);
+                UpdateSimSaveButton();
             }
             return top;
         }
@@ -273,7 +273,8 @@ namespace Frame_Simulation.View
 
         private void ToggleSimSave()
         {
-            SimRuntimeFlags.AllowSaveInSimulation = !SimRuntimeFlags.AllowSaveInSimulation;
+            if (_runtime == null) return;
+            _runtime.SetSaveImagesAllowed(!SimRuntimeFlags.AllowSaveInSimulation);
             UpdateSimSaveButton();
         }
 
